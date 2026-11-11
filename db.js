@@ -17,6 +17,13 @@ db.exec(`
     active INTEGER DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS portfolios (
+    mode TEXT PRIMARY KEY,
+    starting_balance REAL NOT NULL DEFAULT 10000,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS trades (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     symbol TEXT NOT NULL,
@@ -27,24 +34,35 @@ db.exec(`
     take_profit REAL NOT NULL,
     ratio TEXT,
     status TEXT DEFAULT 'open',
+    mode TEXT DEFAULT 'pulse',
+    context TEXT,
     entry_alert_sent INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     closed_at DATETIME
   );
 `);
 
-// ALTER TABLE guard: CREATE TABLE IF NOT EXISTS won't add new columns to an
-// already-existing table, so this ensures entry_alert_sent exists even on a
-// database created before this column was added.
-try {
-  const cols = db.prepare('PRAGMA table_info(trades)').all();
-  const hasColumn = cols.some(c => c.name === 'entry_alert_sent');
-  if (!hasColumn) {
-    db.exec('ALTER TABLE trades ADD COLUMN entry_alert_sent INTEGER DEFAULT 0');
-    console.log('Migrated: added entry_alert_sent column to trades table');
+function ensureColumn(table, column, definition) {
+  try {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+    if (!cols.some(c => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      console.log(`Migrated: added ${column} column to ${table}`);
+    }
+  } catch (err) {
+    console.log(`Migration check failed for ${table}.${column}:`, err.message);
   }
+}
+
+ensureColumn('trades', 'entry_alert_sent', 'INTEGER DEFAULT 0');
+ensureColumn('trades', 'mode', "TEXT DEFAULT 'pulse'");
+ensureColumn('trades', 'context', 'TEXT');
+ensureColumn('trades', 'closed_at', 'DATETIME');
+
+try {
+  db.exec("UPDATE trades SET mode = 'pulse' WHERE mode IS NULL OR TRIM(mode) = ''");
 } catch (err) {
-  console.log('Migration check failed:', err.message);
+  console.log('Trade mode backfill failed:', err.message);
 }
 
 module.exports = db;

@@ -1,12 +1,5 @@
 // Binance public API — no key required, generous free limits, includes real volume
-const SYMBOL_MAP = {
-  'BTC/USD': 'BTCUSDT',
-  'ETH/USD': 'ETHUSDT',
-  'SOL/USD': 'SOLUSDT',
-  'XRP/USD': 'XRPUSDT',
-  'NEAR/USD': 'NEARUSDT',
-  'ZEC/USD': 'ZECUSDT',
-};
+const SYMBOL_MAP = {};
 function isBinanceSupported(pair) {
   return SYMBOL_MAP.hasOwnProperty(pair);
 }

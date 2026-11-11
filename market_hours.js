@@ -72,20 +72,14 @@ function isStocksOpen() {
 
 // --- Infer market from symbol / name ---
 // Symbols we see in your watchlist:
-//   BTC/USD, ETH/USD, XRP/USD  → crypto
-//   EUR/USD, GBP/USD, USD/JPY  → forex
-//   AAPL, TSLA, NVDA           → stocks
+//   XAU/USD, GBP/USD  → forex
+//   AAPL, TSLA, NVDA  → stocks
 function inferMarket(symbol, name = '') {
   const s = String(symbol || '').toUpperCase();
   const n = String(name || '').toUpperCase();
 
-  const cryptoTickers = ['BTC', 'ETH', 'XRP', 'SOL', 'ADA', 'DOGE', 'BNB', 'LTC'];
-  if (cryptoTickers.some(t => s.includes(t)) || n.includes('BITCOIN') || n.includes('ETHEREUM')) {
-    return MARKETS.CRYPTO;
-  }
-
-  const fiatCodes = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'KES', 'ZAR'];
-  // Forex pairs: XXX/YYY where both sides are fiat
+  const fiatCodes = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'KES', 'ZAR', 'XAU'];
+  // Forex/metal pairs: XXX/YYY where both sides are supported codes
   if (s.includes('/')) {
     const [a, b] = s.split('/');
     if (fiatCodes.includes(a) && fiatCodes.includes(b)) return MARKETS.FOREX;

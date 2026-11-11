@@ -72,7 +72,6 @@ async function getZoneAnalysis(symbol) {
   const candles = await getCandles(symbol, '1h', 60);
   const zones = findZones(candles);
   const currentPrice = candles[candles.length - 1].close;
-  const indicators = await getIndicators(symbol);
 
   if (zones.length === 0) {
     return { hasSetup: false, currentPrice, message: 'No clear supply/demand zone detected recently.' };
@@ -128,7 +127,6 @@ async function getZoneAnalysis(symbol) {
     target2R,
     target3R,
     obstacleCount: obstacleZones.length,
-    indicators,
   };
 }
 

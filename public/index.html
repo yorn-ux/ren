@@ -3,501 +3,551 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ren</title>
+<title>REN · Agent Dashboard</title>
 <style>
   :root {
-    --bg: #101211; --surface: #1a1c1a; --surface-2: #212420; --surface-hover: #282b27;
-    --border: #2e322d; --text: #eae7de; --text-dim: #9c988a; --text-faint: #6b6f66;
-    --accent: #e8a13c; --accent-dim: #3a2c14; --accent-soft: #f0b862;
-    --teal: #4fb8a6; --teal-dim: #16332e;
-    --green: #7bc47f; --green-dim: #1c2e1c;
-    --red: #d9705f; --red-dim: #33201c;
-    --amber: #e8a13c; --amber-dim: rgba(232,161,60,0.12);
-    --radius: 12px; --radius-sm: 8px;
+    --bg: #f4f1ea;
+    --bg-alt: #ebe6dc;
+    --panel: #fffdf8;
+    --panel-2: #f8f4ec;
+    --ink: #1b1a17;
+    --ink-dim: #5f5a52;
+    --ink-faint: #8b857a;
+    --line: #ddd6c8;
+    --line-strong: #cfc5b3;
+    --brand: #0f766e;
+    --brand-soft: #dff3ef;
+    --brand-ink: #0b4f49;
+    --warn: #b45309;
+    --warn-soft: #fdebd2;
+    --danger: #b42318;
+    --danger-soft: #fde3de;
+    --ok: #1d7a46;
+    --ok-soft: #dff3e7;
+    --shadow: 0 8px 24px rgba(27,26,23,0.06);
+    --radius: 18px;
+    --radius-sm: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--text);
-    -webkit-font-smoothing: antialiased;
+    font-family: var(--sans);
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, rgba(15,118,110,0.05), transparent 220px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(27,26,23,0.03) 40px),
+      var(--bg);
+    min-height: 100vh;
   }
-
-  .topnav {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 22px; border-bottom: 1px solid var(--border);
-    background: var(--surface); position: sticky; top: 0; z-index: 20;
-    flex-wrap: wrap; gap: 12px;
+  .shell {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 18px;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 16px;
   }
-  .brand { display: flex; align-items: center; gap: 9px; }
-  .brand-dot {
-    width: 9px; height: 9px; border-radius: 50%; background: var(--teal);
-    box-shadow: 0 0 8px var(--teal); animation: pulse 2.2s infinite;
+  .sidebar, .main-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
   }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-  .brand h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.2px; }
-  .brand .tagline { color: var(--text-faint); font-size: 12px; margin-left: 8px; }
-
-  .nav-tabs { display: flex; gap: 4px; }
-  .nav-tab {
-    padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
-    color: var(--text-dim); border: none; background: none; cursor: pointer;
-    position: relative;
+  .sidebar {
+    padding: 18px;
+    position: sticky;
+    top: 18px;
+    align-self: start;
   }
-  .nav-tab:hover { color: var(--text); background: var(--surface-hover); }
-  .nav-tab.active { color: var(--accent); background: var(--accent-dim); }
-  .nav-tab .badge {
-    position: absolute; top: 2px; right: 4px; background: var(--red); color: #fff;
-    font-size: 9px; font-weight: 700; min-width: 15px; height: 15px; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center; padding: 0 3px;
+  .logo {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 18px;
+    padding-bottom: 14px; border-bottom: 1px dashed var(--line-strong);
   }
-
-  .mode-switch { display: flex; gap: 4px; background: var(--surface-2); border-radius: 8px; padding: 3px; }
+  .mark {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: var(--ink); color: #fff; display: grid; place-items: center;
+    font-weight: 800; letter-spacing: .5px;
+  }
+  .logo h1 { font-size: 20px; line-height: 1; }
+  .logo p { color: var(--ink-faint); font-size: 12px; margin-top: 4px; }
+  .section-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--ink-faint); margin: 14px 0 8px; font-weight: 700;
+  }
+  .mode-list { display: flex; flex-direction: column; gap: 8px; }
   .mode-btn {
-    padding: 6px 13px; border-radius: 6px; font-size: 12.5px; font-weight: 500;
-    color: var(--text-dim); border: none; background: none; cursor: pointer;
+    width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel-2);
+    border-radius: 14px; padding: 12px; cursor: pointer; transition: .15s ease;
+    font-family: inherit; color: var(--ink);
   }
-  .mode-btn.active { background: var(--teal-dim); color: var(--teal); }
-
-  .content { max-width: 720px; margin: 0 auto; padding: 22px 18px 60px; }
-  .page { display: none; }
-  .page.active { display: block; }
-
-  .section { margin-bottom: 24px; }
-  .section-title {
-    font-size: 12px; text-transform: uppercase; color: var(--text-faint);
-    letter-spacing: 0.6px; margin-bottom: 10px; font-weight: 600;
-    display: flex; justify-content: space-between; align-items: center;
+  .mode-btn:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+  .mode-btn.active { background: var(--brand-soft); border-color: #9fd7cf; }
+  .mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mode-name { font-weight: 700; font-size: 14px; }
+  .tag {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-faint);
+    background: #fff;
   }
-  .count-pill {
-    font-size: 10px; background: var(--surface-2); color: var(--text-dim);
-    padding: 2px 8px; border-radius: 10px; font-weight: 700;
+  .tag.live { color: var(--brand-ink); background: #eefaf7; border-color: #bfe7df; }
+  .tag.soon { color: var(--warn); background: var(--warn-soft); border-color: #f2cf9e; }
+  .mode-desc { margin-top: 6px; font-size: 12px; color: var(--ink-dim); line-height: 1.45; }
+  .side-note {
+    margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--bg-alt);
+    border: 1px solid var(--line); font-size: 12px; color: var(--ink-dim); line-height: 1.5;
   }
+  .side-note strong { color: var(--ink); }
 
+  .main { display: flex; flex-direction: column; gap: 16px; }
+  .hero {
+    padding: 20px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: stretch;
+  }
+  .hero-left h2 { font-size: 28px; letter-spacing: -.3px; margin-bottom: 6px; }
+  .hero-left p { color: var(--ink-dim); line-height: 1.55; font-size: 14px; max-width: 720px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
+    padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+  }
+  .hero-right {
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel-2);
+    display: flex; flex-direction: column; gap: 10px; justify-content: space-between;
+  }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+    color: var(--brand-ink);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px #dff3ef; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.action, .tab, .mini-btn {
+    font-family: inherit; border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.action.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.action.alt { background: var(--brand-soft); color: var(--brand-ink); border-color: #9fd7cf; }
+  button:disabled { opacity: .55; cursor: default; }
+  .grid {
+    display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px;
+  }
+  .panel { padding: 16px; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  }
+  .panel-head h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); }
+  .count {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
+    background: var(--panel-2); border: 1px solid var(--line); padding: 4px 8px; border-radius: 999px;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
   .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 15px; margin-bottom: 9px;
+    border: 1px solid var(--line); border-radius: 14px; padding: 13px; background: #fff;
   }
-  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
-  .asset-name { font-weight: 600; font-size: 14.5px; }
-  .direction { font-size: 10.5px; padding: 3px 9px; border-radius: 6px; font-weight: 700; letter-spacing: 0.2px; }
-  .buy { background: var(--green-dim); color: var(--green); }
-  .sell { background: var(--red-dim); color: var(--red); }
-
-  .detail-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-dim); margin: 4px 0; gap: 12px; }
-  .detail-row span:last-child { color: var(--text); text-align: right; font-weight: 500; }
-
-  .reasoning-text {
-    font-size: 13px; color: var(--text-dim); line-height: 1.55;
-    margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .asset { font-weight: 700; font-size: 15px; }
+  .sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+  .badge {
+    font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-dim);
+    white-space: nowrap;
   }
-
-  .buttons { display: flex; gap: 8px; margin-top: 11px; }
-  button {
-    border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600;
-    cursor: pointer; padding: 10px; color: var(--text);
-    background: var(--surface-hover); transition: opacity .15s;
-    font-family: inherit;
+  .badge.buy, .badge.approved, .badge.open, .badge.hit_tp { background: var(--ok-soft); color: var(--ok); border-color: #bfe3cd; }
+  .badge.sell, .badge.rejected, .badge.hit_sl { background: var(--danger-soft); color: var(--danger); border-color: #efc0b8; }
+  .badge.pending_approval { background: var(--warn-soft); color: var(--warn); border-color: #f2cf9e; }
+  .row { display: flex; justify-content: space-between; gap: 10px; margin: 5px 0; font-size: 13px; color: var(--ink-dim); }
+  .row span:last-child { color: var(--ink); font-weight: 600; text-align: right; }
+  .reason {
+    margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line);
+    font-size: 13px; color: var(--ink-dim); line-height: 1.55; white-space: pre-wrap;
   }
-  button:active { opacity: 0.75; }
-  button:disabled { opacity: 0.4; }
-  .approve-btn { flex: 1; background: var(--teal); color: #08221c; }
-  .reject-btn { flex: 1; background: var(--surface-hover); color: var(--red); border: 1px solid var(--red-dim); }
-  .analyze-btn { padding: 6px 13px; font-size: 12px; background: var(--accent-dim); color: var(--accent-soft); }
-  .scan-btn { width: 100%; background: var(--accent); color: #241a06; padding: 13px; font-size: 14px; font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .mini-btn { flex: 1; padding: 9px 10px; font-size: 12.5px; }
+  .mini-btn.ok { background: var(--ok-soft); color: var(--ok); border-color: #bfe3cd; }
+  .mini-btn.no { background: var(--danger-soft); color: var(--danger); border-color: #efc0b8; }
+  .mini-btn.go { background: var(--brand-soft); color: var(--brand-ink); border-color: #9fd7cf; }
 
-  .empty { color: var(--text-faint); font-size: 13px; text-align: center; padding: 28px 20px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; text-align: center; }
+  .stat .val { font-size: 26px; font-weight: 800; color: var(--brand); }
+  .stat .lbl { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
 
-  .stat-row { display: flex; gap: 10px; }
-  .stat-card {
-    flex: 1; background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 15px 12px; text-align: center;
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { padding: 8px 11px; font-size: 12px; }
+  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .empty {
+    padding: 18px; text-align: center; color: var(--ink-faint); font-size: 13px;
+    border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--panel-2);
   }
-  .stat-value { font-size: 21px; font-weight: 700; color: var(--teal); }
-  .stat-label { font-size: 10.5px; color: var(--text-faint); margin-top: 4px; }
-
-  .status-badge {
-    font-size: 10px; padding: 3px 8px; border-radius: 6px;
-    background: var(--surface-hover); color: var(--text-dim);
-    font-weight: 600; text-transform: uppercase;
+  .placeholder {
+    padding: 40px 22px; text-align: center; border: 1px dashed #9fd7cf; border-radius: 16px;
+    background: linear-gradient(180deg, #f4fbfa, #fff);
   }
-  .status-badge.approved, .status-badge.open { background: var(--green-dim); color: var(--green); }
-  .status-badge.hit_tp { background: var(--green-dim); color: var(--green); }
-  .status-badge.rejected, .status-badge.hit_sl { background: var(--red-dim); color: var(--red); }
-  .status-badge.pending_approval { background: var(--amber-dim); color: var(--amber); }
-  .status-badge.expired, .status-badge.missed_tp, .status-badge.missed_sl { background: var(--surface-hover); color: var(--text-faint); }
-
-  .crt-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 11px; padding: 4px 10px; border-radius: 6px;
-    background: var(--teal-dim); color: var(--teal);
-    font-weight: 600; margin-top: 8px;
-  }
-  .crt-badge.mss-confirmed { background: var(--green-dim); color: var(--green); }
-  .crt-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-
-  .coming-soon { text-align: center; padding: 60px 24px; }
-  .coming-soon-icon { font-size: 38px; margin-bottom: 14px; opacity: 0.5; }
-  .coming-soon-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-  .coming-soon-text { font-size: 13px; color: var(--text-faint); line-height: 1.5; max-width: 280px; margin: 0 auto; }
-
-  .loading-spin {
-    display: inline-block; width: 14px; height: 14px;
-    border: 2px solid var(--text-faint); border-top-color: var(--accent);
-    border-radius: 50%; animation: spin 0.6s linear infinite;
+  .placeholder h3 { font-size: 22px; margin-bottom: 8px; color: var(--brand-ink); }
+  .placeholder p { color: var(--ink-dim); font-size: 14px; line-height: 1.6; max-width: 640px; margin: 0 auto; }
+  .spin {
+    width: 14px; height: 14px; border: 2px solid #c7c1b4; border-top-color: var(--brand);
+    border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; vertical-align: -2px;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .mono { font-family: var(--mono); }
 
+  @media (max-width: 1020px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .hero, .grid { grid-template-columns: 1fr; }
+  }
   @media (max-width: 640px) {
-    .topnav { padding: 12px 14px; }
-    .brand .tagline { display: none; }
-    .nav-tabs { order: 3; width: 100%; overflow-x: auto; }
-    .nav-tab { white-space: nowrap; }
+    .shell { padding: 10px; }
+    .stats { grid-template-columns: 1fr; }
+    .hero-left h2 { font-size: 22px; }
   }
 </style>
 </head>
 <body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="mark">R</div>
+        <div>
+          <h1>REN</h1>
+          <p>AI Agent Console</p>
+        </div>
+      </div>
 
-<div class="topnav">
-  <div class="brand">
-    <div class="brand-dot"></div>
-    <h1>Ren</h1>
-    <span class="tagline" id="mode-tagline">Loading...</span>
+      <div class="section-label">Modes</div>
+      <div class="mode-list">
+        <button class="mode-btn" id="mode-btn-pulse" onclick="switchMode('pulse')">
+          <div class="mode-row"><span class="mode-name">Pulse</span><span class="tag live">Active</span></div>
+          <div class="mode-desc">Market analysis agent for Gold (XAU/USD) and GBP/USD.</div>
+        </button>
+        <button class="mode-btn" id="mode-btn-focus" onclick="switchMode('focus')">
+          <div class="mode-row"><span class="mode-name">Focus</span><span class="tag soon">Soon</span></div>
+          <div class="mode-desc">Study, planning, and deadline workflows. Reserved for later.</div>
+        </button>
+        <button class="mode-btn" id="mode-btn-grind" onclick="switchMode('grind')">
+          <div class="mode-row"><span class="mode-name">Grind</span><span class="tag soon">Soon</span></div>
+          <div class="mode-desc">Freelance ops and execution workflows. Reserved for later.</div>
+        </button>
+      </div>
+
+      <div class="section-label">Current Scope</div>
+      <div class="side-note">
+        <strong>Pulse instruments:</strong> XAU/USD (Gold), GBP/USD<br>
+        <strong>Engines:</strong> Zone, Failed Zone, FVG + liquidity sweep support<br>
+        <strong>Filters:</strong> 1h trend, RSI, 4h MTF, ADX/regime, ATR freshness
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="hero main-card">
+        <div class="hero-left">
+          <h2 id="hero-title">Pulse Control Room</h2>
+          <p id="hero-desc">Ren is operating as a 3-mode AI agent. Pulse is live for market setup detection and trade recommendation workflows on your selected instruments.</p>
+          <div class="chips" id="hero-chips">
+            <span class="chip">watchlist: 2</span>
+            <span class="chip">XAU/USD</span>
+            <span class="chip">GBP/USD</span>
+            <span class="chip">agent modes: 3</span>
+          </div>
+        </div>
+        <div class="hero-right">
+          <div>
+            <div class="status"><span class="dot"></span><span id="status-text">Loading agent state…</span></div>
+            <div class="sub" style="margin-top:8px" id="mode-label">mode: pulse</div>
+          </div>
+          <div class="actions" id="hero-actions">
+            <button class="action primary" id="scan-btn" onclick="scanNow(this)">Scan Watchlist</button>
+            <button class="action alt" onclick="refreshAll()">Refresh Data</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="pulse-view">
+        <div class="grid">
+          <div class="stack">
+            <div class="main-card panel">
+              <div class="panel-head">
+                <h3>Watchlist & Analysis</h3>
+                <span class="count" id="watchlist-count">0 assets</span>
+              </div>
+              <div id="watchlist" class="cards"><div class="empty"><span class="spin"></span></div></div>
+            </div>
+
+            <div class="main-card panel">
+              <div class="panel-head"><h3>Trade Flow</h3></div>
+              <div class="tabs">
+                <button class="tab active" data-tab="pending" onclick="setTab('pending')">Pending <span id="cnt-pending">(0)</span></button>
+                <button class="tab" data-tab="live" onclick="setTab('live')">Live <span id="cnt-live">(0)</span></button>
+                <button class="tab" data-tab="history" onclick="setTab('history')">History <span id="cnt-history">(0)</span></button>
+              </div>
+              <div id="tab-pending" class="stack"></div>
+              <div id="tab-live" class="stack" style="display:none"></div>
+              <div id="tab-history" class="stack" style="display:none"></div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="main-card panel">
+              <div class="panel-head">
+                <h3>Performance</h3>
+                <span class="count">by R:R</span>
+              </div>
+              <div id="stats" class="stats"><div class="empty"><span class="spin"></span></div></div>
+            </div>
+
+            <div class="main-card panel">
+              <div class="panel-head"><h3>Agent Snapshot</h3></div>
+              <div class="stack">
+                <div class="card">
+                  <div class="asset">Analysis readiness</div>
+                  <div class="reason">Use Analyze on each instrument to request a setup. Requires valid API keys/data in <span class="mono">.env</span> (TwelveData/Groq as configured). Results, reasoning, and status appear inline and in the trade flow.</div>
+                </div>
+                <div class="card">
+                  <div class="asset">Mode roadmap</div>
+                  <div class="reason"><strong>Pulse</strong> is active now. <strong>Focus</strong> and <strong>Grind</strong> are visible as reserved agent modes and will be developed later without changing the 3-mode identity.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="focus-view" class="main-card panel" style="display:none">
+        <div class="placeholder">
+          <h3>Focus Mode</h3>
+          <p>Reserved for the future Focus agent: study planning, deadlines, coursework tracking, and structured attention workflows. This dashboard slot is intentionally prepared as part of Ren’s 3-mode system.</p>
+        </div>
+      </section>
+
+      <section id="grind-view" class="main-card panel" style="display:none">
+        <div class="placeholder">
+          <h3>Grind Mode</h3>
+          <p>Reserved for the future Grind agent: freelance execution, opportunity tracking, client follow-ups, and delivery workflows. This dashboard slot is intentionally prepared as part of Ren’s 3-mode system.</p>
+        </div>
+      </section>
+    </main>
   </div>
-
-  <div class="nav-tabs" id="pulse-nav">
-    <button class="nav-tab active" data-page="overview" onclick="goToPage('overview')">Overview</button>
-    <button class="nav-tab" data-page="pending" onclick="goToPage('pending')">
-      Pending <span class="badge" id="badge-pending" style="display:none;">0</span>
-    </button>
-    <button class="nav-tab" data-page="approved" onclick="goToPage('approved')">Approved</button>
-    <button class="nav-tab" data-page="history" onclick="goToPage('history')">History</button>
-    <button class="nav-tab" data-page="watchlist" onclick="goToPage('watchlist')">Watchlist</button>
-  </div>
-
-  <div class="mode-switch">
-    <button class="mode-btn" id="mode-pulse" onclick="switchMode('pulse')">Pulse</button>
-    <button class="mode-btn" id="mode-focus" onclick="switchMode('focus')">Focus</button>
-    <button class="mode-btn" id="mode-grind" onclick="switchMode('grind')">Grind</button>
-  </div>
-</div>
-
-<div class="content">
-
-  <div id="pulse-pages">
-
-    <div id="page-overview" class="page active">
-      <div class="section">
-        <div class="section-title">Performance</div>
-        <div class="stat-row" id="stats-container"></div>
-      </div>
-      <div class="section">
-        <div class="section-title">Pending Approval <span class="count-pill" id="count-pending-ov">0</span></div>
-        <div id="pending-preview"><div class="empty"><span class="loading-spin"></span></div></div>
-      </div>
-      <div class="section">
-        <div class="section-title">Live Trades <span class="count-pill" id="count-approved-ov">0</span></div>
-        <div id="approved-preview"><div class="empty"><span class="loading-spin"></span></div></div>
-      </div>
-      <div class="section">
-        <div class="section-title">CRT / Turtle Soup</div>
-        <div id="crt-container"><div class="empty">Analyze an asset to check for CRT setups.</div></div>
-      </div>
-    </div>
-
-    <div id="page-pending" class="page">
-      <div class="section">
-        <div class="section-title">Pending Approval <span class="count-pill" id="count-pending-full">0</span></div>
-        <div id="pending-container"><div class="empty"><span class="loading-spin"></span></div></div>
-      </div>
-    </div>
-
-    <div id="page-approved" class="page">
-      <div class="section">
-        <div class="section-title">Approved — Entry / SL / TP / Ratio <span class="count-pill" id="count-approved-full">0</span></div>
-        <div id="approved-container"><div class="empty"><span class="loading-spin"></span></div></div>
-      </div>
-    </div>
-
-    <div id="page-history" class="page">
-      <div class="section">
-        <div class="section-title">Trade History <span class="count-pill" id="count-history">0</span></div>
-        <div id="history-container"><div class="empty"><span class="loading-spin"></span></div></div>
-      </div>
-    </div>
-
-    <div id="page-watchlist" class="page">
-      <div class="section">
-        <button class="scan-btn" onclick="scanNow()">Scan Full Watchlist</button>
-        <div id="watchlist-container" style="margin-top:14px;"></div>
-      </div>
-    </div>
-
-  </div>
-
-  <div id="focus-view" style="display:none;">
-    <div class="card coming-soon">
-      <div class="coming-soon-icon">📘</div>
-      <div class="coming-soon-title">Focus mode isn't built yet</div>
-      <div class="coming-soon-text">This will track deadlines, coursework, and study reminders.</div>
-    </div>
-  </div>
-
-  <div id="grind-view" style="display:none;">
-    <div class="card coming-soon">
-      <div class="coming-soon-icon">💼</div>
-      <div class="coming-soon-title">Grind mode isn't built yet</div>
-      <div class="coming-soon-text">This will surface freelance opportunities and track client follow-ups.</div>
-    </div>
-  </div>
-
-</div>
 
 <script>
 let currentMode = 'pulse';
-let allTrades = [];
-const crtResults = {};
+let trades = [];
+let currentTab = 'pending';
 
-const MODE_TAGLINES = {
-  pulse: 'Watching the markets',
-  focus: 'Study & coursework tracking',
-  grind: 'Freelance & client tracking',
+const META = {
+  pulse: {
+    title: 'Pulse Control Room',
+    desc: 'Ren is operating as a 3-mode AI agent. Pulse is live for market setup detection and trade recommendation workflows on your selected instruments.',
+    status: 'Pulse online · monitoring Gold and GBP/USD',
+    chips: ['XAU/USD', 'GBP/USD', '1h + 4h context', 'ATR/ADX/RSI filters']
+  },
+  focus: {
+    title: 'Focus Workspace',
+    desc: 'Focus is a reserved mode in Ren’s 3-mode architecture. The dedicated planning/study agent experience will be developed later.',
+    status: 'Focus reserved · coming soon',
+    chips: ['planning', 'study flow', 'deadlines', 'reserved mode']
+  },
+  grind: {
+    title: 'Grind Workspace',
+    desc: 'Grind is a reserved mode in Ren’s 3-mode architecture. The dedicated execution/freelance agent experience will be developed later.',
+    status: 'Grind reserved · coming soon',
+    chips: ['execution', 'clients', 'opportunities', 'reserved mode']
+  }
 };
 
-async function loadMode() {
-  const res = await fetch('/api/mode');
-  const mode = await res.json();
-  currentMode = mode ? mode.name : 'pulse';
-  renderModeUI();
+function esc(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function n(v,d=5){ const x=Number(v); return Number.isFinite(x)?x.toFixed(d):esc(v); }
+function sid(s){ return String(s||'').replace(/[^a-zA-Z0-9]/g,''); }
+
+async function loadMode(){
+  try {
+    const r = await fetch('/api/mode');
+    const m = await r.json();
+    currentMode = (m && m.name ? String(m.name) : 'pulse').toLowerCase();
+  } catch(e){ currentMode = 'pulse'; }
+  renderMode();
 }
 
-async function switchMode(name) {
-  await fetch(`/api/mode/${name}`, { method: 'POST' });
+async function switchMode(name){
+  try { await fetch('/api/mode/'+encodeURIComponent(name), { method:'POST' }); } catch(e){}
   currentMode = name;
-  renderModeUI();
+  renderMode();
 }
 
-function renderModeUI() {
-  document.getElementById('mode-tagline').textContent = MODE_TAGLINES[currentMode] || '';
-  ['pulse', 'focus', 'grind'].forEach(m => {
-    document.getElementById(`mode-${m}`).classList.toggle('active', m === currentMode);
+function renderMode(){
+  ['pulse','focus','grind'].forEach(m=>{
+    document.getElementById('mode-btn-'+m).classList.toggle('active', m===currentMode);
   });
-  document.getElementById('pulse-pages').style.display = currentMode === 'pulse' ? 'block' : 'none';
-  document.getElementById('pulse-nav').style.display = currentMode === 'pulse' ? 'flex' : 'none';
+  const meta = META[currentMode] || META.pulse;
+  document.getElementById('hero-title').textContent = meta.title;
+  document.getElementById('hero-desc').textContent = meta.desc;
+  document.getElementById('status-text').textContent = meta.status;
+  document.getElementById('mode-label').textContent = 'mode: ' + currentMode;
+  document.getElementById('hero-chips').innerHTML = meta.chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('');
+  document.getElementById('hero-actions').style.display = currentMode === 'pulse' ? 'flex' : 'none';
+
+  document.getElementById('pulse-view').style.display = currentMode === 'pulse' ? 'block' : 'none';
   document.getElementById('focus-view').style.display = currentMode === 'focus' ? 'block' : 'none';
   document.getElementById('grind-view').style.display = currentMode === 'grind' ? 'block' : 'none';
 
-  if (currentMode === 'pulse') refreshAllPulseData();
+  if (currentMode === 'pulse') refreshAll();
 }
 
-function goToPage(page) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.getElementById(`page-${page}`).classList.add('active');
-  document.querySelectorAll('.nav-tab').forEach(n => n.classList.toggle('active', n.dataset.page === page));
-  if (page === 'watchlist') loadWatchlist();
-}
-
-async function loadStats() {
-  const res = await fetch(`/api/stats?mode=${currentMode}`);
-  const stats = await res.json();
-  document.getElementById('stats-container').innerHTML = ['1:2', '1:3'].map(ratio => `
-    <div class="stat-card">
-      <div class="stat-value">${stats[ratio].winRate}</div>
-      <div class="stat-label">${ratio} · ${stats[ratio].total} trades</div>
-    </div>
-  `).join('');
-}
-
-async function loadAllTrades() {
-  const res = await fetch(`/api/trades?mode=${currentMode}`);
-  allTrades = await res.json();
-}
-
-function tradeRowHtml(t, showActions) {
-  const dirClass = t.direction.toLowerCase() === 'sell' ? 'sell' : 'buy';
-  return `
-    <div class="card">
-      <div class="card-header">
-        <span class="asset-name">${t.name}</span>
-        <span class="direction ${dirClass}">${t.direction}</span>
-      </div>
-      <div class="detail-row"><span>Entry</span><span>${t.entry}</span></div>
-      <div class="detail-row"><span>Stop Loss</span><span>${t.stop_loss}</span></div>
-      <div class="detail-row"><span>Take Profit</span><span>${t.take_profit}</span></div>
-      <div class="detail-row"><span>Ratio</span><span>${t.ratio}</span></div>
-      <div class="detail-row"><span>Status</span><span class="status-badge ${t.status}">${t.status.replace('_',' ')}</span></div>
-      <div class="detail-row"><span>Logged</span><span>${new Date(t.created_at).toLocaleString()}</span></div>
-      ${showActions ? `
-        <div class="buttons">
-          <button class="approve-btn" onclick="approveTrade(${t.id})">Approve</button>
-          <button class="reject-btn" onclick="rejectTrade(${t.id})">Reject</button>
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
-
-function renderPending() {
-  const pending = allTrades.filter(t => t.status === 'pending_approval');
-
-  document.getElementById('count-pending-ov').textContent = pending.length;
-  document.getElementById('count-pending-full').textContent = pending.length;
-
-  const badge = document.getElementById('badge-pending');
-  if (pending.length > 0) { badge.style.display = 'flex'; badge.textContent = pending.length; }
-  else { badge.style.display = 'none'; }
-
-  const previewHtml = pending.length
-    ? pending.slice(0, 2).map(t => tradeRowHtml(t, true)).join('') +
-      (pending.length > 2 ? `<button onclick="goToPage('pending')" style="width:100%;background:var(--surface-hover);">View all ${pending.length}</button>` : '')
-    : '<div class="empty">No trades pending approval.</div>';
-
-  document.getElementById('pending-preview').innerHTML = previewHtml;
-  document.getElementById('pending-container').innerHTML = pending.length
-    ? pending.map(t => tradeRowHtml(t, true)).join('')
-    : '<div class="empty">No trades pending approval.</div>';
-}
-
-function renderApproved() {
-  const approved = allTrades.filter(t => t.status === 'open' || t.status === 'approved');
-  document.getElementById('count-approved-ov').textContent = approved.length;
-  document.getElementById('count-approved-full').textContent = approved.length;
-
-  const previewHtml = approved.length
-    ? approved.slice(0, 2).map(t => tradeRowHtml(t, false)).join('') +
-      (approved.length > 2 ? `<button onclick="goToPage('approved')" style="width:100%;background:var(--surface-hover);">View all ${approved.length}</button>` : '')
-    : '<div class="empty">No live trades currently.</div>';
-
-  document.getElementById('approved-preview').innerHTML = previewHtml;
-  document.getElementById('approved-container').innerHTML = approved.length
-    ? approved.map(t => tradeRowHtml(t, false)).join('')
-    : '<div class="empty">No live trades currently.</div>';
-}
-
-function renderHistory() {
-  const history = allTrades.filter(t => ['hit_tp', 'hit_sl', 'rejected', 'expired', 'missed_tp', 'missed_sl'].includes(t.status));
-  document.getElementById('count-history').textContent = history.length;
-  document.getElementById('history-container').innerHTML = history.length
-    ? history.map(t => tradeRowHtml(t, false)).join('')
-    : '<div class="empty">No closed, rejected, or expired trades yet.</div>';
-}
-
-async function loadWatchlist() {
-  const res = await fetch('/api/watchlist');
-  const list = await res.json();
-  document.getElementById('watchlist-container').innerHTML = list.map(a => `
-    <div class="card">
-      <div class="card-header">
-        <span class="asset-name">${a.name}</span>
-        <button class="analyze-btn" onclick="analyzeAsset('${a.symbol}', '${a.name}', this)">Analyze</button>
-      </div>
-      <div id="result-${a.name.replace(/[^a-zA-Z0-9]/g, '')}"></div>
-    </div>
-  `).join('');
-}
-
-function renderCRTSection() {
-  const container = document.getElementById('crt-container');
-  const entries = Object.entries(crtResults).filter(([_, c]) => c && c.hasSetup);
-  if (entries.length === 0) {
-    container.innerHTML = '<div class="empty">No CRT / Turtle Soup setups detected yet.</div>';
-    return;
-  }
-  container.innerHTML = entries.map(([name, c]) => `
-    <div class="card">
-      <div class="card-header">
-        <span class="asset-name">${name}</span>
-        <span class="direction ${c.direction.toLowerCase() === 'sell' ? 'sell' : 'buy'}">${c.direction}</span>
-      </div>
-      <div class="detail-row"><span>Daily Range</span><span>${c.dailyRange.low.toFixed(5)} - ${c.dailyRange.high.toFixed(5)}</span></div>
-      <div class="detail-row"><span>Sweep</span><span>${c.sweep.type} @ ${c.sweep.wickPrice.toFixed(5)}</span></div>
-      <div class="crt-badge ${c.mssConfirmed ? 'mss-confirmed' : ''}">
-        <span class="crt-dot"></span>MSS ${c.mssConfirmed ? 'Confirmed' : 'Not Yet Confirmed'}
-      </div>
-      <div class="detail-row" style="margin-top:8px;"><span>Entry</span><span>${c.entry.toFixed ? c.entry.toFixed(5) : c.entry}</span></div>
-      <div class="detail-row"><span>SL / Target</span><span>${c.stopLoss.toFixed(5)} / ${c.takeProfit.toFixed(5)}</span></div>
-    </div>
-  `).join('');
-}
-
-async function analyzeAsset(symbol, name, btn) {
-  btn.innerHTML = '<span class="loading-spin"></span>';
-  btn.disabled = true;
+async function loadWatchlist(){
   try {
-    const res = await fetch(`/api/analyze/${encodeURIComponent(symbol)}/${encodeURIComponent(name)}`, { method: 'POST' });
-    const result = await res.json();
-    btn.textContent = 'Analyze';
-    btn.disabled = false;
-
-    const resultDiv = document.getElementById(`result-${name.replace(/[^a-zA-Z0-9]/g, '')}`);
-    if (!result.hasSetup) {
-      resultDiv.innerHTML = `<div class="detail-row" style="margin-top:8px;"><span>${result.message || result.reasoning || 'No setup detected'}</span></div>`;
-      crtResults[name] = null;
-    } else {
-      resultDiv.innerHTML = `
-        <div class="reasoning-text" style="margin-top:10px;">${result.text}</div>
-        <div class="detail-row"><span>Entry</span><span>${result.entry}</span></div>
-        <div class="detail-row"><span>Stop Loss / Take Profit</span><span>${result.stopLoss} / ${result.takeProfit}</span></div>
-        <div class="detail-row"><span>Ratio / Confidence</span><span>${result.ratio} / ${result.confidence}</span></div>
-        ${result.positionSize && !result.positionSize.error ? `<div class="detail-row"><span>Position Size</span><span>${result.positionSize.isForex ? result.positionSize.lots + ' lots' : result.positionSize.units + ' units'} (risk $${result.positionSize.riskAmount})</span></div>` : ''}
-        <div class="detail-row"><span>Status</span><span class="status-badge ${result.status}">${result.status.replace('_',' ')}</span></div>
-        ${result.grade ? `<div class="detail-row"><span>Grade</span><span>${result.grade}</span></div>` : ''}
-        ${result.strategiesUsed ? `<div class="detail-row"><span>Strategies</span><span>${result.strategiesUsed.join(', ')}</span></div>` : ''}
-        ${result.news && result.news.available ? `<div class="detail-row" style="margin-top:8px;"><span>News Sentiment</span><span>${result.news.label} (${result.news.averageScore})</span></div>` : ''}
-      `;
-      crtResults[name] = null;
-    }
-    renderCRTSection();
-    await refreshAllPulseData();
-  } catch (err) {
-    btn.textContent = 'Analyze';
-    btn.disabled = false;
-    alert('Error: ' + err.message);
+    const r = await fetch('/api/watchlist');
+    const list = await r.json();
+    const items = Array.isArray(list)?list:[];
+    document.getElementById('watchlist-count').textContent = `${items.length} assets`;
+    if (!items.length){ document.getElementById('watchlist').innerHTML = '<div class="empty">No instruments configured.</div>'; return; }
+    document.getElementById('watchlist').innerHTML = items.map(a=>`
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <div class="asset">${esc(a.name)}</div>
+            <div class="sub">${esc(a.symbol)} · ${esc(a.type||'instrument')}</div>
+          </div>
+          <button class="mini-btn go" onclick="analyze('${esc(a.symbol)}','${esc(a.name)}',this)">Analyze</button>
+        </div>
+        <div id="res-${sid(a.name)}" class="sub">Awaiting analysis request.</div>
+      </div>`).join('');
+  } catch(e){
+    document.getElementById('watchlist').innerHTML = `<div class="empty">Failed to load watchlist: ${esc(e.message)}</div>`;
   }
 }
 
-async function approveTrade(id) {
-  const trade = allTrades.find(t => t.id === id);
-  if (!trade) { alert('Trade not found'); return; }
-  const res = await fetch('/api/trades/approve', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: trade.name, mode: currentMode })
+async function analyze(symbol,name,btn){
+  const out = document.getElementById('res-'+sid(name));
+  if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin"></span>'; }
+  if(out){ out.innerHTML='<span class="spin"></span> Running strategy, indicator, and confluence checks…'; }
+  try{
+    const r = await fetch(`/api/analyze/${encodeURIComponent(symbol)}/${encodeURIComponent(name)}`, {method:'POST'});
+    const res = await r.json();
+    if(btn){ btn.disabled=false; btn.textContent='Analyze'; }
+    if(!out) return;
+    if(!res.hasSetup){
+      out.innerHTML = `<div class="reason">${esc(res.text || res.message || res.reasoning || 'No actionable setup detected.')}</div>`;
+    } else {
+      const dir = String(res.direction||'').toLowerCase()==='sell' ? 'sell':'buy';
+      const ps = res.positionSize && !res.positionSize.error
+        ? (res.positionSize.isForex ? `${res.positionSize.lots} lots` : `${res.positionSize.units} units`) + ` · risk $${res.positionSize.riskAmount}`
+        : 'n/a';
+      const strategies = Array.isArray(res.strategiesUsed) ? res.strategiesUsed.join(', ') : 'n/a';
+      const news = res.news && res.news.available ? `${res.news.label} (${res.news.averageScore})` : 'n/a';
+      out.innerHTML = `
+        <div class="row"><span>Signal</span><span><span class="badge ${dir}">${esc(res.direction||'n/a')}</span> <span class="badge">${esc(res.grade||'setup')}</span></span></div>
+        <div class="row"><span>Entry / SL / TP</span><span>${n(res.entry)} / ${n(res.stopLoss)} / ${n(res.takeProfit)}</span></div>
+        <div class="row"><span>R:R / Confidence</span><span>${esc(res.ratio||'n/a')} / ${esc(res.confidence||'n/a')}</span></div>
+        <div class="row"><span>Status</span><span><span class="badge ${esc(res.status||'')}">${esc(String(res.status||'n/a').replace('_',' '))}</span></span></div>
+        <div class="row"><span>Strategies</span><span>${esc(strategies)}</span></div>
+        <div class="row"><span>Position size</span><span>${esc(ps)}</span></div>
+        <div class="row"><span>News</span><span>${esc(news)}</span></div>
+        <div class="reason">${esc(res.text||'')}</div>`;
+    }
+    await refreshTradesAndStats();
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent='Analyze'; }
+    if(out){ out.innerHTML = `<div class="reason">Analysis failed: ${esc(e.message)}</div>`; }
+  }
+}
+
+async function loadTrades(){
+  try{
+    const r = await fetch('/api/trades?mode='+encodeURIComponent(currentMode));
+    trades = await r.json();
+    if(!Array.isArray(trades)) trades = [];
+  }catch(e){ trades = []; }
+}
+
+function tradeCard(t, actions=false){
+  const dir = String(t.direction||'').toLowerCase()==='sell'?'sell':'buy';
+  return `<div class="card">
+    <div class="card-top">
+      <div><div class="asset">${esc(t.name||t.symbol)}</div><div class="sub">${esc(t.symbol||'')}</div></div>
+      <span class="badge ${dir}">${esc(t.direction||'')}</span>
+    </div>
+    <div class="row"><span>Entry</span><span>${n(t.entry)}</span></div>
+    <div class="row"><span>SL / TP</span><span>${n(t.stop_loss)} / ${n(t.take_profit)}</span></div>
+    <div class="row"><span>Ratio</span><span>${esc(t.ratio||'n/a')}</span></div>
+    <div class="row"><span>Status</span><span><span class="badge ${esc(t.status||'')}">${esc(String(t.status||'').replace('_',' '))}</span></span></div>
+    <div class="row"><span>Logged</span><span>${esc(t.created_at ? new Date(t.created_at).toLocaleString() : 'n/a')}</span></div>
+    ${actions ? `<div class="btn-row"><button class="mini-btn ok" onclick="approve('${esc(t.name)}')">Approve</button><button class="mini-btn no" onclick="reject('${esc(t.name)}')">Reject</button></div>`:''}
+  </div>`;
+}
+
+function setTab(tab){
+  currentTab = tab;
+  ['pending','live','history'].forEach(t=>{
+    document.querySelector(`.tab[data-tab="${t}"]`).classList.toggle('active', t===tab);
+    document.getElementById('tab-'+t).style.display = t===tab ? 'flex':'none';
   });
-  const data = await res.json();
-  if (!res.ok) { alert('Approve failed: ' + (data.message || res.status)); return; }
-  await refreshAllPulseData();
 }
 
-async function rejectTrade(id) {
-  const trade = allTrades.find(t => t.id === id);
-  if (!trade) { alert('Trade not found'); return; }
-  const res = await fetch('/api/trades/reject', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: trade.name, mode: currentMode })
-  });
-  const data = await res.json();
-  if (!res.ok) { alert('Reject failed: ' + (data.message || res.status)); return; }
-  await refreshAllPulseData();
+function renderTrades(){
+  const pending = trades.filter(t=>t.status==='pending_approval');
+  const live = trades.filter(t=>t.status==='open' || t.status==='approved');
+  const history = trades.filter(t=>['hit_tp','hit_sl','rejected','expired','missed_tp','missed_sl'].includes(t.status));
+  document.getElementById('cnt-pending').textContent = `(${pending.length})`;
+  document.getElementById('cnt-live').textContent = `(${live.length})`;
+  document.getElementById('cnt-history').textContent = `(${history.length})`;
+  document.getElementById('tab-pending').innerHTML = pending.length ? pending.map(t=>tradeCard(t,true)).join('') : '<div class="empty">No trades pending approval.</div>';
+  document.getElementById('tab-live').innerHTML = live.length ? live.map(t=>tradeCard(t,false)).join('') : '<div class="empty">No live or approved trades.</div>';
+  document.getElementById('tab-history').innerHTML = history.length ? history.slice(0,25).map(t=>tradeCard(t,false)).join('') : '<div class="empty">No closed or terminal trades yet.</div>';
+  setTab(currentTab);
 }
 
-async function scanNow() {
-  const btn = event.target;
-  btn.innerHTML = '<span class="loading-spin"></span> Scanning...';
-  await fetch('/api/scan', { method: 'POST' });
-  setTimeout(() => { btn.textContent = 'Scan Full Watchlist'; }, 2000);
-  alert('Scan started in the background — takes a few minutes.');
+async function loadStats(){
+  try{
+    const r = await fetch('/api/stats?mode='+encodeURIComponent(currentMode));
+    const s = await r.json();
+    ['1:2','1:3'].forEach(_=>{});
+    document.getElementById('stats').innerHTML = ['1:2','1:3'].map(ratio=>{
+      const v = s && s[ratio] ? s[ratio] : {winRate:'n/a', total:0};
+      return `<div class="stat"><div class="val">${esc(v.winRate ?? 'n/a')}</div><div class="lbl">${esc(ratio)} · ${esc(v.total ?? 0)} trades</div></div>`;
+    }).join('');
+  }catch(e){
+    document.getElementById('stats').innerHTML = `<div class="empty">Stats unavailable: ${esc(e.message)}</div>`;
+  }
 }
 
-async function refreshAllPulseData() {
-  await loadAllTrades();
-  loadStats();
-  renderPending();
-  renderApproved();
-  renderHistory();
+async function approve(name){
+  try{
+    const r = await fetch('/api/trades/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:currentMode})});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) alert('Approve failed: '+(d.message||r.status));
+  }catch(e){ alert('Approve failed: '+e.message); }
+  await refreshTradesAndStats();
+}
+async function reject(name){
+  try{
+    const r = await fetch('/api/trades/reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:currentMode})});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) alert('Reject failed: '+(d.message||r.status));
+  }catch(e){ alert('Reject failed: '+e.message); }
+  await refreshTradesAndStats();
+}
+
+async function scanNow(btn){
+  if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin"></span> Scanning'; }
+  try{ await fetch('/api/scan',{method:'POST'}); }catch(e){}
+  setTimeout(()=>{ if(btn){ btn.disabled=false; btn.textContent='Scan Watchlist'; } }, 1800);
+  alert('Scan started in background. New results will appear as processed.');
+}
+
+async function refreshTradesAndStats(){
+  if(currentMode!=='pulse') return;
+  await Promise.all([loadTrades(), loadStats()]);
+  renderTrades();
+}
+async function refreshAll(){
+  if(currentMode!=='pulse') return;
+  await Promise.all([loadWatchlist(), loadTrades(), loadStats()]);
+  renderTrades();
 }
 
 loadMode();
-setInterval(() => { if (currentMode === 'pulse') refreshAllPulseData(); }, 15000);
+setInterval(()=>{ if(currentMode==='pulse'){ refreshTradesAndStats(); } }, 15000);
 </script>
-
 </body>
 </html>

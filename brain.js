@@ -215,8 +215,12 @@ async function getTradeRecommendation(symbol, name = symbol, includeNews = false
 
   const fresh = strat.freshness || {};
   const freshnessLine = fresh.fresh
-    ? `Entry is ${fresh.distancePct?.toFixed(2)}% from current price. Price is ${fresh.progressPct?.toFixed(0)}% of the way to target (or ${Math.abs(fresh.progressPct || 0).toFixed(0)}% away if negative).`
+    ? `Entry is ${fresh.distancePct?.toFixed(2)}% from current price (ATR-scaled limit ${fresh.maxDistancePct != null ? fresh.maxDistancePct.toFixed(2) : 'n/a'}%). Price is ${fresh.progressPct?.toFixed(0)}% of the way to target (or ${Math.abs(fresh.progressPct || 0).toFixed(0)}% away if negative).`
     : 'Setup flagged as stale by strategy layer.';
+
+  const ind = strat.indicators || {};
+  const htf = ind.htf || {};
+  const diag = (strat.diagnostics || []).map(d => `- ${d.stage}${d.strategy ? `/${d.strategy}` : ''}: ${d.ok ? 'ok' : 'blocked'} — ${d.reason || ''}`).join('\n') || '- none';
 
   const dataContext = `Asset: ${name} (${symbol})
 
@@ -224,9 +228,21 @@ STRATEGIES CONFIRMED (${strat.strategyCount}/3, grade ${strat.grade}):
 ${strat.strategiesUsed.join(', ')}
 ${strat.liquiditySweepSupport ? 'PLUS: a liquidity sweep in the same direction supports this setup (contributed to the grade, not counted as a separate strategy).' : 'No supporting liquidity sweep detected.'}
 
+FILTER DIAGNOSTICS:
+${diag}
+
 FRESHNESS:
 ${freshnessLine}
-Current price: ${strat.indicators.price}
+Current price: ${ind.price}
+
+INDICATORS (1h, deeper history):
+RSI14: ${ind.rsi14 != null ? ind.rsi14.toFixed(2) : 'n/a'}
+SMA20: ${ind.sma20 != null ? ind.sma20.toFixed(5) : 'n/a'}
+SMA50: ${ind.sma50 != null ? ind.sma50.toFixed(5) : 'n/a'}
+ATR14: ${ind.atr14 != null ? ind.atr14.toFixed(5) : 'n/a'}
+ADX14: ${ind.adx14 != null ? ind.adx14.toFixed(2) : 'n/a'}
+Regime: ${ind.regime || 'unknown'}
+4h trend (MTF): ${htf.trend || 'unavailable'}${htf.error ? ` (${htf.error})` : ''}
 
 EXISTING POSITION: ${existingPositionText}
 
@@ -236,11 +252,7 @@ Stop Loss: ${strat.stopLoss.toFixed(5)}
 Target at 1:2: ${strat.target2R.toFixed(5)}
 Target at 1:3: ${strat.target3R.toFixed(5)}
 
-RSI14: ${strat.indicators.rsi14.toFixed(2)}
-SMA20: ${strat.indicators.sma20.toFixed(4)}
-SMA50: ${strat.indicators.sma50.toFixed(4)}
-
-SUPPORT/RESISTANCE:
+SUPPORT/RESISTANCE (ATR-scaled clustering, instrument params):
 Nearest resistance: ${sr.nearestResistance ? sr.nearestResistance.level.toFixed(5) + ` (tested ${sr.nearestResistance.touches}x)` : 'none'}
 Nearest support: ${sr.nearestSupport ? sr.nearestSupport.level.toFixed(5) + ` (tested ${sr.nearestSupport.touches}x)` : 'none'}
 
@@ -250,11 +262,11 @@ NEWS: ${newsText}`;
 
   const systemPrompt = REN_PERSONA + `
 
-This setup already passed the mandatory trend gate AND at least one of the three independent strategies (Zone, Failed Zone, or FVG), AND passed the freshness gate. State clearly WHICH strategies confirmed it. If all 3 confirmed, or 2 confirmed plus a supporting liquidity sweep, call it an "A+ setup" explicitly.
+This setup already passed 1h trend, RSI filter, 4h MTF alignment (when available), regime/ADX and ATR-scaled freshness checks, AND at least one of the three strategies (Zone, Failed Zone, or FVG). State clearly WHICH strategies confirmed it. If all 3 confirmed, or 2 confirmed plus a supporting liquidity sweep, call it an "A+ setup" explicitly.
 
-Decide 1:2 or 1:3 ratio based on: obstacles to target, support/resistance in the path, historical ratio performance, and news (only if not low-confidence).
+Decide 1:2 or 1:3 ratio based on: obstacles to target, support/resistance in the path, historical ratio performance, volatility/regime context, and news (only if not low-confidence).
 
-Write 4-6 sentences naming the confirming strategies first (and the supporting sweep if present), then the ratio reasoning. Reference the freshness line to confirm this entry is actionable now.
+Write 4-6 sentences naming the confirming strategies first (and the supporting sweep if present), then the ratio reasoning. Reference freshness, RSI/regime/MTF context, and why this is actionable now.
 
 Then end with EXACTLY:
 ---
@@ -283,8 +295,15 @@ CONFIDENCE: [high/medium/low]
       sma20: strat.indicators.sma20,
       sma50: strat.indicators.sma50,
       rsi14: strat.indicators.rsi14,
+      atr14: strat.indicators.atr14,
+      adx14: strat.indicators.adx14,
+      regime: strat.indicators.regime,
+      htf: strat.indicators.htf,
     },
     freshness: strat.freshness,
+    diagnostics: strat.diagnostics,
+    rejected: strat.rejected,
+    params: strat.params,
     rawStrategyData: strat.rawStrategyData,
     reasoning: reasoningText,
     news: news.available ? { label: news.label, score: news.averageScore } : null,

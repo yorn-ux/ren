@@ -3,7 +3,7 @@ const { analyzeAssetVoice } = require('./brain');
 const watchlist = require('./watchlist');
 
 async function main() {
-  console.log('Listening... say an asset name (e.g. "Bitcoin", "Gold", "EUR USD")');
+  console.log('Listening... say an asset name (e.g. "Gold", "GBP USD")');
   const heard = listen().toLowerCase();
   console.log('You said:', heard);
 
