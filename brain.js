@@ -4,8 +4,6 @@ const { evaluateStrategies } = require('./strategies');
 const { getSupportResistance } = require('./support_resistance');
 const { getPerformanceStats } = require('./outcomes');
 const { getNewsSentiment } = require('./news');
-const { calculatePositionSize } = require('./positionSize');
-const { getPortfolio } = require('./portfolio');
 const { isMarketOpenFor } = require('./marketHours');
 const { speak } = require('./voice');
 const db = require('./db');
@@ -284,7 +282,6 @@ CONFIDENCE: [high/medium/low]
   const takeProfit = ratio === '1:3' ? strat.target3R : strat.target2R;
 
   const status = decideStatus(ratio, confidence, stats);
-  const positionSize = calculatePositionSize(strat.entry, strat.stopLoss, symbol, getPortfolio(modeName));
   const reasoningText = raw.split('---')[0].trim();
 
   const contextSnapshot = JSON.stringify({
@@ -323,7 +320,6 @@ CONFIDENCE: [high/medium/low]
     liquiditySweepSupport: strat.liquiditySweepSupport,
     news,
     existingPosition: existingSameDirection,
-    positionSize,
     freshness: fresh,
     direction: strat.direction,
     entry: strat.entry,
@@ -357,9 +353,6 @@ async function getTradeRecommendationVoice(symbol, name) {
   console.log(`Strategies: ${result.strategiesUsed.join(', ')}${result.liquiditySweepSupport ? ' + liquidity sweep support' : ''}`);
   console.log(result.text);
   console.log(`${result.direction} @ ${result.entry} | SL ${result.stopLoss} | TP ${result.takeProfit} | ${result.ratio} | ${result.confidence}`);
-  if (result.positionSize && !result.positionSize.error) {
-    console.log(`Size: ${result.positionSize.isForex ? result.positionSize.lots + ' lots' : result.positionSize.units + ' units'} (risk ${result.positionSize.riskAmount} ${result.positionSize.currency})`);
-  }
   console.log('');
 
   const spoken = `${result.grade} setup, confirmed by ${result.strategiesUsed.join(' and ')}. ${stripForVoice(result.text)}. ${result.direction} at ${result.entry}, stop ${result.stopLoss}, target ${result.takeProfit}, ratio ${result.ratio}. That's the read. Your call.`;
