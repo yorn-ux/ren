@@ -37,8 +37,13 @@ function setRiskPercent(percent) {
   setSetting('risk_percent', percent);
 }
 
-function calculatePositionSize(entry, stopLoss, symbol) {
-  const balance = getAccountBalance();
+// Units in one standard lot. Gold is 100 oz; currency pairs are 100,000.
+const CONTRACT_SIZE = { 'XAU/USD': 100 };
+
+// account is the active mode's portfolio row (starting_balance, currency).
+function calculatePositionSize(entry, stopLoss, symbol, account) {
+  const balance = account ? Number(account.starting_balance) : getAccountBalance();
+  const currency = account?.currency || 'USD';
   const riskPercent = getRiskPercent();
   const riskAmount = balance * (riskPercent / 100);
 
@@ -47,15 +52,17 @@ function calculatePositionSize(entry, stopLoss, symbol) {
     return { error: 'Entry and stop loss cannot be equal' };
   }
 
-  const units = riskAmount / priceDistance;
+  // Prices are in USD, so a cent account's risk is converted first.
+  const riskUsd = currency === 'CENTS' ? riskAmount / 100 : riskAmount;
+  const units = riskUsd / priceDistance;
 
   // Crypto (routed through Binance) = trade in raw units/coins, always with
   // enough decimal precision to show fractional amounts on small accounts.
-  // Everything else (forex, gold) = standard lot sizing, 100,000 units/lot.
+  // Everything else (forex, gold) = standard lots, see CONTRACT_SIZE.
   const isCrypto = isBinanceSupported(symbol);
   const isForex = !isCrypto;
 
-  const lots = isForex ? (units / 100000).toFixed(4) : null;
+  const lots = isForex ? (units / (CONTRACT_SIZE[symbol] || 100000)).toFixed(4) : null;
 
   // Always keep enough decimal precision — 6 decimals covers small accounts
   // trading fractional crypto units, and is still readable for larger ones.
@@ -63,6 +70,7 @@ function calculatePositionSize(entry, stopLoss, symbol) {
 
   return {
     accountBalance: balance,
+    currency,
     riskPercent,
     riskAmount: riskAmount.toFixed(2),
     priceDistance: priceDistance.toFixed(5),

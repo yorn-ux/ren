@@ -78,15 +78,12 @@ async function checkPendingOutcomes() {
 
 // --- Expire stale pending trades -----------------------------------------
 // A pending trade becomes stale when it can no longer be acted on:
-//   1. Price hit the stop             → 'stopped_out'
-//   2. Price already blew past target → 'blown_through'
-//   3. Price is ≥MISSED_MOVE_PCT of the way to target → 'missed_move_XXpct'
-//   4. Price moved past entry but not far enough to hit #3 → 'entry_passed'
-//   5. Entry is >MAX_ENTRY_DISTANCE_PCT away from current price → 'too_far'
+//   1. Price is >=MISSED_MOVE_PCT of the way to target  -> too late
+//   2. Entry is >MAX_ENTRY_DISTANCE_PCT from the price  -> too far
 //
-// This runs BEFORE checkPendingOutcomes on every scan, so the two never
-// fight. Stale trades are marked 'expired' — distinct from 'missed_tp/sl',
-// which are reserved for trades that actually reached their level.
+// A small move past entry does NOT expire it, so there is time to approve.
+// Trades that reached stop or target are left for checkPendingOutcomes, which
+// records them as missed_sl / missed_tp.
 async function expireStalePending() {
   const pending = db.prepare("SELECT * FROM trades WHERE status = 'pending_approval'").all();
   const expired = [];
@@ -111,17 +108,12 @@ async function expireStalePending() {
         : (entry - currentPrice) / reward * 100;
 
       const slHit = isBuy ? currentPrice <= sl : currentPrice >= sl;
-      const blownThrough = isBuy ? currentPrice >= tp : currentPrice <= tp;
-      const entryPassed = isBuy ? currentPrice > entry : currentPrice < entry;
+      const tpHit = isBuy ? currentPrice >= tp : currentPrice <= tp;
+      if (slHit || tpHit) continue;
 
       let reason = null;
 
-      if (slHit) reason = 'stopped_out';
-      else if (blownThrough) reason = 'blown_through';
-      else if (entryPassed && progressPct >= MISSED_MOVE_PCT) {
-        reason = `missed_move_${Math.round(progressPct)}pct`;
-      }
-      else if (entryPassed) reason = 'entry_passed';
+      if (progressPct >= MISSED_MOVE_PCT) reason = `missed_move_${Math.round(progressPct)}pct`;
       else if (distancePct > MAX_ENTRY_DISTANCE_PCT) reason = 'too_far';
 
       if (reason) {

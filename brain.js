@@ -5,6 +5,7 @@ const { getSupportResistance } = require('./support_resistance');
 const { getPerformanceStats } = require('./outcomes');
 const { getNewsSentiment } = require('./news');
 const { calculatePositionSize } = require('./positionSize');
+const { getPortfolio } = require('./portfolio');
 const { isMarketOpenFor } = require('./marketHours');
 const { speak } = require('./voice');
 const db = require('./db');
@@ -283,7 +284,7 @@ CONFIDENCE: [high/medium/low]
   const takeProfit = ratio === '1:3' ? strat.target3R : strat.target2R;
 
   const status = decideStatus(ratio, confidence, stats);
-  const positionSize = calculatePositionSize(strat.entry, strat.stopLoss, symbol);
+  const positionSize = calculatePositionSize(strat.entry, strat.stopLoss, symbol, getPortfolio(modeName));
   const reasoningText = raw.split('---')[0].trim();
 
   const contextSnapshot = JSON.stringify({
@@ -357,7 +358,7 @@ async function getTradeRecommendationVoice(symbol, name) {
   console.log(result.text);
   console.log(`${result.direction} @ ${result.entry} | SL ${result.stopLoss} | TP ${result.takeProfit} | ${result.ratio} | ${result.confidence}`);
   if (result.positionSize && !result.positionSize.error) {
-    console.log(`Size: ${result.positionSize.isForex ? result.positionSize.lots + ' lots' : result.positionSize.units + ' units'} (risk $${result.positionSize.riskAmount})`);
+    console.log(`Size: ${result.positionSize.isForex ? result.positionSize.lots + ' lots' : result.positionSize.units + ' units'} (risk ${result.positionSize.riskAmount} ${result.positionSize.currency})`);
   }
   console.log('');
 

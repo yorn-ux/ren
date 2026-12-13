@@ -10,6 +10,7 @@ const { approveLatest, rejectLatest } = require('./approvals');
 const { runScan } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
 const portfolio = require('./portfolio');
+const { getRiskPercent } = require('./positionSize');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -42,18 +43,17 @@ function col(row, name, fallback = null) {
 }
 
 // --- P&L math ------------------------------------------------------------
-function realizedPnlFor(t) {
+// Money result of a closed trade. Each trade risks riskAmount, so a stop loses
+// exactly that and a target wins riskAmount x (reward / risk). Works the same
+// for BUY and SELL.
+function realizedPnlFor(t, riskAmount) {
   const entry = Number(t.entry);
   const tp = Number(t.take_profit);
   const sl = Number(t.stop_loss);
-  if (!entry || !tp || !sl) return 0;
+  if (!entry || !tp || !sl || entry === sl) return 0;
 
-  const isBuy = t.direction === 'BUY' || (t.direction == null && tp > sl);
-  const risk = Math.abs(entry - sl);
-  const reward = Math.abs(tp - entry);
-
-  if (t.status === 'hit_tp') return isBuy ? reward : -reward;
-  if (t.status === 'hit_sl') return isBuy ? -risk : risk;
+  if (t.status === 'hit_tp') return riskAmount * Math.abs(tp - entry) / Math.abs(entry - sl);
+  if (t.status === 'hit_sl') return -riskAmount;
   return 0;
 }
 
@@ -194,11 +194,12 @@ app.get('/api/portfolio', (req, res) => {
 
     // Realized P&L — derived from entry/stop/target
     let running = startingBalance;
+    const riskAmount = startingBalance * (getRiskPercent() / 100);
     const curve = [{ value: running, t: null }];
     const closedForDisplay = [];
 
     for (const t of closedTrades) {
-      const pnl = realizedPnlFor(t);
+      const pnl = realizedPnlFor(t, riskAmount);
       running += pnl;
       curve.push({ value: running, t: t.closed_at || t.created_at });
 
@@ -254,7 +255,7 @@ app.get('/api/portfolio', (req, res) => {
       openCount: openTrades.length,
       closedCount: closedTrades.length,
       positions,
-      closed: closedForDisplay.slice(-20).reverse(),
+      closed: closedForDisplay.reverse(),
       curve,
     });
   } catch (err) {

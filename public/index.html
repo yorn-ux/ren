@@ -3,551 +3,1009 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REN · Agent Dashboard</title>
+<title>REN Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f4f1ea;
-    --bg-alt: #ebe6dc;
-    --panel: #fffdf8;
-    --panel-2: #f8f4ec;
-    --ink: #1b1a17;
-    --ink-dim: #5f5a52;
-    --ink-faint: #8b857a;
-    --line: #ddd6c8;
-    --line-strong: #cfc5b3;
-    --brand: #0f766e;
-    --brand-soft: #dff3ef;
-    --brand-ink: #0b4f49;
-    --warn: #b45309;
-    --warn-soft: #fdebd2;
-    --danger: #b42318;
-    --danger-soft: #fde3de;
-    --ok: #1d7a46;
-    --ok-soft: #dff3e7;
-    --shadow: 0 8px 24px rgba(27,26,23,0.06);
-    --radius: 18px;
-    --radius-sm: 12px;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --bg: #ece9e4;
+    --card: #f7f5f1;
+    --border: #d6d1c8;
+    --text: #111111;
+    --muted: #6b6560;
+    --red: #c1272d;
+    --red-dark: #961d22;
+    --green: #1f7a3f;
+    --font: 'Inter', system-ui, sans-serif;
+    --radius: 8px;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
   body {
-    font-family: var(--sans);
-    color: var(--ink);
-    background:
-      linear-gradient(180deg, rgba(15,118,110,0.05), transparent 220px),
-      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(27,26,23,0.03) 40px),
-      var(--bg);
-    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-  .shell {
-    max-width: 1380px;
-    margin: 0 auto;
-    padding: 18px;
+
+  /* ---------- Header ---------- */
+  header {
+    min-height: 64px;
+    background: var(--card);
+    border-bottom: 2px solid var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    gap: 16px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .brand-mark {
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .brand-mark span { color: var(--red); }
+
+  .brand-tag {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    border-left: 1px solid var(--border);
+    padding-left: 12px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 8px 18px;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.12s ease;
+  }
+
+  .tab:hover { color: var(--text); background: var(--bg); }
+  .tab.active { background: var(--text); color: var(--card); }
+
+  /* ---------- Main ---------- */
+  main {
+    flex: 1;
+    padding: 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  /* ---------- Capital config row ---------- */
+  .config-row {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: 1fr 1fr 1.4fr 0.8fr auto;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .config-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    min-width: 0;
+  }
+
+  .config-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .config-value {
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .config-item input,
+  .config-item select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    outline: none;
+  }
+
+  .config-item input:focus,
+  .config-item select:focus { border-color: var(--red); }
+
+  .config-save {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .config-save .btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Status row ---------- */
+  .status-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .status-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    min-width: 0;
+  }
+
+  .status-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .status-value {
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- Panels ---------- */
+  .panel {
+    display: none;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
     gap: 16px;
   }
-  .sidebar, .main-card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-  .sidebar {
-    padding: 18px;
-    position: sticky;
-    top: 18px;
-    align-self: start;
-  }
-  .logo {
-    display: flex; align-items: center; gap: 12px; margin-bottom: 18px;
-    padding-bottom: 14px; border-bottom: 1px dashed var(--line-strong);
-  }
-  .mark {
-    width: 42px; height: 42px; border-radius: 12px;
-    background: var(--ink); color: #fff; display: grid; place-items: center;
-    font-weight: 800; letter-spacing: .5px;
-  }
-  .logo h1 { font-size: 20px; line-height: 1; }
-  .logo p { color: var(--ink-faint); font-size: 12px; margin-top: 4px; }
-  .section-label {
-    font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
-    color: var(--ink-faint); margin: 14px 0 8px; font-weight: 700;
-  }
-  .mode-list { display: flex; flex-direction: column; gap: 8px; }
-  .mode-btn {
-    width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel-2);
-    border-radius: 14px; padding: 12px; cursor: pointer; transition: .15s ease;
-    font-family: inherit; color: var(--ink);
-  }
-  .mode-btn:hover { border-color: var(--line-strong); transform: translateY(-1px); }
-  .mode-btn.active { background: var(--brand-soft); border-color: #9fd7cf; }
-  .mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .mode-name { font-weight: 700; font-size: 14px; }
-  .tag {
-    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
-    padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-faint);
-    background: #fff;
-  }
-  .tag.live { color: var(--brand-ink); background: #eefaf7; border-color: #bfe7df; }
-  .tag.soon { color: var(--warn); background: var(--warn-soft); border-color: #f2cf9e; }
-  .mode-desc { margin-top: 6px; font-size: 12px; color: var(--ink-dim); line-height: 1.45; }
-  .side-note {
-    margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--bg-alt);
-    border: 1px solid var(--line); font-size: 12px; color: var(--ink-dim); line-height: 1.5;
-  }
-  .side-note strong { color: var(--ink); }
 
-  .main { display: flex; flex-direction: column; gap: 16px; }
-  .hero {
-    padding: 20px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: stretch;
+  .panel.active { display: flex; }
+
+  .pulse-grid {
+    display: grid;
+    grid-template-columns: 300px 1fr 320px;
+    gap: 16px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
   }
-  .hero-left h2 { font-size: 28px; letter-spacing: -.3px; margin-bottom: 6px; }
-  .hero-left p { color: var(--ink-dim); line-height: 1.55; font-size: 14px; max-width: 720px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .chip {
-    font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
-    padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+
+  .focus-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
   }
-  .hero-right {
-    border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel-2);
-    display: flex; flex-direction: column; gap: 10px; justify-content: space-between;
-  }
-  .status {
-    display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
-    color: var(--brand-ink);
-  }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px #dff3ef; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  button.action, .tab, .mini-btn {
-    font-family: inherit; border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
-    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-  button.action.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  button.action.alt { background: var(--brand-soft); color: var(--brand-ink); border-color: #9fd7cf; }
-  button:disabled { opacity: .55; cursor: default; }
-  .grid {
-    display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px;
-  }
-  .panel { padding: 16px; }
-  .panel-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
-  }
-  .panel-head h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-dim); }
-  .count {
-    font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
-    background: var(--panel-2); border: 1px solid var(--line); padding: 4px 8px; border-radius: 999px;
-  }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
-  .stack { display: flex; flex-direction: column; gap: 10px; }
+
+  /* ---------- Card ---------- */
   .card {
-    border: 1px solid var(--line); border-radius: 14px; padding: 13px; background: #fff;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
   }
-  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-  .asset { font-weight: 700; font-size: 15px; }
-  .sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
-  .badge {
-    font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-    padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-dim);
-    white-space: nowrap;
-  }
-  .badge.buy, .badge.approved, .badge.open, .badge.hit_tp { background: var(--ok-soft); color: var(--ok); border-color: #bfe3cd; }
-  .badge.sell, .badge.rejected, .badge.hit_sl { background: var(--danger-soft); color: var(--danger); border-color: #efc0b8; }
-  .badge.pending_approval { background: var(--warn-soft); color: var(--warn); border-color: #f2cf9e; }
-  .row { display: flex; justify-content: space-between; gap: 10px; margin: 5px 0; font-size: 13px; color: var(--ink-dim); }
-  .row span:last-child { color: var(--ink); font-weight: 600; text-align: right; }
-  .reason {
-    margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line);
-    font-size: 13px; color: var(--ink-dim); line-height: 1.55; white-space: pre-wrap;
-  }
-  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
-  .mini-btn { flex: 1; padding: 9px 10px; font-size: 12.5px; }
-  .mini-btn.ok { background: var(--ok-soft); color: var(--ok); border-color: #bfe3cd; }
-  .mini-btn.no { background: var(--danger-soft); color: var(--danger); border-color: #efc0b8; }
-  .mini-btn.go { background: var(--brand-soft); color: var(--brand-ink); border-color: #9fd7cf; }
 
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .stat { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; text-align: center; }
-  .stat .val { font-size: 26px; font-weight: 800; color: var(--brand); }
-  .stat .lbl { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+  .card-head {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--text);
+    flex-shrink: 0;
+    gap: 8px;
+  }
 
-  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-  .tab { padding: 8px 11px; font-size: 12px; }
-  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .card-body {
+    padding: 14px;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
 
-  .empty {
-    padding: 18px; text-align: center; color: var(--ink-faint); font-size: 13px;
-    border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--panel-2);
+  /* ---------- Watchlist item ---------- */
+  .item {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    background: var(--bg);
+    transition: border 0.12s ease;
+    gap: 8px;
   }
-  .placeholder {
-    padding: 40px 22px; text-align: center; border: 1px dashed #9fd7cf; border-radius: 16px;
-    background: linear-gradient(180deg, #f4fbfa, #fff);
-  }
-  .placeholder h3 { font-size: 22px; margin-bottom: 8px; color: var(--brand-ink); }
-  .placeholder p { color: var(--ink-dim); font-size: 14px; line-height: 1.6; max-width: 640px; margin: 0 auto; }
-  .spin {
-    width: 14px; height: 14px; border: 2px solid #c7c1b4; border-top-color: var(--brand);
-    border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; vertical-align: -2px;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .mono { font-family: var(--mono); }
 
-  @media (max-width: 1020px) {
-    .shell { grid-template-columns: 1fr; }
-    .sidebar { position: static; }
-    .hero, .grid { grid-template-columns: 1fr; }
+  .item:hover { border-color: var(--red); }
+  .item .name { font-weight: 600; }
+  .item .sym { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 16px;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.12s ease;
   }
-  @media (max-width: 640px) {
-    .shell { padding: 10px; }
-    .stats { grid-template-columns: 1fr; }
-    .hero-left h2 { font-size: 22px; }
+
+  .btn:hover { border-color: var(--text); }
+
+  .btn-approve {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--card);
+  }
+  .btn-approve:hover { background: var(--red); border-color: var(--red); }
+
+  .btn-reject {
+    background: transparent;
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn-reject:hover { background: var(--red); color: #fff; }
+
+  /* ---------- Levels ---------- */
+  .level {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+  }
+  .level:last-of-type { border-bottom: none; }
+  .level-label { color: var(--muted); font-size: 13px; font-weight: 500; }
+  .level-value { font-weight: 700; font-size: 15px; }
+
+  /* ---------- Portfolio chart ---------- */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 140px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    flex-shrink: 0;
+  }
+
+  .chart-wrap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  .chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* ---------- Portfolio stats strip ---------- */
+  .port-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .port-stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  .port-stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .port-stat-value {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  /* ---------- Positions ---------- */
+  .pos {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    gap: 8px;
+  }
+  .pos-name { font-weight: 600; font-size: 13px; }
+  .pos-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pos-pnl { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .pos-pnl.up { color: var(--green); }
+  .pos-pnl.down { color: var(--red); }
+  .pos-pnl.flat { color: var(--muted); }
+
+  /* ---------- Inputs ---------- */
+  textarea {
+    width: 100%;
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    padding: 14px;
+    border-radius: var(--radius);
+    outline: none;
+    resize: none;
+    line-height: 1.6;
+    min-height: 120px;
+  }
+
+  textarea:focus { border-color: var(--red); }
+
+  /* ---------- Log ---------- */
+  .log {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    height: 70px;
+    overflow-y: auto;
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+    line-height: 1.6;
+  }
+
+  .empty { color: var(--muted); font-size: 13px; }
+
+  /* ---------- Responsive ---------- */
+
+  @media (max-width: 1100px) {
+    body { overflow: auto; height: auto; min-height: 100vh; }
+    main { overflow: visible; }
+    .pulse-grid { grid-template-columns: 1fr 1fr; height: auto; }
+    .pulse-grid .card:nth-child(3) { grid-column: 1 / -1; }
+    .panel { height: auto; }
+    .card { min-height: 260px; }
+    .config-row { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 780px) {
+    header { padding: 12px 16px; }
+    .brand-tag { display: none; }
+    main { padding: 14px; gap: 14px; }
+    .status-row { grid-template-columns: repeat(2, 1fr); }
+    .pulse-grid, .focus-grid { grid-template-columns: 1fr; }
+    .pulse-grid .card:nth-child(3) { grid-column: auto; }
+    .status-value { font-size: 16px; }
+    .card { min-height: 220px; }
+    .log { height: 90px; }
+    .chart-wrap { height: 120px; }
+    .config-row { grid-template-columns: 1fr 1fr; }
+    .config-save { grid-column: 1 / -1; }
+  }
+
+  @media (max-width: 480px) {
+    header { flex-direction: column; align-items: stretch; gap: 10px; }
+    .tabs { justify-content: space-between; }
+    .tab { flex: 1; text-align: center; padding: 8px 10px; }
+    .status-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .status-item { padding: 10px 12px; }
+    .status-label { font-size: 10px; }
+    .status-value { font-size: 14px; }
+    .card-head { padding: 12px 14px; font-size: 12px; }
+    .card-body { padding: 12px; }
+    .level-value { font-size: 14px; }
+    .config-row { grid-template-columns: 1fr; }
+    .config-save { grid-column: auto; }
   }
 </style>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="logo">
-        <div class="mark">R</div>
-        <div>
-          <h1>REN</h1>
-          <p>AI Agent Console</p>
-        </div>
-      </div>
 
-      <div class="section-label">Modes</div>
-      <div class="mode-list">
-        <button class="mode-btn" id="mode-btn-pulse" onclick="switchMode('pulse')">
-          <div class="mode-row"><span class="mode-name">Pulse</span><span class="tag live">Active</span></div>
-          <div class="mode-desc">Market analysis agent for Gold (XAU/USD) and GBP/USD.</div>
-        </button>
-        <button class="mode-btn" id="mode-btn-focus" onclick="switchMode('focus')">
-          <div class="mode-row"><span class="mode-name">Focus</span><span class="tag soon">Soon</span></div>
-          <div class="mode-desc">Study, planning, and deadline workflows. Reserved for later.</div>
-        </button>
-        <button class="mode-btn" id="mode-btn-grind" onclick="switchMode('grind')">
-          <div class="mode-row"><span class="mode-name">Grind</span><span class="tag soon">Soon</span></div>
-          <div class="mode-desc">Freelance ops and execution workflows. Reserved for later.</div>
-        </button>
-      </div>
+<header>
+  <div class="brand">
+    <div class="brand-mark">R<span>E</span>N</div>
+    <div class="brand-tag">Dashboard</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="tab-pulse" onclick="switchMode('pulse')">Pulse</button>
+    <button class="tab" id="tab-focus" onclick="switchMode('focus')">Focus</button>
+    <button class="tab" id="tab-grind" onclick="switchMode('grind')">Grind</button>
+  </div>
+</header>
 
-      <div class="section-label">Current Scope</div>
-      <div class="side-note">
-        <strong>Pulse instruments:</strong> XAU/USD (Gold), GBP/USD<br>
-        <strong>Engines:</strong> Zone, Failed Zone, FVG + liquidity sweep support<br>
-        <strong>Filters:</strong> 1h trend, RSI, 4h MTF, ADX/regime, ATR freshness
-      </div>
-    </aside>
+<main>
 
-    <main class="main">
-      <section class="hero main-card">
-        <div class="hero-left">
-          <h2 id="hero-title">Pulse Control Room</h2>
-          <p id="hero-desc">Ren is operating as a 3-mode AI agent. Pulse is live for market setup detection and trade recommendation workflows on your selected instruments.</p>
-          <div class="chips" id="hero-chips">
-            <span class="chip">watchlist: 2</span>
-            <span class="chip">XAU/USD</span>
-            <span class="chip">GBP/USD</span>
-            <span class="chip">agent modes: 3</span>
-          </div>
-        </div>
-        <div class="hero-right">
-          <div>
-            <div class="status"><span class="dot"></span><span id="status-text">Loading agent state…</span></div>
-            <div class="sub" style="margin-top:8px" id="mode-label">mode: pulse</div>
-          </div>
-          <div class="actions" id="hero-actions">
-            <button class="action primary" id="scan-btn" onclick="scanNow(this)">Scan Watchlist</button>
-            <button class="action alt" onclick="refreshAll()">Refresh Data</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="pulse-view">
-        <div class="grid">
-          <div class="stack">
-            <div class="main-card panel">
-              <div class="panel-head">
-                <h3>Watchlist & Analysis</h3>
-                <span class="count" id="watchlist-count">0 assets</span>
-              </div>
-              <div id="watchlist" class="cards"><div class="empty"><span class="spin"></span></div></div>
-            </div>
-
-            <div class="main-card panel">
-              <div class="panel-head"><h3>Trade Flow</h3></div>
-              <div class="tabs">
-                <button class="tab active" data-tab="pending" onclick="setTab('pending')">Pending <span id="cnt-pending">(0)</span></button>
-                <button class="tab" data-tab="live" onclick="setTab('live')">Live <span id="cnt-live">(0)</span></button>
-                <button class="tab" data-tab="history" onclick="setTab('history')">History <span id="cnt-history">(0)</span></button>
-              </div>
-              <div id="tab-pending" class="stack"></div>
-              <div id="tab-live" class="stack" style="display:none"></div>
-              <div id="tab-history" class="stack" style="display:none"></div>
-            </div>
-          </div>
-
-          <div class="stack">
-            <div class="main-card panel">
-              <div class="panel-head">
-                <h3>Performance</h3>
-                <span class="count">by R:R</span>
-              </div>
-              <div id="stats" class="stats"><div class="empty"><span class="spin"></span></div></div>
-            </div>
-
-            <div class="main-card panel">
-              <div class="panel-head"><h3>Agent Snapshot</h3></div>
-              <div class="stack">
-                <div class="card">
-                  <div class="asset">Analysis readiness</div>
-                  <div class="reason">Use Analyze on each instrument to request a setup. Requires valid API keys/data in <span class="mono">.env</span> (TwelveData/Groq as configured). Results, reasoning, and status appear inline and in the trade flow.</div>
-                </div>
-                <div class="card">
-                  <div class="asset">Mode roadmap</div>
-                  <div class="reason"><strong>Pulse</strong> is active now. <strong>Focus</strong> and <strong>Grind</strong> are visible as reserved agent modes and will be developed later without changing the 3-mode identity.</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="focus-view" class="main-card panel" style="display:none">
-        <div class="placeholder">
-          <h3>Focus Mode</h3>
-          <p>Reserved for the future Focus agent: study planning, deadlines, coursework tracking, and structured attention workflows. This dashboard slot is intentionally prepared as part of Ren’s 3-mode system.</p>
-        </div>
-      </section>
-
-      <section id="grind-view" class="main-card panel" style="display:none">
-        <div class="placeholder">
-          <h3>Grind Mode</h3>
-          <p>Reserved for the future Grind agent: freelance execution, opportunity tracking, client follow-ups, and delivery workflows. This dashboard slot is intentionally prepared as part of Ren’s 3-mode system.</p>
-        </div>
-      </section>
-    </main>
+  <!-- Capital config (per mode) -->
+  <div class="config-row">
+    <div class="config-item">
+      <div class="config-label">Mode</div>
+      <div class="config-value" id="cfg-mode">Pulse</div>
+    </div>
+    <div class="config-item">
+      <div class="config-label">Currency</div>
+      <div class="config-value" id="cfg-currency">USD</div>
+    </div>
+    <div class="config-item">
+      <div class="config-label">Starting Capital</div>
+      <input id="cfg-input" type="number" min="0" step="100" placeholder="e.g. 50000">
+    </div>
+    <div class="config-item">
+      <div class="config-label">Currency</div>
+      <select id="cfg-cur">
+        <option value="USD">USD</option>
+        <option value="KES">KES</option>
+      </select>
+    </div>
+    <div class="config-item config-save">
+      <button class="btn btn-approve" onclick="saveCapital()">Save Capital</button>
+    </div>
   </div>
 
-<script>
-let currentMode = 'pulse';
-let trades = [];
-let currentTab = 'pending';
-
-const META = {
-  pulse: {
-    title: 'Pulse Control Room',
-    desc: 'Ren is operating as a 3-mode AI agent. Pulse is live for market setup detection and trade recommendation workflows on your selected instruments.',
-    status: 'Pulse online · monitoring Gold and GBP/USD',
-    chips: ['XAU/USD', 'GBP/USD', '1h + 4h context', 'ATR/ADX/RSI filters']
-  },
-  focus: {
-    title: 'Focus Workspace',
-    desc: 'Focus is a reserved mode in Ren’s 3-mode architecture. The dedicated planning/study agent experience will be developed later.',
-    status: 'Focus reserved · coming soon',
-    chips: ['planning', 'study flow', 'deadlines', 'reserved mode']
-  },
-  grind: {
-    title: 'Grind Workspace',
-    desc: 'Grind is a reserved mode in Ren’s 3-mode architecture. The dedicated execution/freelance agent experience will be developed later.',
-    status: 'Grind reserved · coming soon',
-    chips: ['execution', 'clients', 'opportunities', 'reserved mode']
-  }
-};
-
-function esc(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function n(v,d=5){ const x=Number(v); return Number.isFinite(x)?x.toFixed(d):esc(v); }
-function sid(s){ return String(s||'').replace(/[^a-zA-Z0-9]/g,''); }
-
-async function loadMode(){
-  try {
-    const r = await fetch('/api/mode');
-    const m = await r.json();
-    currentMode = (m && m.name ? String(m.name) : 'pulse').toLowerCase();
-  } catch(e){ currentMode = 'pulse'; }
-  renderMode();
-}
-
-async function switchMode(name){
-  try { await fetch('/api/mode/'+encodeURIComponent(name), { method:'POST' }); } catch(e){}
-  currentMode = name;
-  renderMode();
-}
-
-function renderMode(){
-  ['pulse','focus','grind'].forEach(m=>{
-    document.getElementById('mode-btn-'+m).classList.toggle('active', m===currentMode);
-  });
-  const meta = META[currentMode] || META.pulse;
-  document.getElementById('hero-title').textContent = meta.title;
-  document.getElementById('hero-desc').textContent = meta.desc;
-  document.getElementById('status-text').textContent = meta.status;
-  document.getElementById('mode-label').textContent = 'mode: ' + currentMode;
-  document.getElementById('hero-chips').innerHTML = meta.chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('');
-  document.getElementById('hero-actions').style.display = currentMode === 'pulse' ? 'flex' : 'none';
-
-  document.getElementById('pulse-view').style.display = currentMode === 'pulse' ? 'block' : 'none';
-  document.getElementById('focus-view').style.display = currentMode === 'focus' ? 'block' : 'none';
-  document.getElementById('grind-view').style.display = currentMode === 'grind' ? 'block' : 'none';
-
-  if (currentMode === 'pulse') refreshAll();
-}
-
-async function loadWatchlist(){
-  try {
-    const r = await fetch('/api/watchlist');
-    const list = await r.json();
-    const items = Array.isArray(list)?list:[];
-    document.getElementById('watchlist-count').textContent = `${items.length} assets`;
-    if (!items.length){ document.getElementById('watchlist').innerHTML = '<div class="empty">No instruments configured.</div>'; return; }
-    document.getElementById('watchlist').innerHTML = items.map(a=>`
-      <div class="card">
-        <div class="card-top">
-          <div>
-            <div class="asset">${esc(a.name)}</div>
-            <div class="sub">${esc(a.symbol)} · ${esc(a.type||'instrument')}</div>
-          </div>
-          <button class="mini-btn go" onclick="analyze('${esc(a.symbol)}','${esc(a.name)}',this)">Analyze</button>
-        </div>
-        <div id="res-${sid(a.name)}" class="sub">Awaiting analysis request.</div>
-      </div>`).join('');
-  } catch(e){
-    document.getElementById('watchlist').innerHTML = `<div class="empty">Failed to load watchlist: ${esc(e.message)}</div>`;
-  }
-}
-
-async function analyze(symbol,name,btn){
-  const out = document.getElementById('res-'+sid(name));
-  if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin"></span>'; }
-  if(out){ out.innerHTML='<span class="spin"></span> Running strategy, indicator, and confluence checks…'; }
-  try{
-    const r = await fetch(`/api/analyze/${encodeURIComponent(symbol)}/${encodeURIComponent(name)}`, {method:'POST'});
-    const res = await r.json();
-    if(btn){ btn.disabled=false; btn.textContent='Analyze'; }
-    if(!out) return;
-    if(!res.hasSetup){
-      out.innerHTML = `<div class="reason">${esc(res.text || res.message || res.reasoning || 'No actionable setup detected.')}</div>`;
-    } else {
-      const dir = String(res.direction||'').toLowerCase()==='sell' ? 'sell':'buy';
-      const ps = res.positionSize && !res.positionSize.error
-        ? (res.positionSize.isForex ? `${res.positionSize.lots} lots` : `${res.positionSize.units} units`) + ` · risk $${res.positionSize.riskAmount}`
-        : 'n/a';
-      const strategies = Array.isArray(res.strategiesUsed) ? res.strategiesUsed.join(', ') : 'n/a';
-      const news = res.news && res.news.available ? `${res.news.label} (${res.news.averageScore})` : 'n/a';
-      out.innerHTML = `
-        <div class="row"><span>Signal</span><span><span class="badge ${dir}">${esc(res.direction||'n/a')}</span> <span class="badge">${esc(res.grade||'setup')}</span></span></div>
-        <div class="row"><span>Entry / SL / TP</span><span>${n(res.entry)} / ${n(res.stopLoss)} / ${n(res.takeProfit)}</span></div>
-        <div class="row"><span>R:R / Confidence</span><span>${esc(res.ratio||'n/a')} / ${esc(res.confidence||'n/a')}</span></div>
-        <div class="row"><span>Status</span><span><span class="badge ${esc(res.status||'')}">${esc(String(res.status||'n/a').replace('_',' '))}</span></span></div>
-        <div class="row"><span>Strategies</span><span>${esc(strategies)}</span></div>
-        <div class="row"><span>Position size</span><span>${esc(ps)}</span></div>
-        <div class="row"><span>News</span><span>${esc(news)}</span></div>
-        <div class="reason">${esc(res.text||'')}</div>`;
-    }
-    await refreshTradesAndStats();
-  }catch(e){
-    if(btn){ btn.disabled=false; btn.textContent='Analyze'; }
-    if(out){ out.innerHTML = `<div class="reason">Analysis failed: ${esc(e.message)}</div>`; }
-  }
-}
-
-async function loadTrades(){
-  try{
-    const r = await fetch('/api/trades?mode='+encodeURIComponent(currentMode));
-    trades = await r.json();
-    if(!Array.isArray(trades)) trades = [];
-  }catch(e){ trades = []; }
-}
-
-function tradeCard(t, actions=false){
-  const dir = String(t.direction||'').toLowerCase()==='sell'?'sell':'buy';
-  return `<div class="card">
-    <div class="card-top">
-      <div><div class="asset">${esc(t.name||t.symbol)}</div><div class="sub">${esc(t.symbol||'')}</div></div>
-      <span class="badge ${dir}">${esc(t.direction||'')}</span>
+  <!-- Status -->
+  <div class="status-row">
+    <div class="status-item">
+      <div class="status-label">Mode</div>
+      <div class="status-value" id="stat-mode">Pulse</div>
     </div>
-    <div class="row"><span>Entry</span><span>${n(t.entry)}</span></div>
-    <div class="row"><span>SL / TP</span><span>${n(t.stop_loss)} / ${n(t.take_profit)}</span></div>
-    <div class="row"><span>Ratio</span><span>${esc(t.ratio||'n/a')}</span></div>
-    <div class="row"><span>Status</span><span><span class="badge ${esc(t.status||'')}">${esc(String(t.status||'').replace('_',' '))}</span></span></div>
-    <div class="row"><span>Logged</span><span>${esc(t.created_at ? new Date(t.created_at).toLocaleString() : 'n/a')}</span></div>
-    ${actions ? `<div class="btn-row"><button class="mini-btn ok" onclick="approve('${esc(t.name)}')">Approve</button><button class="mini-btn no" onclick="reject('${esc(t.name)}')">Reject</button></div>`:''}
-  </div>`;
+    <div class="status-item">
+      <div class="status-label">Selected</div>
+      <div class="status-value" id="stat-asset">—</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Portfolio Value</div>
+      <div class="status-value" id="stat-balance">—</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Total P&L</div>
+      <div class="status-value" id="stat-pnl">—</div>
+    </div>
+  </div>
+
+  <!-- PULSE -->
+  <div class="panel active" id="panel-pulse">
+    <div class="pulse-grid">
+
+      <div class="card">
+        <div class="card-head">
+          <span>Watchlist</span>
+          <button class="btn" onclick="triggerScan()" style="padding:5px 12px;font-size:12px;">Scan</button>
+        </div>
+        <div class="card-body" id="watchlist">
+          <span class="empty">Loading…</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span id="inspect-title">Setup</span>
+          <span class="empty" id="inspect-status"></span>
+        </div>
+        <div class="card-body" id="inspect-body">
+          <span class="empty">Select an asset to view the setup.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">Trade</div>
+        <div class="card-body" style="flex: 0 0 auto;">
+          <div class="level">
+            <span class="level-label">Entry</span>
+            <span class="level-value" id="val-entry">—</span>
+          </div>
+          <div class="level">
+            <span class="level-label">Stop</span>
+            <span class="level-value" id="val-sl" style="color:var(--red);">—</span>
+          </div>
+          <div class="level">
+            <span class="level-label">Target</span>
+            <span class="level-value" id="val-tp" style="color:var(--green);">—</span>
+          </div>
+          <div class="level">
+            <span class="level-label">R:R</span>
+            <span class="level-value" id="val-ratio">—</span>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:6px;">
+            <button class="btn btn-approve" style="flex:1;" onclick="handleAction('approve')">Approve</button>
+            <button class="btn btn-reject" style="flex:1;" onclick="handleAction('reject')">Reject</button>
+          </div>
+        </div>
+
+        <div class="card-head" style="border-top:1px solid var(--border);">
+          <span>Portfolio — <span id="port-mode-label">Pulse</span></span>
+          <span class="empty" id="portfolio-count" style="font-weight:500;text-transform:none;letter-spacing:0;"></span>
+        </div>
+        <div class="card-body" id="portfolio">
+          <div class="chart-wrap">
+            <svg id="equity-chart" preserveAspectRatio="none" viewBox="0 0 300 100"></svg>
+            <div class="chart-empty" id="chart-empty">No closed trades yet</div>
+          </div>
+
+          <div class="port-stats">
+            <div class="port-stat">
+              <div class="port-stat-label">Realized</div>
+              <div class="port-stat-value" id="ps-realized">—</div>
+            </div>
+            <div class="port-stat">
+              <div class="port-stat-label">Win Rate</div>
+              <div class="port-stat-value" id="ps-winrate">—</div>
+            </div>
+            <div class="port-stat">
+              <div class="port-stat-label">Open</div>
+              <div class="port-stat-value" id="ps-open">0</div>
+            </div>
+            <div class="port-stat">
+              <div class="port-stat-label">Closed</div>
+              <div class="port-stat-value" id="ps-closed">0</div>
+            </div>
+          </div>
+
+          <div id="positions-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="empty">No open positions.</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOCUS -->
+  <div class="panel" id="panel-focus">
+    <div class="focus-grid">
+      <div class="card">
+        <div class="card-head">Notes</div>
+        <div class="card-body">
+          <textarea placeholder="Write research notes…"></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">Tasks</div>
+        <div class="card-body">
+          <textarea placeholder="Track tasks…"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRIND -->
+  <div class="panel" id="panel-grind">
+    <div class="focus-grid">
+      <div class="card">
+        <div class="card-head">Work Log</div>
+        <div class="card-body">
+          <textarea placeholder="Log client work…"></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">Proposals</div>
+        <div class="card-body">
+          <textarea placeholder="Draft proposals…"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log" id="log">Ready.</div>
+
+</main>
+
+<script>
+let selectedAsset = null;
+let currentMode = 'pulse';
+let currentCurrency = 'USD';
+
+// ---------- Logging ----------
+function log(msg) {
+  const el = document.getElementById('log');
+  const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  el.innerHTML += `<br>[${t}] ${msg}`;
+  el.scrollTop = el.scrollHeight;
 }
 
-function setTab(tab){
-  currentTab = tab;
-  ['pending','live','history'].forEach(t=>{
-    document.querySelector(`.tab[data-tab="${t}"]`).classList.toggle('active', t===tab);
-    document.getElementById('tab-'+t).style.display = t===tab ? 'flex':'none';
+// ---------- Money formatting ----------
+function currencySymbol(cur) {
+  return cur === 'KES' ? 'KSh ' : '$';
+}
+
+function fmtMoney(n, cur) {
+  const num = Number(n) || 0;
+  const sym = currencySymbol(cur);
+  const sign = num < 0 ? '-' : '';
+  return sign + sym + Math.abs(num).toLocaleString(undefined, {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
 }
 
-function renderTrades(){
-  const pending = trades.filter(t=>t.status==='pending_approval');
-  const live = trades.filter(t=>t.status==='open' || t.status==='approved');
-  const history = trades.filter(t=>['hit_tp','hit_sl','rejected','expired','missed_tp','missed_sl'].includes(t.status));
-  document.getElementById('cnt-pending').textContent = `(${pending.length})`;
-  document.getElementById('cnt-live').textContent = `(${live.length})`;
-  document.getElementById('cnt-history').textContent = `(${history.length})`;
-  document.getElementById('tab-pending').innerHTML = pending.length ? pending.map(t=>tradeCard(t,true)).join('') : '<div class="empty">No trades pending approval.</div>';
-  document.getElementById('tab-live').innerHTML = live.length ? live.map(t=>tradeCard(t,false)).join('') : '<div class="empty">No live or approved trades.</div>';
-  document.getElementById('tab-history').innerHTML = history.length ? history.slice(0,25).map(t=>tradeCard(t,false)).join('') : '<div class="empty">No closed or terminal trades yet.</div>';
-  setTab(currentTab);
+function fmtSignedMoney(n, cur) {
+  const num = Number(n) || 0;
+  const sym = currencySymbol(cur);
+  return (num >= 0 ? '+' : '-') + sym + Math.abs(num).toLocaleString(undefined, {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
 }
 
-async function loadStats(){
-  try{
-    const r = await fetch('/api/stats?mode='+encodeURIComponent(currentMode));
-    const s = await r.json();
-    ['1:2','1:3'].forEach(_=>{});
-    document.getElementById('stats').innerHTML = ['1:2','1:3'].map(ratio=>{
-      const v = s && s[ratio] ? s[ratio] : {winRate:'n/a', total:0};
-      return `<div class="stat"><div class="val">${esc(v.winRate ?? 'n/a')}</div><div class="lbl">${esc(ratio)} · ${esc(v.total ?? 0)} trades</div></div>`;
-    }).join('');
-  }catch(e){
-    document.getElementById('stats').innerHTML = `<div class="empty">Stats unavailable: ${esc(e.message)}</div>`;
+// ---------- Mode ----------
+async function syncMode() {
+  try {
+    const res = await fetch('/api/mode');
+    const data = await res.json();
+    if (data.name) {
+      currentMode = data.name.toLowerCase();
+      applyModeUI(currentMode);
+      loadCapitalConfig();
+      loadPortfolio();
+    }
+  } catch (e) { log('Offline'); }
+}
+
+async function switchMode(mode) {
+  currentMode = mode;
+  applyModeUI(mode);
+  selectedAsset = null;
+  document.getElementById('stat-asset').textContent = '—';
+
+  // Reset inspect panel
+  document.getElementById('inspect-title').textContent = 'Setup';
+  document.getElementById('inspect-status').textContent = '';
+  document.getElementById('inspect-body').innerHTML =
+    '<span class="empty">Select an asset to view the setup.</span>';
+  document.getElementById('val-entry').textContent = '—';
+  document.getElementById('val-sl').textContent = '—';
+  document.getElementById('val-tp').textContent = '—';
+  document.getElementById('val-ratio').textContent = '—';
+
+  try {
+    await fetch(`/api/mode/${mode}`, { method: 'POST' });
+    loadCapitalConfig();
+    loadPortfolio();
+  } catch (e) { log('Mode switch failed'); }
+}
+
+function applyModeUI(mode) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`tab-${mode}`)?.classList.add('active');
+  document.getElementById(`panel-${mode}`)?.classList.add('active');
+
+  const label = mode.charAt(0).toUpperCase() + mode.slice(1);
+  document.getElementById('stat-mode').textContent = label;
+  document.getElementById('port-mode-label').textContent = label;
+  document.getElementById('cfg-mode').textContent = label;
+}
+
+// ---------- Capital config ----------
+async function loadCapitalConfig() {
+  try {
+    const res = await fetch(`/api/portfolios/${currentMode}`);
+    const cfg = await res.json();
+    currentCurrency = cfg.currency || 'USD';
+
+    document.getElementById('cfg-currency').textContent = currentCurrency;
+    document.getElementById('cfg-input').value = cfg.starting_balance || '';
+    document.getElementById('cfg-cur').value = currentCurrency;
+  } catch (e) { log('Could not load capital config'); }
+}
+
+async function saveCapital() {
+  const startingBalance = Number(document.getElementById('cfg-input').value);
+  const currency = document.getElementById('cfg-cur').value;
+
+  if (!isFinite(startingBalance) || startingBalance < 0) {
+    log('Enter a valid starting capital');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/portfolios/${currentMode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ startingBalance, currency })
+    });
+    const data = await res.json();
+    if (!res.ok) { log(`Save failed: ${data.message || res.status}`); return; }
+
+    currentCurrency = currency;
+    log(`${currentMode} capital set to ${currency} ${startingBalance.toLocaleString()}`);
+    loadCapitalConfig();
+    loadPortfolio();
+  } catch (e) { log('Save failed'); }
+}
+
+// ---------- Watchlist ----------
+async function loadWatchlist() {
+  try {
+    const res = await fetch('/api/watchlist');
+    const list = await res.json();
+    const c = document.getElementById('watchlist');
+    if (!list || !list.length) {
+      c.innerHTML = '<span class="empty">No assets.</span>';
+      return;
+    }
+    c.innerHTML = list.map(i => `
+      <div class="item" onclick="inspectAsset('${i.symbol}','${i.name}')">
+        <div>
+          <div class="name">${i.name}</div>
+          <div class="sym">${i.symbol}</div>
+        </div>
+        <span style="color:var(--red);font-size:12px;font-weight:700;">View</span>
+      </div>
+    `).join('');
+  } catch (e) { log('Watchlist failed to load'); }
+}
+
+// ---------- Portfolio (per mode) ----------
+async function loadPortfolio() {
+  try {
+    const res = await fetch(`/api/portfolio?mode=${currentMode}`);
+    const data = await res.json();
+    currentCurrency = data.currency || currentCurrency;
+    renderPortfolio(data);
+  } catch (e) {
+    log('Portfolio failed to load');
+    renderPortfolio({ equity: 0, pnl: 0, positions: [], curve: [], currency: currentCurrency });
   }
 }
 
-async function approve(name){
-  try{
-    const r = await fetch('/api/trades/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:currentMode})});
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok) alert('Approve failed: '+(d.message||r.status));
-  }catch(e){ alert('Approve failed: '+e.message); }
-  await refreshTradesAndStats();
-}
-async function reject(name){
-  try{
-    const r = await fetch('/api/trades/reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:currentMode})});
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok) alert('Reject failed: '+(d.message||r.status));
-  }catch(e){ alert('Reject failed: '+e.message); }
-  await refreshTradesAndStats();
+function renderPortfolio(data) {
+  const cur = data.currency || currentCurrency;
+
+  // Portfolio Value = equity
+  document.getElementById('stat-balance').textContent = fmtMoney(data.equity ?? data.balance ?? 0, cur);
+
+  // Total P&L
+  const pnl = Number(data.pnl ?? 0);
+  const pnlEl = document.getElementById('stat-pnl');
+  pnlEl.textContent = fmtSignedMoney(pnl, cur);
+  pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+  // Stats strip
+  const realizedEl = document.getElementById('ps-realized');
+  realizedEl.textContent = fmtSignedMoney(data.realizedPnl || 0, cur);
+  realizedEl.style.color = (data.realizedPnl || 0) >= 0 ? 'var(--green)' : 'var(--red)';
+
+  const closed = data.closedCount || 0;
+  const wins = (data.closed || []).filter(t => t.status === 'hit_tp').length;
+  const winRate = closed > 0 ? Math.round((wins / closed) * 100) + '%' : '—';
+  document.getElementById('ps-winrate').textContent = winRate;
+  document.getElementById('ps-open').textContent = data.openCount ?? 0;
+  document.getElementById('ps-closed').textContent = closed;
+
+  // Header count
+  const countEl = document.getElementById('portfolio-count');
+  const openCount = data.openCount ?? 0;
+  countEl.textContent = openCount ? `${openCount} open` : '';
+
+  // Chart
+  renderChart(data.curve || []);
+
+  // Positions
+  const positions = data.positions || [];
+  const listEl = document.getElementById('positions-list');
+  if (!positions.length) {
+    listEl.innerHTML = '<span class="empty">No open positions.</span>';
+  } else {
+    listEl.innerHTML = positions.map(p => {
+      const pnlVal = Number(p.pnl) || 0;
+      const cls = pnlVal > 0 ? 'up' : pnlVal < 0 ? 'down' : 'flat';
+      const pnlStr = pnlVal === 0 ? '—' : fmtSignedMoney(pnlVal, cur);
+      const sub = [p.size, p.entry ? `@ ${p.entry}` : null].filter(Boolean).join(' ');
+      const statusLabel = p.status === 'pending_approval' ? 'Pending'
+                        : p.status === 'approved' ? 'Approved'
+                        : p.status === 'open' ? 'Open'
+                        : p.status;
+      return `
+        <div class="pos">
+          <div style="min-width:0;">
+            <div class="pos-name">${p.name}</div>
+            <div class="pos-sub">${sub || statusLabel}</div>
+          </div>
+          <div class="pos-pnl ${cls}">${pnlStr}</div>
+        </div>
+      `;
+    }).join('');
+  }
 }
 
-async function scanNow(btn){
-  if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin"></span> Scanning'; }
-  try{ await fetch('/api/scan',{method:'POST'}); }catch(e){}
-  setTimeout(()=>{ if(btn){ btn.disabled=false; btn.textContent='Scan Watchlist'; } }, 1800);
-  alert('Scan started in background. New results will appear as processed.');
+// ---------- Equity chart ----------
+function renderChart(curve) {
+  const svg = document.getElementById('equity-chart');
+  const empty = document.getElementById('chart-empty');
+
+  if (!curve || curve.length < 2) {
+    svg.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  const values = curve.map(c => Number(c.value) || 0);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const pad = range * 0.1;
+  const yMin = min - pad;
+  const yMax = max + pad;
+
+  const W = 300, H = 100;
+  const stepX = W / (curve.length - 1);
+
+  const points = curve.map((c, i) => {
+    const v = Number(c.value) || 0;
+    const x = i * stepX;
+    const y = H - ((v - yMin) / (yMax - yMin)) * H;
+    return { x, y };
+  });
+
+  const pathD = points.map((p, i) =>
+    `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`
+  ).join(' ');
+
+  const areaD = `${pathD} L${W},${H} L0,${H} Z`;
+
+  const first = values[0];
+  const last = values[values.length - 1];
+  const up = last >= first;
+  const lineColor = up ? 'var(--green)' : 'var(--red)';
+  const fillColor = up ? 'rgba(31,122,63,0.12)' : 'rgba(193,39,45,0.12)';
+
+  const lastPt = points[points.length - 1];
+
+  svg.innerHTML = `
+    <path d="${areaD}" fill="${fillColor}" stroke="none"></path>
+    <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="1.8"
+          stroke-linejoin="round" stroke-linecap="round"></path>
+    <circle cx="${lastPt.x.toFixed(2)}" cy="${lastPt.y.toFixed(2)}" r="2.5" fill="${lineColor}"></circle>
+  `;
 }
 
-async function refreshTradesAndStats(){
-  if(currentMode!=='pulse') return;
-  await Promise.all([loadTrades(), loadStats()]);
-  renderTrades();
-}
-async function refreshAll(){
-  if(currentMode!=='pulse') return;
-  await Promise.all([loadWatchlist(), loadTrades(), loadStats()]);
-  renderTrades();
+// ---------- Inspect asset ----------
+async function inspectAsset(symbol, name) {
+  selectedAsset = { symbol, name };
+  document.getElementById('stat-asset').textContent = name;
+  document.getElementById('inspect-title').textContent = name;
+  document.getElementById('inspect-body').innerHTML = '<span class="empty">Analyzing…</span>';
+  document.getElementById('inspect-status').textContent = '';
+
+  try {
+    const res = await fetch(`/api/analyze/${encodeURIComponent(symbol)}/${encodeURIComponent(name)}`, { method: 'POST' });
+    const d = await res.json();
+
+    if (d.hasSetup === false) {
+      document.getElementById('inspect-body').innerHTML =
+        `<div style="line-height:1.7;">${d.reasoning || d.message || 'No setup.'}</div>`;
+      document.getElementById('inspect-status').textContent = '';
+    } else {
+      document.getElementById('inspect-body').innerHTML =
+        `<div style="line-height:1.7;">${d.reasoning || d.text || 'No setup.'}</div>`;
+      document.getElementById('inspect-status').textContent =
+        (d.status || '').replace(/_/g, ' ').toUpperCase();
+    }
+
+    document.getElementById('val-entry').textContent = d.entry || '—';
+    document.getElementById('val-sl').textContent = d.stopLoss || '—';
+    document.getElementById('val-tp').textContent = d.takeProfit || '—';
+    document.getElementById('val-ratio').textContent = d.ratio || '—';
+  } catch (e) {
+    document.getElementById('inspect-body').innerHTML = '<span class="empty">Analysis failed.</span>';
+  }
 }
 
-loadMode();
-setInterval(()=>{ if(currentMode==='pulse'){ refreshTradesAndStats(); } }, 15000);
+// ---------- Approve / Reject ----------
+async function handleAction(action) {
+  if (!selectedAsset) { log('Select an asset first'); return; }
+  try {
+    const res = await fetch(`/api/trades/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: selectedAsset.name, mode: currentMode })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      log(`${action} failed: ${data.error || data.message || res.status}`);
+      return;
+    }
+    log(`${action} — ${selectedAsset.name} (${currentMode})`);
+    loadPortfolio();
+  } catch (e) { log('Action failed'); }
+}
+
+// ---------- Scan ----------
+async function triggerScan() {
+  log('Scanning…');
+  try { await fetch('/api/scan', { method: 'POST' }); } catch (e) { log('Scan failed'); }
+}
+
+// ---------- Init ----------
+window.onload = () => {
+  syncMode();
+  loadWatchlist();
+};
 </script>
+
 </body>
 </html>
