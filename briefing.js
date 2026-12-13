@@ -1,0 +1,83 @@
+// The morning briefing: written to be read aloud, built from what Ren already has.
+const db = require('./db');
+const watchlist = require('./watchlist');
+const reminders = require('./reminders');
+const watches = require('./watches');
+const { getMarketStatus } = require('./market_hours');
+const { notify } = require('./notify');
+
+const MORNING_HOUR = 7; // Nairobi time
+
+db.exec('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)');
+
+const nairobiNow = (now = new Date()) => new Date(now.getTime() + 3 * 3600000);
+const today = now => nairobiNow(now).toISOString().slice(0, 10);
+const join = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0];
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function marketsLine() {
+  const open = watchlist.filter(a => getMarketStatus(a.symbol).open).map(a => a.name);
+  if (!open.length) return 'The markets are closed for now.';
+  return `${join(open)} ${open.length > 1 ? 'are' : 'is'} open.`;
+}
+
+function setupsLine() {
+  const rows = db.prepare("SELECT name, direction, status FROM trades WHERE status IN ('pending_approval','open','approved')").all();
+  const pending = rows.filter(r => r.status === 'pending_approval');
+  const live = rows.length - pending.length;
+  const parts = [];
+  if (pending.length) parts.push(`${count(pending.length, 'setup')} waiting for your decision: ${join(pending.slice(0, 3).map(r => `a ${r.direction.toLowerCase()} on ${r.name}`))}`);
+  if (live) parts.push(`${count(live, 'trade')} being tracked`);
+  return parts.length ? `You have ${parts.join(', and ')}.` : 'No setups need your attention.';
+}
+
+function tasksLine() {
+  const list = reminders.listReminders();
+  if (!list.length) return 'Your schedule is clear of deadlines.';
+  const late = list.filter(r => r.overdue);
+  const next = list.filter(r => !r.overdue).slice(0, 2);
+  const parts = [];
+  if (late.length) parts.push(`${count(late.length, 'item')} overdue, starting with ${late[0].title}.`);
+  if (next.length) parts.push(`Coming up: ${join(next.map(r => `${r.title} on ${r.due}`))}.`);
+  return parts.join(' ');
+}
+
+// The first finding from each topic searched today, without its link.
+function newsLines(now) {
+  return watches.listWatches()
+    .filter(w => w.result && w.last_day === today(now))
+    .map(w => {
+      const first = w.result.split('\n').map(l => l.replace(/https?:\/\/\S+/g, '').replace(/^[\s\-*•]+|[\s()[\]:–-]+$/g, '')).find(Boolean);
+      return first ? `On ${w.topic}: ${first.slice(0, 220)}.`.replace(/\.\.$/, '.') : null;
+    })
+    .filter(Boolean);
+}
+
+function buildBriefing(now = new Date()) {
+  const hour = nairobiNow(now).getUTCHours();
+  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const date = now.toLocaleDateString('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'long', day: 'numeric', month: 'long' });
+
+  return [
+    `Good ${part}, Yorn. It is ${date}.`,
+    `${marketsLine()} ${setupsLine()}`,
+    tasksLine(),
+    ...newsLines(now),
+    'Where would you like to begin?',
+  ].join('\n\n');
+}
+
+function announceMorning(now = new Date(), send = notify) {
+  if (nairobiNow(now).getUTCHours() < MORNING_HOUR) return;
+  const day = today(now);
+  if (db.prepare("SELECT value FROM state WHERE key = 'announced'").get()?.value === day) return;
+  db.prepare("INSERT INTO state (key, value) VALUES ('announced', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(day);
+  send('Ren: good morning, Yorn', 'Your briefing is ready.');
+}
+
+function startMorning() {
+  announceMorning();
+  setInterval(announceMorning, 5 * 60000);
+}
+
+module.exports = { buildBriefing, announceMorning, startMorning };

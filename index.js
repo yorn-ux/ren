@@ -4,6 +4,7 @@ const { startScheduler } = require('./scheduler');
 const { chat } = require('./assistant');
 const { startReminders } = require('./reminders');
 const { startBriefings } = require('./watches');
+const { startMorning } = require('./briefing');
 const { listPending, approveLatest, rejectLatest } = require('./approvals');
 
 // Starting the server here means it boots automatically with index.js.
@@ -46,4 +47,5 @@ function startConsole() {
 startScheduler();
 startReminders();
 startBriefings();
+startMorning();
 startConsole();

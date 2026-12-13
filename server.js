@@ -10,6 +10,7 @@ const { approveTrade, rejectTrade } = require('./approvals');
 const { runScan, isScanning } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
+const { buildBriefing } = require('./briefing');
 const { chat } = require('./assistant');
 const { transcribe } = require('./groq');
 const reminders = require('./reminders');
@@ -53,6 +54,7 @@ app.post('/api/transcribe', express.raw({ type: 'audio/*', limit: '10mb' }), asy
   }
 });
 
+app.get('/api/briefing', (req, res) => res.json({ text: buildBriefing() }));
 app.get('/api/reminders', (req, res) => res.json(reminders.listReminders()));
 app.delete('/api/reminders/:id', (req, res) => res.json(reminders.completeReminder(req.params.id)));
 app.get('/api/watches', (req, res) => res.json(watches.listWatches()));
