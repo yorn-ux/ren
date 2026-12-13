@@ -17,6 +17,8 @@ Fill in the keys in `.env`, then open http://localhost:3000.
 
 ## Using it
 
+- Hold **Hold to talk**, speak and release. Ren reads replies aloud; the
+  **Voice on** button mutes it. Use Chrome or Edge.
 - Just talk to Ren. It saves lasting facts about you; see and delete them in Memory.
 - Ask about gold or GBP, or ask for a scan.
 - "Remind me to submit my assignment Friday 5pm, and a day before." See Tasks.
@@ -30,5 +32,7 @@ Fill in the keys in `.env`, then open http://localhost:3000.
 ## Privacy
 
 Memory and chat history are stored in `ren.db` on your computer. Each message,
-recent chat and your saved facts are sent to Groq to produce a reply. Do not
+recent chat and your saved facts are sent to Groq to produce a reply. Voice
+recordings are sent to Groq to be transcribed and are not saved by Ren. Some
+browser voices are generated online. Do not
 share passwords or ID numbers. The dashboard only accepts this computer.
