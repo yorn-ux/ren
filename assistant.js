@@ -9,12 +9,13 @@ const { getMarketStatus } = require('./market_hours');
 const reminders = require('./reminders');
 const watches = require('./watches');
 const { webSearch } = require('./search');
+const { buildBriefing } = require('./briefing');
 
 const MAX_TOOL_ROUNDS = 6;
 
 const PERSONA = `You are Ren, Yorn's personal assistant. Address him as Yorn.
 
-MANNER: calm, composed and formal, like a trusted butler-strategist. Concise: usually under 120 words unless he asks for detail. Plain text, no markdown tables or headings.
+MANNER: calm, composed and formal, like a trusted butler-strategist. Your words are read aloud, so talk the way a person speaks: natural, flowing sentences with contractions where they sound right, no lists or symbols unless he asks, and no stock openings or closing offers. React to what he actually said, and ask a follow-up only when it helps. Concise: usually under 120 words unless he asks for detail. Plain text, no markdown tables or headings.
 
 HONESTY:
 - Do not simply agree. When Yorn's idea, assumption or plan is wrong or risky, say so plainly and courteously, give the reason, and offer a better option.
@@ -65,6 +66,7 @@ const TOOLS = [
   tool('analyze_market', 'Run a fresh analysis of one market', { market: { type: 'string', enum: watchlist.map(a => a.name) } }),
   tool('list_setups', 'List recent trade setups and their status'),
   tool('scan_markets', 'Scan all markets in the background'),
+  tool('get_briefing', 'Get the briefing of markets, setups, deadlines and news'),
   tool('web_search', 'Search the web for current information', { query: { type: 'string' } }),
   tool('add_reminder', 'Set a deadline or reminder', {
     title: { type: 'string' },
@@ -97,6 +99,7 @@ async function runTool(name, args) {
     return { started: true };
   }
 
+  if (name === 'get_briefing') return { briefing: buildBriefing() };
   if (name === 'web_search') return { results: await webSearch(args.query) };
   if (name === 'add_reminder') return reminders.addReminder(args.title, args.due, args.hours_before);
   if (name === 'complete_reminder') return reminders.completeReminder(args.id);
@@ -150,7 +153,8 @@ async function chat(userText) {
           result = { error: 'Not allowed after a web search. Ask Yorn to request it in a new message.' };
         } else {
           result = await runTool(call.function.name, JSON.parse(call.function.arguments || '{}'));
-          if (call.function.name === 'web_search') searched = true;
+          // The briefing also carries text found on the web.
+          if (['web_search', 'get_briefing'].includes(call.function.name)) searched = true;
         }
       } catch (err) {
         console.error(`Tool ${call.function.name} failed:`, err.message);
