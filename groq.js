@@ -28,4 +28,25 @@ async function callGroq(messages, options = {}) {
   return data.choices[0].message;
 }
 
-module.exports = { callGroq };
+// Speech to text.
+async function transcribe(audio, mimeType) {
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is missing from your .env file');
+
+  const extension = /mp4/.test(mimeType) ? 'mp4' : /ogg/.test(mimeType) ? 'ogg' : 'webm';
+  const form = new FormData();
+  form.append('file', new Blob([audio], { type: mimeType }), `speech.${extension}`);
+  form.append('model', 'whisper-large-v3-turbo');
+  form.append('language', 'en');
+
+  const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body: form,
+  });
+
+  const data = await response.json();
+  if (data.error) throw new Error(`Groq API error: ${data.error.message}`);
+  return String(data.text || '').trim();
+}
+
+module.exports = { callGroq, transcribe };

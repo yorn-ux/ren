@@ -11,6 +11,7 @@ const { runScan, isScanning } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { chat } = require('./assistant');
+const { transcribe } = require('./groq');
 const reminders = require('./reminders');
 const watches = require('./watches');
 
@@ -37,6 +38,17 @@ app.post('/api/chat', async (req, res) => {
     res.json({ reply: await chat(message) });
   } catch (err) {
     console.error('Chat error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// The recording is passed to Groq and not saved.
+app.post('/api/transcribe', express.raw({ type: 'audio/*', limit: '10mb' }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'No audio received' });
+  try {
+    res.json({ text: await transcribe(req.body, req.headers['content-type']) });
+  } catch (err) {
+    console.error('Transcription error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
