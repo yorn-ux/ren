@@ -38,7 +38,7 @@ app.post('/api/chat', async (req, res) => {
     res.json({ reply: await chat(message) });
   } catch (err) {
     console.error('Chat error:', err.message);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Chat failed' });
   }
 });
 
@@ -49,7 +49,7 @@ app.post('/api/transcribe', express.raw({ type: 'audio/*', limit: '10mb' }), asy
     res.json({ text: await transcribe(req.body, req.headers['content-type']) });
   } catch (err) {
     console.error('Transcription error:', err.message);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'the recording could not be processed' });
   }
 });
 
@@ -77,7 +77,7 @@ app.post('/api/analyze/:symbol/:name', async (req, res) => {
     res.json(await getTradeRecommendation(symbol, name, true));
   } catch (err) {
     console.error(`Error analyzing ${symbol}:`, err);
-    res.status(500).json({ hasSetup: false, error: err.message });
+    res.status(500).json({ hasSetup: false, error: 'Analysis failed' });
   }
 });
 
