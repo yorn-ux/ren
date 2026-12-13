@@ -2,13 +2,13 @@ require('dotenv').config();
 
 const ALPHA_TICKER_MAP = {
   'XAU/USD': 'FOREX:XAU',
-  'GBP/USD': 'FOREX:GBP',
+  'EUR/USD': 'FOREX:EUR',
 };
 
 // Marketaux uses plain search terms rather than ticker codes
 const MARKETAUX_SEARCH_MAP = {
   'XAU/USD': 'gold price',
-  'GBP/USD': 'pound dollar',
+  'EUR/USD': 'euro dollar',
 };
 
 async function getFromAlphaVantage(symbol) {
