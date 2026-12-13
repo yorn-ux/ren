@@ -7,12 +7,14 @@ const { getNewsSentiment } = require('./news');
 const { isMarketOpenFor } = require('./marketHours');
 const { speak } = require('./voice');
 const db = require('./db');
+const { callGroq } = require('./groq');
 const watchlist = require('./watchlist');
 
-const REN_PERSONA = `You are Ren, a calm, sharp AI research partner built to help your user think clearly under pressure.
+const REN_PERSONA = `You are Ren, a calm, formal, sharp AI research partner to Yorn.
 
 TONE:
-- Direct and concise. Lead with the conclusion, then reasoning if asked.
+- Direct, concise and courteous. Lead with the conclusion, then the reasoning.
+- Say plainly when a setup is weak.
 - No generic disclaimers. Trust the user understands suggestions are not directives.
 
 RULES:
@@ -75,31 +77,6 @@ function expireStalePendingWithPrice(symbol, mode, currentPrice) {
   }
 
   return expired;
-}
-
-async function callGroq(systemPrompt, userPrompt, maxTokens = 800) {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: 'openai/gpt-oss-120b',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      max_tokens: maxTokens,
-      temperature: 0.4,
-    }),
-  });
-
-  const data = await response.json();
-  if (data.error) throw new Error(`Groq API error: ${data.error.message}`);
-  if (!data.choices || !data.choices[0]) throw new Error('Groq API returned no choices');
-
-  return data.choices[0].message.content;
 }
 
 function stripForVoice(text) {
@@ -273,7 +250,11 @@ RATIO: [1:2 or 1:3]
 CONFIDENCE: [high/medium/low]
 ---`;
 
-  const raw = await callGroq(systemPrompt, `Data:\n${dataContext}\n\nGive your recommendation.`, 1000);
+  const reply = await callGroq([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: `Data:\n${dataContext}\n\nGive your recommendation.` },
+  ], { maxTokens: 1000 });
+  const raw = reply.content || '';
 
   const ratioMatch = raw.match(/RATIO:\s*(1:[23])/i);
   const confMatch = raw.match(/CONFIDENCE:\s*(high|medium|low)/i);
