@@ -11,6 +11,8 @@ const { runScan, isScanning } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { chat } = require('./assistant');
+const reminders = require('./reminders');
+const watches = require('./watches');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -39,6 +41,10 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+app.get('/api/reminders', (req, res) => res.json(reminders.listReminders()));
+app.delete('/api/reminders/:id', (req, res) => res.json(reminders.completeReminder(req.params.id)));
+app.get('/api/watches', (req, res) => res.json(watches.listWatches()));
+app.delete('/api/watches/:id', (req, res) => res.json(watches.removeWatch(req.params.id)));
 app.get('/api/history', (req, res) => res.json(memory.recentMessages(40)));
 app.delete('/api/history', (req, res) => { memory.clearMessages(); res.json({ success: true }); });
 app.get('/api/memory', (req, res) => res.json(memory.listFacts()));

@@ -47,8 +47,11 @@
   form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
   input{flex:1;min-width:0;background:#0b101d;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:11px 13px;font:14px var(--mono);outline:0}
   input:focus{border-color:var(--cyan)}
-  .tabs{display:flex;gap:6px;padding:10px 12px 0}
-  .tabs button{flex:1;min-width:0;padding:8px 2px}
+  a{color:var(--cyan);overflow-wrap:anywhere}
+  .news div{white-space:pre-wrap;line-height:1.55;margin-top:8px}
+  .trade{flex:none}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+  .tabs button{flex:1 0 30%;padding:8px 2px}
   .tabs button.active{border-color:var(--violet);background:#1d1b3a}
   .trade{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f1424;font-size:13px}
   .top{display:flex;justify-content:space-between;font-weight:700}
@@ -80,7 +83,7 @@
     </form>
   </section>
   <section>
-    <h2>Setups &amp; memory</h2>
+    <h2>Setups, tasks &amp; memory</h2>
     <div class="tabs" id="tabs"></div>
     <div class="scroll" id="trades"></div>
     <div id="record"></div>
@@ -88,6 +91,8 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
+// Escape first, then turn web addresses into links.
+const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const price = v => Number.isFinite(Number(v)) ? Number(v).toFixed(Number(v) > 100 ? 2 : 5) : '—';
 const TABS = {
@@ -95,7 +100,7 @@ const TABS = {
   Live: ['open', 'approved'],
   History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected']
 };
-let assets = [], facts = [], trades = [], tab = 'Pending', busy = 0, scanning = false, online = true;
+let assets = [], tasks = [], watches = [], facts = [], trades = [], tab = 'Pending', busy = 0, scanning = false, online = true;
 
 async function api(url, method = 'GET') {
   const r = await fetch(url, { method });
@@ -136,9 +141,23 @@ async function decide(id, action) {
 }
 
 function render() {
-  $('tabs').innerHTML = [...Object.keys(TABS), 'Memory'].map(k =>
+  $('tabs').innerHTML = [...Object.keys(TABS), 'Tasks', 'News', 'Memory'].map(k =>
     '<button data-tab="' + k + '" class="' + (k === tab ? 'active' : '') + '">' + k + ' ' +
-    (k === 'Memory' ? facts.length : trades.filter(t => TABS[k].includes(t.status)).length) + '</button>').join('');
+    (k === 'Memory' ? facts.length : k === 'Tasks' ? tasks.length : k === 'News' ? watches.length : trades.filter(t => TABS[k].includes(t.status)).length) + '</button>').join('');
+  if (tab === 'Tasks') {
+    $('trades').innerHTML = tasks.length ? tasks.map(r =>
+      '<div class="trade"><b>' + esc(r.title) + '</b><small class="' + (r.overdue ? 'SELL' : '') + '">' + (r.overdue ? 'overdue · ' : 'due ') + esc(r.due) +
+      '</small><div class="row"><button data-done="' + r.id + '">Done</button></div></div>').join('')
+      : '<div class="empty">No deadlines. Tell me what is due.</div>';
+    return;
+  }
+  if (tab === 'News') {
+    $('trades').innerHTML = watches.length ? watches.map(w =>
+      '<div class="trade news"><b>' + esc(w.topic) + '</b><small>' + esc(w.last_day || 'first briefing pending') + '</small><div>' + link(w.result || '') +
+      '</div><div class="row"><button data-unwatch="' + w.id + '">Stop watching</button></div></div>').join('')
+      : '<div class="empty">No watches. Try: "Every morning, check for junior developer jobs in Kenya."</div>';
+    return;
+  }
   if (tab === 'Memory') {
     $('trades').innerHTML = facts.length ? facts.map(f =>
       '<div class="trade">' + esc(f.content) + '<div class="row"><button data-forget="' + f.id + '">Forget</button></div></div>').join('')
@@ -157,11 +176,11 @@ function render() {
 
 async function load() {
   try {
-    const [f, t, stats, s, open] = await Promise.all([
-      api('/api/memory'), api('/api/trades'), api('/api/stats'), api('/api/status'),
+    const [r, w, f, t, stats, s, open] = await Promise.all([
+      api('/api/reminders'), api('/api/watches'), api('/api/memory'), api('/api/trades'), api('/api/stats'), api('/api/status'),
       Promise.all(assets.map(a => api('/api/market-status/' + encodeURIComponent(a.symbol))))
     ]);
-    facts = f; trades = t; scanning = s.scanning; online = true;
+    tasks = r; watches = w; facts = f; trades = t; scanning = s.scanning; online = true;
     open.forEach((m, i) => {
       $('led' + i).classList.toggle('on', m.open);
       $('open' + i).textContent = assets[i].symbol + ' · ' + (m.open ? 'open' : 'closed');
@@ -179,7 +198,7 @@ async function command(text) {
   try {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
     const d = await r.json();
-    el.textContent = r.ok ? d.reply : 'I could not reply: ' + d.error;
+    if (r.ok) el.innerHTML = link(d.reply); else el.textContent = 'I could not reply: ' + d.error;
   } catch (e) { el.textContent = 'I could not reply: ' + e.message; }
   busy--; $('send').disabled = busy > 0; status();
   $('chat').scrollTop = $('chat').scrollHeight;
@@ -200,7 +219,10 @@ $('trades').onclick = async e => {
   if (!b) return;
   b.disabled = true;
   if (b.dataset.id) return decide(b.dataset.id, b.dataset.act);
-  try { await api('/api/memory/' + b.dataset.forget, 'DELETE'); } catch (err) { say('I could not forget that: ' + esc(err.message)); }
+  const { forget, done, unwatch } = b.dataset;
+  const url = forget ? '/api/memory/' + forget : done ? '/api/reminders/' + done : unwatch ? '/api/watches/' + unwatch : null;
+  if (!url) return;
+  try { await api(url, 'DELETE'); } catch (err) { say('That did not work: ' + esc(err.message)); }
   load();
 };
 $('clear').onclick = async () => {
@@ -216,7 +238,7 @@ $('chips').onclick = e => { const b = e.target.closest('button'); if (b && !busy
     '<button class="asset" data-i="' + i + '"><span>' + esc(a.name) + '<small id="open' + i + '">' + esc(a.symbol) + '</small></span><span class="led" id="led' + i + '"></span></button>').join('');
   $('chips').innerHTML = assets.map(a => '<button>Analyze ' + esc(a.name) + '</button>').join('') + '<button>Scan markets</button>';
   try {
-    (await api('/api/history')).forEach(m => say(esc(m.content), m.role === 'user' ? 'user' : 'ren'));
+    (await api('/api/history')).forEach(m => say(m.role === 'user' ? esc(m.content) : link(m.content), m.role === 'user' ? 'user' : 'ren'));
   } catch (e) {}
   say('Good day, Yorn. How may I assist?');
   load();
