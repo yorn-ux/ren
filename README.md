@@ -19,6 +19,10 @@ Fill in the keys in `.env`, then open http://localhost:3000.
 
 - Just talk to Ren. It saves lasting facts about you; see and delete them in Memory.
 - Ask about gold or GBP, or ask for a scan.
+- "Remind me to submit my assignment Friday 5pm, and a day before." See Tasks.
+- "Search for internships in Kenya." For a daily check: "Every morning, watch
+  for junior developer jobs." See News (up to 3 watches, from 07:00).
+- Reminders and briefings only run while Ren is running.
 - Approve or reject setups in the Setups panel.
 - Ren also scans every hour and sends desktop notifications
   (Windows, or Android through Termux:API).
