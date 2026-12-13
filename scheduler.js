@@ -138,4 +138,6 @@ function startScheduler() {
   console.log('Scheduler running. Ren will scan every hour: outcomes → expire stale → pending outcomes → entry alerts → cleanup → new setups.');
 }
 
-module.exports = { runScan, startScheduler };
+const isScanning = () => scanInProgress;
+
+module.exports = { runScan, startScheduler, isScanning };

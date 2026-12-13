@@ -17,13 +17,6 @@ db.exec(`
     active INTEGER DEFAULT 0
   );
 
-  CREATE TABLE IF NOT EXISTS portfolios (
-    mode TEXT PRIMARY KEY,
-    starting_balance REAL NOT NULL DEFAULT 10000,
-    currency TEXT NOT NULL DEFAULT 'USD',
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
   CREATE TABLE IF NOT EXISTS trades (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     symbol TEXT NOT NULL,
