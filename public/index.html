@@ -57,6 +57,8 @@
   #mic.pressed{transform:scale(.97);background:#1d1b3a;border-color:var(--violet)}
   #mic.live{border-color:var(--red);background:#3a1420;animation:pulse 1.4s ease-in-out infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,122,.45)}50%{box-shadow:0 0 0 9px rgba(255,107,122,0)}}
+  #voicerow{display:flex;gap:8px;align-items:center;padding:0 12px 8px;font:11px var(--mono);color:var(--dim)}
+  #voice{flex:1;min-width:0;background:#0b101d;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px}
   .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
   .tabs button{flex:1 0 30%;padding:8px 2px}
   .tabs button.active{border-color:var(--violet);background:#1d1b3a}
@@ -84,6 +86,7 @@
     <h2>Ren <button id="mute" style="float:right;padding:2px 10px;margin:-4px 0 -4px 8px">Voice on</button><button id="clear" style="float:right;padding:2px 10px;margin:-4px 0">Clear chat</button></h2>
     <div class="scroll" id="chat"></div>
     <div class="chips" id="chips"></div>
+    <label id="voicerow">Ren's voice <select id="voice"></select></label>
     <form id="form">
       <input id="input" placeholder="Talk to Ren…" maxlength="4000" autocomplete="off">
       <button class="primary" id="send">Send</button>

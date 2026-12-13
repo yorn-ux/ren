@@ -11,11 +11,39 @@
   try { muted = localStorage.getItem('ren-muted') === '1'; } catch (e) {}
 
   // ---------- Speaking ----------
+  // Browsers do not say whether a voice is male, so match the usual names.
+  // Listed best first: British men, then other English-speaking men.
+  const MALE = [/\bryan\b/, /\bthomas\b/, /\bgeorge\b/, /uk english male/, /\bdaniel\b/, /\bguy\b/,
+    /\bchristopher\b/, /\bandrew\b/, /\bdavid\b/, /\bmark\b/, /\bchilemba\b/, /\bwilliam\b/, /\bmale\b/];
+  const picker = document.getElementById('voice');
+  let chosen = '';
+  try { chosen = localStorage.getItem('ren-voice') || ''; } catch (e) {}
+
+  const englishVoices = () => speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
+  const maleRank = v => MALE.findIndex(pattern => pattern.test(v.name.toLowerCase()));
+
   function pickVoice() {
-    const voices = speechSynthesis.getVoices();
-    const british = voices.filter(v => v.lang.replace('_', '-') === 'en-GB');
-    return british.find(v => /george|ryan|daniel|male/i.test(v.name) && !/female/i.test(v.name))
-      || british[0] || voices.find(v => v.lang.startsWith('en')) || null;
+    const voices = englishVoices();
+    const men = voices.filter(v => maleRank(v) >= 0).sort((a, b) => maleRank(a) - maleRank(b));
+    return voices.find(v => v.name === chosen) || men[0] || voices[0] || null;
+  }
+
+  // Voices load after the page does, so fill the list again when they arrive.
+  function listVoices() {
+    const current = pickVoice();
+    picker.replaceChildren(...englishVoices().map(v => {
+      const name = v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, '');
+      return new Option(name + ' (' + v.lang + ')', v.name, false, v === current || v.name === current?.name);
+    }));
+  }
+  if (window.speechSynthesis) {
+    speechSynthesis.addEventListener('voiceschanged', listVoices);
+    listVoices();
+    picker.onchange = () => {
+      chosen = picker.value;
+      try { localStorage.setItem('ren-voice', chosen); } catch (e) {}
+      window.speak('Good day, Yorn. This is how I sound.');
+    };
   }
 
   function stopSpeaking() {
@@ -30,9 +58,9 @@
     (plain.match(/[^.!?\n]+[.!?]*/g) || []).filter(s => s.trim()).forEach(sentence => {
       const u = new SpeechSynthesisUtterance(sentence.trim());
       const voice = pickVoice();
-      if (voice) u.voice = voice;
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.rate = 0.95;
-      u.pitch = 0.9;
+      u.pitch = 0.85;
       speechSynthesis.speak(u);
     });
   };
