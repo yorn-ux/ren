@@ -49,4 +49,21 @@ async function transcribe(audio, mimeType) {
   return String(data.text || '').trim();
 }
 
-module.exports = { callGroq, transcribe };
+// Text to speech. Returns a WAV file; the input limit is 200 characters.
+async function speech(text, voice) {
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is missing from your .env file');
+
+  const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body: JSON.stringify({ model: 'canopylabs/orpheus-v1-english', voice, input: text, response_format: 'wav' }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(`Groq voice error: ${data.error?.message || response.status}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+module.exports = { callGroq, transcribe, speech };

@@ -2,6 +2,7 @@ require('dotenv').config();
 const readline = require('readline');
 const { startScheduler } = require('./scheduler');
 const { chat } = require('./assistant');
+const { listFacts, forget } = require('./memory');
 const { startReminders } = require('./reminders');
 const { startBriefings } = require('./watches');
 const { startMorning } = require('./briefing');
@@ -11,6 +12,15 @@ const { listPending, approveLatest, rejectLatest } = require('./approvals');
 require('./server');
 
 async function handle(text) {
+  if (text.toLowerCase() === 'memory') {
+    const facts = listFacts();
+    if (!facts.length) return console.log('Nothing saved yet.');
+    return facts.forEach(x => console.log(`[${x.id}] ${x.content}`));
+  }
+
+  const erase = text.match(/^forget (\d+)$/i);
+  if (erase) return console.log(forget(erase[1]).forgotten ? 'Forgotten.' : 'No memory with that number.');
+
   if (text.toLowerCase() === 'pending') {
     const pending = listPending();
     if (!pending.length) return console.log('No trades pending approval.');
@@ -33,7 +43,7 @@ async function handle(text) {
 
 function startConsole() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  console.log('\nTalk to Ren here or at http://localhost:3000 ("pending", "approve gold", "exit")\n');
+  console.log('\nTalk to Ren here or at http://localhost:3000 ("pending", "approve gold", "memory", "forget 3", "exit")\n');
 
   const ask = () => rl.question('> ', async input => {
     const text = input.trim();

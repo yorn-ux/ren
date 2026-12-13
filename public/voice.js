@@ -1,68 +1,137 @@
 // Push-to-talk and spoken replies. Uses command() and say() from index.html.
 (() => {
   const mic = document.getElementById('mic');
+  const label = document.getElementById('miclabel');
   const mute = document.getElementById('mute');
+  const picker = document.getElementById('voice');
   const MAX_MS = 60000;
   const TAIL_MS = 300; // keep recording briefly so the last word is not cut off
-  const IDLE = '🎤  Hold to talk';
+  const IDLE = 'Hold to talk';
   let started = 0, released = 0;
-  let recorder = null, holding = false, timer = null, muted = false;
+  let recorder = null, holding = false, timer = null, muted = false, chosen = '';
 
-  try { muted = localStorage.getItem('ren-muted') === '1'; } catch (e) {}
+  try {
+    muted = localStorage.getItem('ren-muted') === '1';
+    chosen = localStorage.getItem('ren-voice') || '';
+  } catch (e) {}
 
   // ---------- Speaking ----------
-  // Browsers do not say whether a voice is male, so match the usual names.
-  // Listed best first: British men, then other English-speaking men.
-  const MALE = [/\bryan\b/, /\bthomas\b/, /\bgeorge\b/, /uk english male/, /\bdaniel\b/, /\bguy\b/,
-    /\bchristopher\b/, /\bandrew\b/, /\bdavid\b/, /\bmark\b/, /\bchilemba\b/, /\bwilliam\b/, /\bmale\b/];
-  const picker = document.getElementById('voice');
-  let chosen = '';
-  try { chosen = localStorage.getItem('ren-voice') || ''; } catch (e) {}
+  // Two kinds of voice: the browser's own (free and unlimited) and Groq's
+  // lifelike voices (limited each day on the free plan). Browsers do not say
+  // whether a voice is male, so match the usual names, best first.
+  const GROQ = { 'groq:daniel': 'Daniel', 'groq:troy': 'Troy', 'groq:austin': 'Austin' };
+  const MALE = [/\bryan\b/, /\bandrew\b/, /\bbrian\b/, /\bthomas\b/, /\bguy\b/, /\bchristopher\b/,
+    /\bgeorge\b/, /uk english male/, /\bdaniel\b/, /\bdavid\b/, /\bmark\b/, /\bmale\b/];
+  const GROQ_PAUSE_MS = 10 * 60000;
+  let groqOffUntil = 0, session = 0, player = null;
 
-  const englishVoices = () => speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en'));
+  const englishVoices = () => window.speechSynthesis
+    ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en')) : [];
   const maleRank = v => MALE.findIndex(pattern => pattern.test(v.name.toLowerCase()));
-
-  function pickVoice() {
+  const men = list => list.filter(v => maleRank(v) >= 0).sort((a, b) => maleRank(a) - maleRank(b));
+  const browserVoice = name => {
     const voices = englishVoices();
-    const men = voices.filter(v => maleRank(v) >= 0).sort((a, b) => maleRank(a) - maleRank(b));
-    return voices.find(v => v.name === chosen) || men[0] || voices[0] || null;
+    return voices.find(v => v.name === name) || men(voices)[0] || voices[0] || null;
+  };
+
+  // The saved choice, else a natural browser voice, else Groq.
+  function currentVoice() {
+    const voices = englishVoices();
+    if (GROQ[chosen] || voices.some(v => v.name === chosen)) return chosen;
+    const natural = men(voices.filter(v => /natural/i.test(v.name)))[0];
+    return natural ? natural.name : 'groq:daniel';
   }
 
-  // Voices load after the page does, so fill the list again when they arrive.
   function listVoices() {
-    const current = pickVoice();
-    picker.replaceChildren(...englishVoices().map(v => {
-      const name = v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, '');
-      return new Option(name + ' (' + v.lang + ')', v.name, false, v === current || v.name === current?.name);
-    }));
-  }
-  if (window.speechSynthesis) {
-    speechSynthesis.addEventListener('voiceschanged', listVoices);
-    listVoices();
-    picker.onchange = () => {
-      chosen = picker.value;
-      try { localStorage.setItem('ren-voice', chosen); } catch (e) {}
-      window.speak('Good day, Yorn. This is how I sound.');
-    };
+    const current = currentVoice();
+    const option = (text, value) => new Option(text, value, false, value === current);
+    picker.replaceChildren(
+      ...Object.entries(GROQ).map(([value, name]) => option(name + ' · lifelike, daily limit', value)),
+      ...englishVoices().map(v => option(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, '') + ' (' + v.lang + ')', v.name))
+    );
   }
 
   function stopSpeaking() {
+    session++; // anything still queued belongs to an old session and is dropped
+    if (player) { player.pause(); player = null; }
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
 
-  window.speak = text => {
-    if (muted || !window.speechSynthesis) return;
-    stopSpeaking();
-    const plain = String(text).replace(/https?:\/\/\S*[^\s.,;:!?)]/g, 'link on screen').replace(/[*_#`]/g, '');
+  // Groq accepts at most 200 characters at a time, so split on sentences.
+  function split(text) {
+    const chunks = [];
+    for (const sentence of text.match(/[^.!?\n]+[.!?]*/g) || []) {
+      for (const part of sentence.trim().match(/.{1,200}(\s|$)|.{1,200}/g) || []) {
+        const last = chunks.at(-1);
+        if (last && (last + ' ' + part.trim()).length <= 200) chunks[chunks.length - 1] = last + ' ' + part.trim();
+        else if (part.trim()) chunks.push(part.trim());
+      }
+    }
+    return chunks;
+  }
+
+  function speakWithBrowser(chunks, name) {
+    if (!window.speechSynthesis) return;
+    const voice = browserVoice(name);
     // Some browsers cut off long speech, so speak a sentence at a time.
-    (plain.match(/[^.!?\n]+[.!?]*/g) || []).filter(s => s.trim()).forEach(sentence => {
+    chunks.join(' ').match(/[^.!?]+[.!?]*/g)?.filter(s => s.trim()).forEach(sentence => {
       const u = new SpeechSynthesisUtterance(sentence.trim());
-      const voice = pickVoice();
       if (voice) { u.voice = voice; u.lang = voice.lang; }
-      u.rate = 0.95;
-      u.pitch = 0.85;
       speechSynthesis.speak(u);
     });
+  }
+
+  async function fetchSpeech(text, voice) {
+    const r = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice }) });
+    if (!r.ok) throw new Error('speech ' + r.status);
+    return URL.createObjectURL(await r.blob());
+  }
+
+  function play(url) {
+    return new Promise((resolve, reject) => {
+      player = new Audio(url);
+      player.onended = player.onpause = () => resolve();
+      player.onerror = () => reject(new Error('playback failed'));
+      player.play().catch(reject);
+    });
+  }
+
+  window.speak = async text => {
+    if (muted) return;
+    stopSpeaking();
+    const mine = session;
+    const plain = String(text).replace(/https?:\/\/\S*[^\s.,;:!?)]/g, 'link on screen').replace(/[*_#`]/g, '');
+    const chunks = split(plain);
+    const choice = currentVoice();
+    if (!GROQ[choice]) return speakWithBrowser(chunks, choice);
+    if (Date.now() < groqOffUntil) return speakWithBrowser(chunks);
+
+    for (let i = 0; i < chunks.length; i++) {
+      let url;
+      try {
+        url = await fetchSpeech(chunks[i], choice.slice(5));
+        if (mine !== session) return URL.revokeObjectURL(url);
+        await play(url);
+      } catch (e) {
+        console.error(e);
+        // Limit reached or not enabled: finish in the browser voice.
+        if (e.name !== 'NotAllowedError') groqOffUntil = Date.now() + GROQ_PAUSE_MS;
+        if (mine === session) speakWithBrowser(chunks.slice(i));
+        return;
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+      }
+      if (mine !== session) return;
+    }
+  };
+
+  listVoices();
+  window.speechSynthesis?.addEventListener('voiceschanged', listVoices);
+  picker.onchange = () => {
+    chosen = picker.value;
+    groqOffUntil = 0;
+    try { localStorage.setItem('ren-voice', chosen); } catch (e) {}
+    window.speak('Good day, Yorn. This is how I sound.');
   };
 
   function showMute() {
@@ -85,13 +154,18 @@
     return d.text;
   }
 
+  function idle() {
+    mic.classList.remove('live', 'pressed');
+    label.textContent = IDLE;
+  }
+
   async function start() {
     // Not while Ren is still answering the last message.
     if (holding || recorder || mic.disabled || document.getElementById('send').disabled) return;
     holding = true;
     stopSpeaking();
     mic.classList.add('pressed'); // respond at once, before the microphone opens
-    mic.textContent = 'Opening mic…';
+    label.textContent = 'Opening mic…';
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -115,7 +189,7 @@
       mic.classList.remove('live', 'pressed');
       if (released - started < 400) return idle(); // a tap, not speech
       mic.disabled = true;
-      mic.textContent = 'Working on it…';
+      label.textContent = 'Working on it…';
       try {
         const text = await transcribe(new Blob(chunks, { type }));
         if (text) command(text);
@@ -128,14 +202,9 @@
     };
     recorder.start();
     mic.classList.add('live');
-    mic.textContent = 'Listening… release to send';
+    label.textContent = 'Listening… release to send';
     if (navigator.vibrate) navigator.vibrate(30);
     timer = setTimeout(stop, MAX_MS);
-  }
-
-  function idle() {
-    mic.classList.remove('live', 'pressed');
-    mic.textContent = IDLE;
   }
 
   function stop() {
