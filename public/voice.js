@@ -3,6 +3,9 @@
   const mic = document.getElementById('mic');
   const mute = document.getElementById('mute');
   const MAX_MS = 60000;
+  const TAIL_MS = 300; // keep recording briefly so the last word is not cut off
+  const IDLE = '🎤  Hold to talk';
+  let started = 0, released = 0;
   let recorder = null, holding = false, timer = null, muted = false;
 
   try { muted = localStorage.getItem('ren-muted') === '1'; } catch (e) {}
@@ -59,29 +62,32 @@
     if (holding || recorder || mic.disabled || document.getElementById('send').disabled) return;
     holding = true;
     stopSpeaking();
+    mic.classList.add('pressed'); // respond at once, before the microphone opens
+    mic.textContent = 'Opening mic…';
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       holding = false;
+      idle();
       say('I cannot reach your microphone. Allow it for this page in your browser, then try again.');
       return;
     }
     const release = () => stream.getTracks().forEach(t => t.stop());
-    if (!holding) return release(); // let go while the browser was still asking
+    if (!holding) { idle(); return release(); } // let go while the mic was opening
 
     const chunks = [];
-    const started = Date.now();
+    started = Date.now();
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = e => chunks.push(e.data);
     recorder.onstop = async () => {
       release();
       const type = recorder.mimeType;
       recorder = null;
-      mic.classList.remove('live');
-      if (Date.now() - started < 500) return; // a tap, not speech
+      mic.classList.remove('live', 'pressed');
+      if (released - started < 400) return idle(); // a tap, not speech
       mic.disabled = true;
-      mic.textContent = 'Listening…';
+      mic.textContent = 'Working on it…';
       try {
         const text = await transcribe(new Blob(chunks, { type }));
         if (text) command(text);
@@ -90,23 +96,33 @@
         say('I could not hear that: ' + esc(e.message));
       }
       mic.disabled = false;
-      mic.textContent = 'Hold to talk';
+      idle();
     };
     recorder.start();
     mic.classList.add('live');
-    mic.textContent = 'Release to send';
+    mic.textContent = 'Listening… release to send';
+    if (navigator.vibrate) navigator.vibrate(30);
     timer = setTimeout(stop, MAX_MS);
   }
 
+  function idle() {
+    mic.classList.remove('live', 'pressed');
+    mic.textContent = IDLE;
+  }
+
   function stop() {
+    if (!holding) return;
     holding = false;
+    released = Date.now();
     clearTimeout(timer);
-    if (recorder && recorder.state === 'recording') recorder.stop();
-    else if (!recorder) mic.textContent = 'Hold to talk';
+    const active = recorder;
+    if (active) setTimeout(() => { if (active.state === 'recording') active.stop(); }, TAIL_MS);
+    else idle();
   }
 
   mic.addEventListener('pointerdown', e => { if (e.button === 0) { mic.setPointerCapture(e.pointerId); start(); } });
   ['pointerup', 'pointercancel', 'blur'].forEach(name => mic.addEventListener(name, stop));
+  mic.addEventListener('contextmenu', e => e.preventDefault());
   mic.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
   mic.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stop(); } });
 })();
