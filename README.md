@@ -21,7 +21,8 @@ Fill in the keys in `.env`, then open http://localhost:3000.
   **Voice on** button mutes it. Use Chrome or Edge.
 - **Brief me** reads your markets, setups, deadlines and news. It appears on your
   first visit each morning and is read once you click the page.
-- Just talk to Ren. It saves lasting facts about you; see and delete them in Memory.
+- Just talk to Ren. It saves lasting facts about you. Ask it to forget
+  something, or type `memory` and `forget 3` in the terminal.
 - Ask about gold or GBP, or ask for a scan.
 - "Remind me to submit my assignment Friday 5pm, and a day before." See Tasks.
 - "Search for internships in Kenya." For a daily check: "Every morning, watch

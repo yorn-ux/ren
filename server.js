@@ -12,7 +12,7 @@ const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { buildBriefing } = require('./briefing');
 const { chat } = require('./assistant');
-const { transcribe } = require('./groq');
+const { transcribe, speech } = require('./groq');
 const reminders = require('./reminders');
 const watches = require('./watches');
 
@@ -59,10 +59,20 @@ app.get('/api/reminders', (req, res) => res.json(reminders.listReminders()));
 app.delete('/api/reminders/:id', (req, res) => res.json(reminders.completeReminder(req.params.id)));
 app.get('/api/watches', (req, res) => res.json(watches.listWatches()));
 app.delete('/api/watches/:id', (req, res) => res.json(watches.removeWatch(req.params.id)));
+app.post('/api/speak', async (req, res) => {
+  const text = String(req.body?.text || '').trim().slice(0, 200);
+  const voice = ['daniel', 'troy', 'austin'].includes(req.body?.voice) ? req.body.voice : 'daniel';
+  if (!text) return res.status(400).json({ error: 'Nothing to say' });
+  try {
+    res.type('audio/wav').send(await speech(text, voice));
+  } catch (err) {
+    console.error(err.message);
+    res.status(502).json({ error: 'Voice unavailable' });
+  }
+});
+
 app.get('/api/history', (req, res) => res.json(memory.recentMessages(40)));
 app.delete('/api/history', (req, res) => { memory.clearMessages(); res.json({ success: true }); });
-app.get('/api/memory', (req, res) => res.json(memory.listFacts()));
-app.delete('/api/memory/:id', (req, res) => res.json(memory.forget(req.params.id)));
 
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
