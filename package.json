@@ -4,7 +4,9 @@
   "description": "AI market research agent",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "autostart": "node autostart.js",
+    "autostart:off": "node autostart.js off"
   },
   "keywords": [],
   "author": "",

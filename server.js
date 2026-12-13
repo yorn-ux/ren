@@ -111,6 +111,18 @@ app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html'))
 
 ['pulse', 'focus', 'grind'].forEach(m => registerMode(m));
 
-app.listen(PORT, '127.0.0.1', () => console.log(`✔ REN dashboard: http://localhost:${PORT}`));
+const server = app.listen(PORT, '127.0.0.1');
+server.on('listening', () => {
+  console.log(`✔ REN dashboard: http://localhost:${PORT}`);
+  const missing = ['GROQ_API_KEY', 'TWELVEDATA_API_KEY', 'ALPHAVANTAGE_API_KEY', 'MARKETAUX_API_KEY'].filter(k => !process.env[k]);
+  if (missing.length) console.log(`! Missing from .env: ${missing.join(', ')}`);
+});
+// A second copy would send every reminder and scan twice, so stop it.
+server.on('error', err => {
+  console.log(err.code === 'EADDRINUSE'
+    ? `Ren is already running. Open http://localhost:${PORT}`
+    : `Ren could not start: ${err.message}`);
+  process.exit(1);
+});
 
 module.exports = app;

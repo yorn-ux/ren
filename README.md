@@ -15,6 +15,9 @@ npm start
 
 Fill in the keys in `.env`, then open http://localhost:3000.
 
+To have Ren start when you sign in to Windows, run `npm run autostart`
+(`npm run autostart:off` to stop).
+
 ## Using it
 
 - Hold **Hold to talk**, speak and release. Ren reads replies aloud; the
