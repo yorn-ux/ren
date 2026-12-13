@@ -1,9 +1,9 @@
 # Ren
 
 A personal assistant with memory, and a market research agent for Gold (XAU/USD)
-and GBP/USD. It checks supply/demand
-zones, failed zones and fair value gaps, filters them by trend, RSI, ADX and
-freshness, and explains each setup. It suggests only; it places no trades.
+and EUR/USD. On closed 1h candles, a setup needs all four: a break of
+structure, a holding trendline, a supply or demand zone respected (or failed and
+retested) and a liquidity sweep. It suggests only; it places no trades.
 
 ## Run it
 
@@ -26,7 +26,7 @@ To have Ren start when you sign in to Windows, run `npm run autostart`
   first visit each morning and is read once you click the page.
 - Just talk to Ren. It saves lasting facts about you. Ask it to forget
   something, or type `memory` and `forget 3` in the terminal.
-- Ask about gold or GBP, or ask for a scan.
+- Ask about gold or the euro, or ask for a scan.
 - "Remind me to submit my assignment Friday 5pm, and a day before." See Tasks.
 - "Search for internships in Kenya." For a daily check: "Every morning, watch
   for junior developer jobs." See News (up to 3 watches, from 07:00).

@@ -1,275 +1,181 @@
-const { getZoneAnalysis } = require('./zones');
-const { getFailedZoneSetup } = require('./failedZone');
-const { getFVGSetup } = require('./fvg');
-const { getLiquiditySweeps } = require('./liquidity');
-const { getIndicators } = require('./indicators');
+// Ren's one strategy, on closed 1h candles. A setup needs all four to agree:
+//   1. BOS        the latest break of structure
+//   2. Trendline  higher lows (buy) or lower highs (sell) still holding
+//   3. Zone       supply/demand zone respected, or failed and retested
+//   4. Sweep      liquidity taken beyond a swing point, then rejected
+const { getCandles, calcATR } = require('./indicators');
 
-const MISSED_MOVE_PCT = 40;
-
-const INSTRUMENT_PARAMS = {
-  'XAU/USD': {
-    maxAtrMult: 2.2,
-    maxPctFallback: 1.2,
-    rsiBuyMax: 72,
-    rsiSellMin: 28,
-    minAdx: 16,
-    allowRange: true,
-  },
-  'GBP/USD': {
-    maxAtrMult: 1.6,
-    maxPctFallback: 0.6,
-    rsiBuyMax: 68,
-    rsiSellMin: 32,
-    minAdx: 18,
-    allowRange: false,
-  },
+const SETTINGS = {
+  swing: 3,           // candles each side that make a swing high or low
+  bosRecent: 40,      // a BOS older than this many candles no longer counts
+  signalRecent: 8,    // zone reaction must be within the last N candles
+  sweepRecent: 12,    // sweep must be within the last N candles
+  maxEntryAtr: 1.0,   // price may be at most this many ATRs from entry
+  stopBufferAtr: 0.1, // room beyond the zone for the stop
 };
 
-function getParams(symbol) {
-  return INSTRUMENT_PARAMS[symbol] || {
-    maxAtrMult: 1.8,
-    maxPctFallback: 1.0,
-    rsiBuyMax: 70,
-    rsiSellMin: 30,
-    minAdx: 18,
-    allowRange: false,
+const isBuy = d => d === 'BUY';
+
+// A swing is only known once "swing" candles have closed after it.
+function findSwings(candles, n = SETTINGS.swing) {
+  const highs = [], lows = [];
+  for (let i = n; i < candles.length - n; i++) {
+    const around = [...candles.slice(i - n, i), ...candles.slice(i + 1, i + n + 1)];
+    if (around.every(c => c.high < candles[i].high)) highs.push({ index: i, price: candles[i].high });
+    if (around.every(c => c.low > candles[i].low)) lows.push({ index: i, price: candles[i].low });
+  }
+  return { highs, lows };
+}
+
+// The most recent candle close beyond the last swing high or low.
+function findBOS(candles, swings, n = SETTINGS.swing) {
+  let event = null;
+  const broken = new Set();
+  for (let i = 0; i < candles.length; i++) {
+    for (const [list, direction] of [[swings.highs, 'BUY'], [swings.lows, 'SELL']]) {
+      const level = list.filter(s => s.index + n < i).at(-1);
+      if (!level || broken.has(level)) continue;
+      const through = isBuy(direction) ? candles[i].close > level.price : candles[i].close < level.price;
+      if (through) {
+        broken.add(level);
+        event = { direction, level: level.price, index: i };
+      }
+    }
+  }
+  return event && candles.length - 1 - event.index < SETTINGS.bosRecent ? event : null;
+}
+
+// Line through the last two swing lows (rising) or swing highs (falling).
+// It holds while no candle since has closed through it.
+function findTrendline(candles, swings, direction) {
+  const [a, b] = (isBuy(direction) ? swings.lows : swings.highs).slice(-2);
+  if (!a || !b) return null;
+  if (isBuy(direction) ? b.price <= a.price : b.price >= a.price) return null;
+
+  const slope = (b.price - a.price) / (b.index - a.index);
+  const at = i => b.price + slope * (i - b.index);
+  for (let i = b.index + 1; i < candles.length; i++) {
+    if (isBuy(direction) ? candles[i].close < at(i) : candles[i].close > at(i)) return null;
+  }
+  return { direction, level: at(candles.length - 1) };
+}
+
+// A tight base followed by a strong move away leaves a zone.
+function findZones(candles) {
+  const zones = [];
+  for (let i = 5; i < candles.length - 5; i++) {
+    const base = candles.slice(i - 5, i);
+    const high = Math.max(...base.map(c => c.high));
+    const low = Math.min(...base.map(c => c.low));
+    const average = base.reduce((sum, c) => sum + (c.high - c.low), 0) / base.length;
+    const move = candles[i + 5].close - candles[i].close;
+    if (high - low < average * 3 && Math.abs(move) > average * 2) {
+      zones.push({ type: move > 0 ? 'demand' : 'supply', high, low, formed: i + 5 });
+    }
+  }
+  return zones;
+}
+
+// For each zone: was it respected (bounced from), or failed (closed through,
+// then retested from the other side)?
+function findZoneSignals(candles) {
+  const signals = [];
+  const first = candles.length - SETTINGS.signalRecent;
+
+  for (const zone of findZones(candles)) {
+    const demand = zone.type === 'demand';
+    let brokenAt = -1, voided = false, signal = null;
+
+    for (let i = zone.formed + 1; i < candles.length; i++) {
+      const c = candles[i];
+      if (brokenAt < 0) {
+        if (demand ? c.close < zone.low : c.close > zone.high) { brokenAt = i; signal = null; continue; }
+        const touched = demand ? c.low <= zone.high && c.close > zone.high : c.high >= zone.low && c.close < zone.low;
+        if (touched && i >= first) signal = { kind: 'respected', direction: demand ? 'BUY' : 'SELL', index: i };
+      } else {
+        // Closing back across the whole zone cancels the failure.
+        if (demand ? c.close > zone.high : c.close < zone.low) { voided = true; break; }
+        const retest = demand ? c.high >= zone.low && c.close < zone.low : c.low <= zone.high && c.close > zone.high;
+        if (retest && i >= first) signal = { kind: 'failed', direction: demand ? 'SELL' : 'BUY', index: i };
+      }
+    }
+    if (signal && !voided) signals.push({ ...signal, zone });
+  }
+  return signals.sort((a, b) => b.index - a.index || b.zone.formed - a.zone.formed);
+}
+
+function findSweep(candles, swings, direction, n = SETTINGS.swing) {
+  for (let i = candles.length - 1; i >= Math.max(0, candles.length - SETTINGS.sweepRecent); i--) {
+    const level = (isBuy(direction) ? swings.lows : swings.highs).filter(s => s.index + n < i).at(-1);
+    if (!level) continue;
+    const c = candles[i];
+    const swept = isBuy(direction)
+      ? c.low < level.price && c.close > level.price
+      : c.high > level.price && c.close < level.price;
+    if (swept) return { level: level.price, index: i };
+  }
+  return null;
+}
+
+// candles are oldest first. The last one is still forming: it gives the current
+// price but is never used to confirm a pattern.
+function analyze(candles, name = 'Market') {
+  const closed = candles.slice(0, -1);
+  const price = candles.at(-1).close;
+  const atr = calcATR(closed, 14);
+  if (closed.length < 60 || !atr) return { hasSetup: false, price, checks: {}, message: `${name}: not enough price history yet.` };
+
+  const swings = findSwings(closed);
+  const bos = findBOS(closed, swings);
+  const direction = bos?.direction || null;
+  const trendline = direction && findTrendline(closed, swings, direction);
+  const signal = direction && findZoneSignals(closed).find(s => s.direction === direction);
+  const sweep = direction && findSweep(closed, swings, direction);
+  const checks = { bos: !!bos, trendline: !!trendline, zone: !!signal, sweep: !!sweep };
+
+  const none = why => ({ hasSetup: false, price, checks, direction, message: `No setup on ${name}. ${why}` });
+  if (!bos) return none('There is no recent break of structure.');
+
+  const missing = [
+    !trendline && 'a holding trendline',
+    !signal && 'a supply or demand zone reaction',
+    !sweep && 'a liquidity sweep',
+  ].filter(Boolean);
+  if (missing.length) return none(`Structure points to a ${direction.toLowerCase()}, but I am still waiting for ${missing.join(' and ')}.`);
+
+  const entry = closed[signal.index].close;
+  const buffer = atr * SETTINGS.stopBufferAtr;
+  const stopLoss = isBuy(direction) ? signal.zone.low - buffer : signal.zone.high + buffer;
+  const risk = isBuy(direction) ? entry - stopLoss : stopLoss - entry;
+  if (risk <= 0) return none('The zone is no longer valid.');
+
+  const sign = isBuy(direction) ? 1 : -1;
+  const target2R = entry + sign * risk * 2;
+  const target3R = entry + sign * risk * 3;
+
+  const stopped = isBuy(direction) ? price <= stopLoss : price >= stopLoss;
+  const gone = sign * (price - entry) >= risk * 2 * 0.4;
+  if (stopped || gone || Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) return none('The entry has already passed.');
+
+  // An opposing, unbroken zone before the 1:3 target keeps the target at 1:2.
+  const blocked = findZones(closed).some(z => {
+    if (z.type !== (isBuy(direction) ? 'supply' : 'demand')) return false;
+    if (closed.slice(z.formed + 1).some(c => (isBuy(direction) ? c.close > z.high : c.close < z.low))) return false;
+    const edge = isBuy(direction) ? z.low : z.high;
+    return sign * (edge - entry) > 0 && sign * (target3R - edge) > 0;
+  });
+
+  return {
+    hasSetup: true, price, checks, direction, entry, stopLoss, target2R, target3R,
+    ratio: blocked ? '1:2' : '1:3',
+    zoneKind: signal.kind,
+    zoneType: signal.zone.type,
+    strategiesUsed: ['Break of structure', 'Trendline', `${signal.zone.type === 'demand' ? 'Demand' : 'Supply'} zone ${signal.kind}`, 'Liquidity sweep'],
   };
-}
-
-function checkTrend(direction, price, sma20, sma50) {
-  if (sma50 == null || sma20 == null || price == null) return false;
-  if (direction === 'BUY') return price > sma20 && sma20 > sma50;
-  return price < sma20 && sma20 < sma50;
-}
-
-function checkRSI(direction, rsi14, params) {
-  if (rsi14 == null) return { ok: false, reason: `RSI unavailable` };
-  if (direction === 'BUY' && rsi14 > params.rsiBuyMax) {
-    return { ok: false, reason: `RSI ${rsi14.toFixed(1)} above BUY ceiling ${params.rsiBuyMax}` };
-  }
-  if (direction === 'SELL' && rsi14 < params.rsiSellMin) {
-    return { ok: false, reason: `RSI ${rsi14.toFixed(1)} below SELL floor ${params.rsiSellMin}` };
-  }
-  return { ok: true, reason: null };
-}
-
-function checkMTF(direction, htf) {
-  if (!htf || !htf.trend) return { ok: true, reason: '4h trend unavailable (not blocking)' };
-  if (htf.trend === 'NEUTRAL') return { ok: true, reason: '4h trend neutral' };
-  if (htf.trend !== direction) {
-    return { ok: false, reason: `4h trend ${htf.trend} conflicts with ${direction}` };
-  }
-  return { ok: true, reason: `4h trend aligned (${htf.trend})` };
-}
-
-function checkRegime(regime, adx14, params) {
-  if (adx14 == null) return { ok: true, reason: 'ADX unavailable (not blocking)' };
-  if (regime === 'range' && !params.allowRange && adx14 < params.minAdx) {
-    return { ok: false, reason: `Range regime (ADX ${adx14.toFixed(1)} < ${params.minAdx})` };
-  }
-  return { ok: true, reason: `Regime ${regime || 'unknown'} (ADX ${adx14.toFixed(1)})` };
-}
-
-function evaluateFreshness(direction, currentPrice, entry, target2R, ind, params) {
-  const isBuy = direction === 'BUY';
-  const reward = Math.abs(target2R - entry);
-  const distancePct = Math.abs(entry - currentPrice) / currentPrice * 100;
-  const atrPct = ind && ind.atr14 ? (ind.atr14 / currentPrice) * 100 : null;
-  const maxDistancePct = atrPct != null ? atrPct * params.maxAtrMult : params.maxPctFallback;
-
-  const progressPct = isBuy
-    ? (currentPrice - entry) / reward * 100
-    : (entry - currentPrice) / reward * 100;
-
-  if (distancePct > maxDistancePct) {
-    return {
-      fresh: false,
-      reason: 'too_far',
-      message: `Entry ${entry} is ${distancePct.toFixed(2)}% away (limit ${maxDistancePct.toFixed(2)}%, ATR-scaled) — too far to be actionable.`,
-      distancePct,
-      progressPct,
-      maxDistancePct,
-    };
-  }
-
-  const blownThrough = isBuy ? currentPrice >= target2R : currentPrice <= target2R;
-  if (blownThrough) {
-    return {
-      fresh: false,
-      reason: 'blown_through',
-      message: `Price ${currentPrice} already reached target ${target2R} — setup is dead.`,
-      distancePct,
-      progressPct,
-      maxDistancePct,
-    };
-  }
-
-  const entryAlreadyPassed = isBuy ? currentPrice > entry : currentPrice < entry;
-
-  if (entryAlreadyPassed && progressPct >= MISSED_MOVE_PCT) {
-    return {
-      fresh: false,
-      reason: 'missed_move',
-      message: `Price ${currentPrice} is already ${Math.round(progressPct)}% of the way to target ${target2R} — entry ${entry} is gone.`,
-      distancePct,
-      progressPct,
-      maxDistancePct,
-    };
-  }
-
-  if (entryAlreadyPassed) {
-    return {
-      fresh: false,
-      reason: 'entry_passed',
-      message: `Price ${currentPrice} has already moved past entry ${entry} (${distancePct.toFixed(2)}% away). Setup already triggered without you.`,
-      distancePct,
-      progressPct,
-      maxDistancePct,
-    };
-  }
-
-  return { fresh: true, reason: 'fresh', message: '', distancePct, progressPct, maxDistancePct };
 }
 
 async function evaluateStrategies(symbol, name = symbol) {
-  const params = getParams(symbol);
-  const ind = await getIndicators(symbol);
-  const diagnostics = [];
-
-  if (!ind.rsi14 || ind.sma50 == null || ind.sma20 == null) {
-    const msg = `${name}: insufficient history/indicators (need SMA20/SMA50/RSI14).`;
-    diagnostics.push({ stage: 'data', ok: false, reason: msg });
-    return { hasSetup: false, message: msg, diagnostics, indicators: ind, params };
-  }
-
-  diagnostics.push({ stage: 'regime', ok: true, reason: `ADX ${ind.adx14 != null ? ind.adx14.toFixed(1) : 'n/a'}, regime ${ind.regime || 'unknown'}` });
-  diagnostics.push({ stage: 'htf', ok: true, reason: ind.htf && ind.htf.trend ? `4h trend ${ind.htf.trend}` : '4h trend unavailable' });
-
-  const [zone, failedZone, fvg, liquidity] = await Promise.all([
-    getZoneAnalysis(symbol).catch((e) => ({ hasSetup: false, error: e.message })),
-    getFailedZoneSetup(symbol).catch((e) => ({ hasSetup: false, error: e.message })),
-    getFVGSetup(symbol).catch((e) => ({ hasGap: false, error: e.message })),
-    getLiquiditySweeps(symbol).catch((e) => ({ hasSweep: false, error: e.message })),
-  ]);
-
-  const candidates = [];
-  const rejected = [];
-
-  if (zone.hasSetup) candidates.push({ name: 'Supply/Demand Zone', direction: zone.direction, data: zone });
-  else rejected.push({ name: 'Supply/Demand Zone', reason: zone.message || 'no setup' });
-
-  if (failedZone.hasSetup) candidates.push({ name: 'Failed Zone (reclaim)', direction: failedZone.direction, data: failedZone });
-  else rejected.push({ name: 'Failed Zone (reclaim)', reason: failedZone.message || 'no setup' });
-
-  if (fvg.hasGap) {
-    const fvgDirection = fvg.type === 'bullish' ? 'BUY' : 'SELL';
-    candidates.push({ name: 'Fair Value Gap', direction: fvgDirection, data: fvg });
-  } else {
-    rejected.push({ name: 'Fair Value Gap', reason: fvg.message || 'no gap' });
-  }
-
-  const fired = [];
-  for (const c of candidates) {
-    if (!checkTrend(c.direction, ind.price, ind.sma20, ind.sma50)) {
-      rejected.push({ name: c.name, direction: c.direction, reason: '1h trend gate failed (SMA20/SMA50 stack)' });
-      continue;
-    }
-    const rsiCheck = checkRSI(c.direction, ind.rsi14, params);
-    if (!rsiCheck.ok) {
-      rejected.push({ name: c.name, direction: c.direction, reason: rsiCheck.reason });
-      continue;
-    }
-    const mtfCheck = checkMTF(c.direction, ind.htf);
-    if (!mtfCheck.ok) {
-      rejected.push({ name: c.name, direction: c.direction, reason: mtfCheck.reason });
-      continue;
-    }
-    const regimeCheck = checkRegime(ind.regime, ind.adx14, params);
-    if (!regimeCheck.ok) {
-      rejected.push({ name: c.name, direction: c.direction, reason: regimeCheck.reason });
-      continue;
-    }
-    diagnostics.push({ stage: 'filters', strategy: c.name, direction: c.direction, ok: true, reason: `RSI ok, ${mtfCheck.reason}, ${regimeCheck.reason}` });
-    fired.push(c);
-  }
-
-  if (fired.length === 0) {
-    const msg = `${name}: no confirmed setup. Rejections: ${rejected.map(r => `${r.name}${r.direction ? `(${r.direction})` : ''}: ${r.reason}`).join(' | ') || 'none'}`;
-    return {
-      hasSetup: false,
-      message: msg,
-      diagnostics,
-      rejected,
-      indicators: ind,
-      params,
-    };
-  }
-
-  const directions = new Set(fired.map(f => f.direction));
-  if (directions.size > 1) {
-    const msg = `${name}: conflicting signals — ${fired.map(f => `${f.name} ${f.direction}`).join(', ')}.`;
-    diagnostics.push({ stage: 'conflict', ok: false, reason: msg });
-    return { hasSetup: false, message: msg, diagnostics, rejected, indicators: ind, params };
-  }
-
-  const direction = fired[0].direction;
-  const strategyNames = fired.map(f => f.name);
-
-  const sweepAligns = liquidity.hasSweep && liquidity.sweeps.some(s => {
-    const sweepDirection = s.type.includes('bearish') ? 'SELL' : 'BUY';
-    return sweepDirection === direction;
-  });
-
-  let baseGrade = fired.length >= 3 ? 'A+' : fired.length === 2 ? 'A' : 'B';
-  if (sweepAligns && baseGrade === 'B') baseGrade = 'A';
-  else if (sweepAligns && baseGrade === 'A') baseGrade = 'A+';
-
-  let entry, stopLoss;
-  const zoneFired = fired.find(f => f.name === 'Supply/Demand Zone');
-  const failedZoneFired = fired.find(f => f.name === 'Failed Zone (reclaim)');
-  const fvgFired = fired.find(f => f.name === 'Fair Value Gap');
-
-  if (zoneFired) {
-    entry = zoneFired.data.entry;
-    stopLoss = zoneFired.data.stopLoss;
-  } else if (failedZoneFired) {
-    entry = failedZoneFired.data.reclaimClose;
-    stopLoss = failedZoneFired.data.failedLevel;
-  } else if (fvgFired) {
-    entry = direction === 'BUY' ? fvgFired.data.gapHigh : fvgFired.data.gapLow;
-    stopLoss = direction === 'BUY' ? fvgFired.data.gapLow : fvgFired.data.gapHigh;
-  }
-
-  const risk = Math.abs(entry - stopLoss);
-  const target2R = direction === 'BUY' ? entry + risk * 2 : entry - risk * 2;
-  const target3R = direction === 'BUY' ? entry + risk * 3 : entry - risk * 3;
-
-  const freshness = evaluateFreshness(direction, ind.price, entry, target2R, ind, params);
-  diagnostics.push({ stage: 'freshness', ok: freshness.fresh, reason: freshness.reason, distancePct: freshness.distancePct, maxDistancePct: freshness.maxDistancePct });
-
-  const result = {
-    direction,
-    grade: baseGrade,
-    strategiesUsed: strategyNames,
-    strategyCount: fired.length,
-    liquiditySweepSupport: sweepAligns,
-    entry,
-    stopLoss,
-    target2R,
-    target3R,
-    indicators: ind,
-    freshness,
-    diagnostics,
-    rejected,
-    params,
-    rawStrategyData: { zone, failedZone, fvg, liquidity },
-  };
-
-  if (!freshness.fresh) {
-    return { hasSetup: false, stale: freshness.reason, message: `${name}: ${freshness.message}`, ...result };
-  }
-
-  return { hasSetup: true, ...result };
+  return analyze(await getCandles(symbol, '1h', 200), name);
 }
 
-module.exports = { evaluateStrategies, evaluateFreshness, getParams };
+module.exports = { evaluateStrategies, analyze, findSwings, findBOS, findTrendline, findZones, findZoneSignals, findSweep };

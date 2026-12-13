@@ -114,7 +114,7 @@ app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html'))
 const server = app.listen(PORT, '127.0.0.1');
 server.on('listening', () => {
   console.log(`✔ REN dashboard: http://localhost:${PORT}`);
-  const missing = ['GROQ_API_KEY', 'TWELVEDATA_API_KEY', 'ALPHAVANTAGE_API_KEY', 'MARKETAUX_API_KEY'].filter(k => !process.env[k]);
+  const missing = ['GROQ_API_KEY', 'TWELVEDATA_API_KEY'].filter(k => !process.env[k]);
   if (missing.length) console.log(`! Missing from .env: ${missing.join(', ')}`);
 });
 // A second copy would send every reminder and scan twice, so stop it.

@@ -1,97 +1,78 @@
-// A living landscape behind the dashboard. Sky and creatures follow the time of day.
+// Moving tech backdrop: a perspective grid, a drifting network and data pulses.
 (() => {
   const canvas = document.getElementById('scene');
   const c = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const SKIES = {
-    dawn:  ['#1b2147', '#6b4a7a', '#d98c6a'],
-    day:   ['#0f2c52', '#2b5f8f', '#7fb0c9'],
-    dusk:  ['#14163a', '#57366b', '#c4655c'],
-    night: ['#050816', '#0b1636', '#16305a']
-  };
-  // Fixed seed, so the landscape keeps its shape between redraws.
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const many = n => Array.from({ length: n }, () => ({ x: random(), y: random(), z: random() }));
-  const stars = many(140), flies = many(36), birds = many(7), trees = many(70);
-  let w, h;
+  let w, h, nodes = [];
 
   function resize() {
     const ratio = Math.min(devicePixelRatio || 1, 2);
     w = innerWidth; h = innerHeight;
     canvas.width = w * ratio; canvas.height = h * ratio;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    nodes = Array.from({ length: Math.min(90, Math.round(w * h / 16000)) }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18,
+    }));
   }
 
-  const period = hour => hour < 5 ? 'night' : hour < 8 ? 'dawn' : hour < 17 ? 'day' : hour < 20 ? 'dusk' : 'night';
+  function line(x1, y1, x2, y2, colour) {
+    c.strokeStyle = colour;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  }
 
   function dot(x, y, r, colour) {
     c.fillStyle = colour;
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   }
 
-  function ridge(base, height, colour, phase) {
-    c.fillStyle = colour;
-    c.beginPath(); c.moveTo(0, h);
-    for (let x = 0; x <= w + 12; x += 12) {
-      c.lineTo(x, h * base - height * (Math.sin(x / 190 + phase) + 0.5 * Math.sin(x / 67 + phase * 3)));
-    }
-    c.lineTo(w, h); c.fill();
-  }
-
-  function draw(t) {
-    const time = period(new Date().getHours());
-    const dark = time === 'night' || time === 'dusk';
+  function draw(t, dt) {
     const sky = c.createLinearGradient(0, 0, 0, h);
-    SKIES[time].forEach((colour, i) => sky.addColorStop(i / 2, colour));
+    sky.addColorStop(0, '#04060d'); sky.addColorStop(0.65, '#081329'); sky.addColorStop(1, '#0a1f3d');
     c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    c.lineWidth = 1;
 
-    if (dark) stars.forEach(s => dot(s.x * w, s.y * h * 0.6, 0.4 + s.z, 'rgba(255,255,255,' + (0.35 + 0.35 * Math.sin(t / 900 + s.z * 40)) + ')'));
-
-    const glow = dark ? 'rgba(226,233,255,' : 'rgba(255,214,150,';
-    dot(w * 0.78, h * 0.18, 60, glow + '0.10)');
-    dot(w * 0.78, h * 0.18, 26, glow + '0.85)');
-
-    ridge(0.74, 45, 'rgba(40,62,98,.75)', 1);
-    ridge(0.82, 34, 'rgba(22,42,66,.9)', 4);
-    ridge(0.91, 22, '#0b1a26', 2);
-
-    c.fillStyle = '#071219';
-    trees.forEach(tree => {
-      const x = tree.x * w, y = h * (0.93 + tree.y * 0.08), size = 18 + tree.z * 42;
-      c.beginPath(); c.moveTo(x, y - size); c.lineTo(x - size * 0.28, y); c.lineTo(x + size * 0.28, y); c.fill();
-    });
-
-    if (dark) {
-      flies.forEach(f => {
-        const x = f.x * w + Math.sin(t / 2600 + f.z * 20) * 40;
-        const y = h * (0.68 + f.y * 0.3) + Math.cos(t / 1900 + f.x * 20) * 18;
-        const light = Math.max(0, Math.sin(t / 700 + f.z * 50));
-        dot(x, y, 6, 'rgba(214,255,140,' + light * 0.14 + ')');
-        dot(x, y, 1.6, 'rgba(230,255,160,' + (0.2 + light * 0.8) + ')');
-      });
-    } else {
-      c.strokeStyle = 'rgba(12,20,34,.8)'; c.lineWidth = 1.6;
-      birds.forEach(b => {
-        const x = ((b.x * w + t / (45 + b.z * 30)) % (w + 80)) - 40;
-        const y = h * (0.12 + b.y * 0.3) + Math.sin(t / 1400 + b.z * 9) * 9;
-        const flap = Math.sin(t / 170 + b.x * 30) * 4;
-        c.beginPath(); c.moveTo(x - 9, y - flap); c.quadraticCurveTo(x - 4, y - 4, x, y);
-        c.quadraticCurveTo(x + 4, y - 4, x + 9, y - flap); c.stroke();
-      });
+    // Grid floor, scrolling towards the viewer.
+    const horizon = h * 0.62, offset = (t / 2600) % 1;
+    for (let i = -14; i <= 14; i++) line(w / 2 + i * 22, horizon, w / 2 + i * w * 0.16, h, 'rgba(70,150,255,.16)');
+    for (let i = 0; i < 14; i++) {
+      const depth = ((i + offset) / 14) ** 2.2;
+      const y = horizon + depth * (h - horizon);
+      line(0, y, w, y, 'rgba(70,150,255,' + (0.04 + depth * 0.3) + ')');
     }
 
-    // A light veil keeps text readable.
-    c.fillStyle = 'rgba(5,9,18,.28)'; c.fillRect(0, 0, w, h);
+    // Network: nodes drift and link to near neighbours.
+    nodes.forEach(n => {
+      n.x += n.vx * dt; n.y += n.vy * dt;
+      if (n.x < 0 || n.x > w) n.vx *= -1;
+      if (n.y < 0 || n.y > h) n.vy *= -1;
+    });
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j], distance = Math.hypot(a.x - b.x, a.y - b.y);
+        if (distance > 150) continue;
+        line(a.x, a.y, b.x, b.y, 'rgba(110,190,255,' + (1 - distance / 150) * 0.28 + ')');
+        // A few links carry a moving pulse of data.
+        if ((i + j) % 17 === 0) {
+          const p = (t / 1600 + i * 0.13) % 1;
+          dot(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, 1.8, 'rgba(160,240,255,.9)');
+        }
+      }
+    }
+    nodes.forEach((n, i) => dot(n.x, n.y, i % 9 === 0 ? 2.4 : 1.4, 'rgba(150,210,255,.75)'));
   }
 
   let last = 0;
   function frame(t) {
-    if (t - last > 33) { last = t; if (!still.matches) draw(t); }
+    const passed = t - last;
+    if (passed > 33) {
+      last = t;
+      if (!still.matches) draw(t, Math.min(passed, 100) / 1000);
+    }
     requestAnimationFrame(frame);
   }
-  addEventListener('resize', () => { resize(); draw(last); });
+  addEventListener('resize', () => { resize(); draw(last, 0); });
   resize();
-  draw(0);
+  draw(0, 0);
   requestAnimationFrame(frame);
 })();
