@@ -48,7 +48,7 @@
   input{flex:1;min-width:0;background:#0b101d;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:11px 13px;font:14px var(--mono);outline:0}
   input:focus{border-color:var(--cyan)}
   .tabs{display:flex;gap:6px;padding:10px 12px 0}
-  .tabs button{flex:1}
+  .tabs button{flex:1;min-width:0;padding:8px 2px}
   .tabs button.active{border-color:var(--violet);background:#1d1b3a}
   .trade{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f1424;font-size:13px}
   .top{display:flex;justify-content:space-between;font-weight:700}
@@ -71,16 +71,16 @@
     <div class="scroll" id="assets"></div>
   </section>
   <section>
-    <h2>Agent</h2>
+    <h2>Ren <button id="clear" style="float:right;padding:2px 10px;margin:-4px 0">Clear chat</button></h2>
     <div class="scroll" id="chat"></div>
     <div class="chips" id="chips"></div>
     <form id="form">
-      <input id="input" placeholder="Ask Ren: gold, gbp, scan, help" autocomplete="off">
-      <button class="primary">Send</button>
+      <input id="input" placeholder="Talk to Ren…" maxlength="4000" autocomplete="off">
+      <button class="primary" id="send">Send</button>
     </form>
   </section>
   <section>
-    <h2>Setups</h2>
+    <h2>Setups &amp; memory</h2>
     <div class="tabs" id="tabs"></div>
     <div class="scroll" id="trades"></div>
     <div id="record"></div>
@@ -95,7 +95,7 @@ const TABS = {
   Live: ['open', 'approved'],
   History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected']
 };
-let assets = [], trades = [], tab = 'Pending', busy = 0, scanning = false, online = true;
+let assets = [], facts = [], trades = [], tab = 'Pending', busy = 0, scanning = false, online = true;
 
 async function api(url, method = 'GET') {
   const r = await fetch(url, { method });
@@ -119,25 +119,6 @@ function status() {
   $('scan').disabled = scanning;
 }
 
-async function analyze(asset) {
-  const el = say('<span class="dots">Reading ' + esc(asset.name) + ' — zones, trend, momentum, news </span>');
-  busy++; status();
-  try {
-    const d = await api('/api/analyze/' + encodeURIComponent(asset.symbol) + '/' + encodeURIComponent(asset.name), 'POST');
-    el.innerHTML = d.hasSetup
-      ? '<b class="' + esc(d.direction) + '">' + esc(d.direction) + ' ' + esc(asset.name) + '</b> · grade ' + esc(d.grade) +
-        ' · ' + esc(d.ratio) + ' · ' + esc(d.confidence) + ' confidence' +
-        '<div class="levels"><div><small>ENTRY</small>' + price(d.entry) + '</div><div><small>STOP</small>' + price(d.stopLoss) +
-        '</div><div><small>TARGET</small>' + price(d.takeProfit) + '</div></div>\n' + esc(d.text)
-      : esc(d.text || d.message || 'No setup right now.');
-  } catch (e) {
-    el.textContent = 'I could not analyze ' + asset.name + ': ' + e.message;
-  }
-  busy--; status();
-  $('chat').scrollTop = $('chat').scrollHeight;
-  load();
-}
-
 async function scan() {
   try {
     await api('/api/scan', 'POST');
@@ -155,9 +136,15 @@ async function decide(id, action) {
 }
 
 function render() {
-  $('tabs').innerHTML = Object.keys(TABS).map(k =>
+  $('tabs').innerHTML = [...Object.keys(TABS), 'Memory'].map(k =>
     '<button data-tab="' + k + '" class="' + (k === tab ? 'active' : '') + '">' + k + ' ' +
-    trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
+    (k === 'Memory' ? facts.length : trades.filter(t => TABS[k].includes(t.status)).length) + '</button>').join('');
+  if (tab === 'Memory') {
+    $('trades').innerHTML = facts.length ? facts.map(f =>
+      '<div class="trade">' + esc(f.content) + '<div class="row"><button data-forget="' + f.id + '">Forget</button></div></div>').join('')
+      : '<div class="empty">I know nothing about you yet, Yorn. Tell me about yourself.</div>';
+    return;
+  }
   const list = trades.filter(t => TABS[tab].includes(t.status)).slice(0, 25);
   $('trades').innerHTML = list.length ? list.map(t =>
     '<div class="trade"><div class="top"><span>' + esc(t.name) + '</span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span></div>' +
@@ -170,11 +157,11 @@ function render() {
 
 async function load() {
   try {
-    const [t, stats, s, open] = await Promise.all([
-      api('/api/trades'), api('/api/stats'), api('/api/status'),
+    const [f, t, stats, s, open] = await Promise.all([
+      api('/api/memory'), api('/api/trades'), api('/api/stats'), api('/api/status'),
       Promise.all(assets.map(a => api('/api/market-status/' + encodeURIComponent(a.symbol))))
     ]);
-    trades = t; scanning = s.scanning; online = true;
+    facts = f; trades = t; scanning = s.scanning; online = true;
     open.forEach((m, i) => {
       $('led' + i).classList.toggle('on', m.open);
       $('open' + i).textContent = assets[i].symbol + ' · ' + (m.open ? 'open' : 'closed');
@@ -185,33 +172,53 @@ async function load() {
   status();
 }
 
-function command(text) {
+async function command(text) {
   say(esc(text), 'user');
-  const q = text.toLowerCase();
-  if (q.includes('scan')) return scan();
-  const asset = assets.find(a => q.includes(a.name.toLowerCase().split('/')[0]) || q.includes(a.symbol.toLowerCase()));
-  if (asset) return analyze(asset);
-  say('Name a market (' + esc(assets.map(a => a.name).join(', ')) + ') or say "scan". Approve or reject setups in the panel.');
+  const el = say('<span class="dots">Ren is thinking </span>');
+  busy++; $('send').disabled = true; status();
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    const d = await r.json();
+    el.textContent = r.ok ? d.reply : 'I could not reply: ' + d.error;
+  } catch (e) { el.textContent = 'I could not reply: ' + e.message; }
+  busy--; $('send').disabled = busy > 0; status();
+  $('chat').scrollTop = $('chat').scrollHeight;
+  load();
 }
 
 $('form').onsubmit = e => {
   e.preventDefault();
   const v = $('input').value.trim();
+  if (!v || busy) return;
   $('input').value = '';
-  if (v) command(v);
+  command(v);
 };
 $('scan').onclick = scan;
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } };
-$('trades').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { b.disabled = true; decide(b.dataset.id, b.dataset.act); } };
-$('assets').onclick = e => { const b = e.target.closest('[data-i]'); if (b) command('Analyze ' + assets[b.dataset.i].name); };
-$('chips').onclick = e => { const b = e.target.closest('button'); if (b) command(b.textContent); };
+$('trades').onclick = async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  b.disabled = true;
+  if (b.dataset.id) return decide(b.dataset.id, b.dataset.act);
+  try { await api('/api/memory/' + b.dataset.forget, 'DELETE'); } catch (err) { say('I could not forget that: ' + esc(err.message)); }
+  load();
+};
+$('clear').onclick = async () => {
+  if (!confirm('Clear the conversation? Saved memories stay.')) return;
+  try { await api('/api/history', 'DELETE'); $('chat').innerHTML = ''; } catch (err) { say('I could not clear it: ' + esc(err.message)); }
+};
+$('assets').onclick = e => { const b = e.target.closest('[data-i]'); if (b && !busy) command('Analyze ' + assets[b.dataset.i].name); };
+$('chips').onclick = e => { const b = e.target.closest('button'); if (b && !busy) command(b.textContent); };
 
 (async () => {
   try { assets = await api('/api/watchlist'); } catch (e) { say('Could not load markets: ' + esc(e.message)); }
   $('assets').innerHTML = assets.map((a, i) =>
     '<button class="asset" data-i="' + i + '"><span>' + esc(a.name) + '<small id="open' + i + '">' + esc(a.symbol) + '</small></span><span class="led" id="led' + i + '"></span></button>').join('');
   $('chips').innerHTML = assets.map(a => '<button>Analyze ' + esc(a.name) + '</button>').join('') + '<button>Scan markets</button>';
-  say('Ren online. Pick a market or tell me what to check.');
+  try {
+    (await api('/api/history')).forEach(m => say(esc(m.content), m.role === 'user' ? 'user' : 'ren'));
+  } catch (e) {}
+  say('Good day, Yorn. How may I assist?');
   load();
   setInterval(load, 10000);
 })();

@@ -9,11 +9,40 @@ const { getPerformanceStats } = require('./outcomes');
 const { approveTrade, rejectTrade } = require('./approvals');
 const { runScan, isScanning } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
+const memory = require('./memory');
+const { chat } = require('./assistant');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Ren holds personal information, so only this computer may use it. Checking the
+// Host and Origin also stops other websites in your browser from calling Ren.
+app.use((req, res, next) => {
+  const host = req.headers.host || '';
+  const origin = req.headers.origin;
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || (origin && origin !== `http://${host}`)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  next();
+});
+app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.post('/api/chat', async (req, res) => {
+  const message = String(req.body?.message || '').trim().slice(0, 4000);
+  if (!message) return res.status(400).json({ error: 'Empty message' });
+  try {
+    res.json({ reply: await chat(message) });
+  } catch (err) {
+    console.error('Chat error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/history', (req, res) => res.json(memory.recentMessages(40)));
+app.delete('/api/history', (req, res) => { memory.clearMessages(); res.json({ success: true }); });
+app.get('/api/memory', (req, res) => res.json(memory.listFacts()));
+app.delete('/api/memory/:id', (req, res) => res.json(memory.forget(req.params.id)));
 
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
@@ -52,6 +81,6 @@ app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html'))
 
 ['pulse', 'focus', 'grind'].forEach(m => registerMode(m));
 
-app.listen(PORT, () => console.log(`✔ REN dashboard: http://localhost:${PORT}`));
+app.listen(PORT, '127.0.0.1', () => console.log(`✔ REN dashboard: http://localhost:${PORT}`));
 
 module.exports = app;
