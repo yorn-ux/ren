@@ -1,8 +1,10 @@
-// Ren's one strategy, on closed 1h candles. A setup needs all four to agree:
-//   1. BOS        the latest break of structure
-//   2. Trendline  higher lows (buy) or lower highs (sell) still holding
-//   3. Zone       supply/demand zone respected, or failed and retested
-//   4. Sweep      liquidity taken beyond a swing point, then rejected
+// Ren's one strategy, on closed candles of three charts only:
+//   4h   bias         the latest break of structure sets the direction
+//   1h   structure    a break of structure the same way, with a trendline still holding
+//   15m  entry        a supply/demand zone respected (or failed and retested),
+//                     with a liquidity sweep, and the entry taken at that zone
+// The stop sits just beyond the reaction candle and the sweep, never beyond a
+// wide zone, and a setup whose stop would be bigger than maxRiskAtr is skipped.
 const { getCandles, calcATR } = require('./indicators');
 
 const SETTINGS = {
@@ -10,8 +12,11 @@ const SETTINGS = {
   bosRecent: 40,      // a BOS older than this many candles no longer counts
   signalRecent: 8,    // zone reaction must be within the last N candles
   sweepRecent: 12,    // sweep must be within the last N candles
-  maxEntryAtr: 1.0,   // price may be at most this many ATRs from entry
-  stopBufferAtr: 0.1, // room beyond the zone for the stop
+  maxEntryAtr: 1.0,   // price may be at most this many 15m ATRs from entry
+  stopBufferAtr: 0.1, // room beyond the reaction/sweep extreme for the stop
+  maxRiskAtr: 1.5,    // the stop may be at most this many 15m ATRs away
+  zoneEntryAtr: 0.5,  // entry must be within this many ATRs of the zone
+  htfBosRecent: 60,   // a 4h or 1h BOS older than this many candles is stale
 };
 
 const isBuy = d => d === 'BUY';
@@ -28,7 +33,7 @@ function findSwings(candles, n = SETTINGS.swing) {
 }
 
 // The most recent candle close beyond the last swing high or low.
-function findBOS(candles, swings, n = SETTINGS.swing) {
+function findBOS(candles, swings, n = SETTINGS.swing, recent = SETTINGS.bosRecent) {
   let event = null;
   const broken = new Set();
   for (let i = 0; i < candles.length; i++) {
@@ -42,7 +47,7 @@ function findBOS(candles, swings, n = SETTINGS.swing) {
       }
     }
   }
-  return event && candles.length - 1 - event.index < SETTINGS.bosRecent ? event : null;
+  return event && candles.length - 1 - event.index < recent ? event : null;
 }
 
 // Line through the last two swing lows (rising) or swing highs (falling).
@@ -117,50 +122,81 @@ function findSweep(candles, swings, direction, n = SETTINGS.swing) {
   return null;
 }
 
-// candles are oldest first. The last one is still forming: it gives the current
-// price but is never used to confirm a pattern.
-function analyze(candles, name = 'Market') {
-  const closed = candles.slice(0, -1);
-  const price = candles.at(-1).close;
-  const atr = calcATR(closed, 14);
-  if (closed.length < 60 || !atr) return { hasSetup: false, price, checks: {}, message: `${name}: not enough price history yet.` };
+const trim = c => c.slice(0, -1); // drop the forming candle
 
-  const swings = findSwings(closed);
-  const bos = findBOS(closed, swings);
-  const direction = bos?.direction || null;
-  const trendline = direction && findTrendline(closed, swings, direction);
-  const signal = direction && findZoneSignals(closed).find(s => s.direction === direction);
-  const sweep = direction && findSweep(closed, swings, direction);
-  const checks = { bos: !!bos, trendline: !!trendline, zone: !!signal, sweep: !!sweep };
+// m15 is oldest first; its last candle is still forming: it gives the current
+// price but is never used to confirm a pattern. h4 and h1 may be passed with
+// or without their forming candle; it is dropped here.
+function analyze({ h4, h1, m15 }, name = 'Market') {
+  const closed15 = trim(m15);
+  const price = m15.at(-1).close;
+  const atr = calcATR(closed15, 14);
+  const closed4 = trim(h4), closed1 = trim(h1);
+  const checks = { bias: false, bos: false, trendline: false, zone: false, sweep: false };
+  if (closed15.length < 60 || closed1.length < 40 || closed4.length < 30 || !atr) {
+    return { hasSetup: false, price, checks, message: `${name}: not enough price history yet.` };
+  }
+  const none = (why, direction = null) => ({ hasSetup: false, price, checks, direction, message: `No setup on ${name}. ${why}` });
 
-  const none = why => ({ hasSetup: false, price, checks, direction, message: `No setup on ${name}. ${why}` });
-  if (!bos) return none('There is no recent break of structure.');
+  // 4h bias
+  const bias = findBOS(closed4, findSwings(closed4), SETTINGS.swing, SETTINGS.htfBosRecent);
+  if (!bias) return none('The 4h chart shows no recent break of structure.');
+  const direction = bias.direction;
+  checks.bias = true;
+  const word = direction.toLowerCase();
+
+  // 1h structure
+  const swings1 = findSwings(closed1);
+  const bos = findBOS(closed1, swings1, SETTINGS.swing, SETTINGS.htfBosRecent);
+  checks.bos = !!bos && bos.direction === direction;
+  const trendline = checks.bos && findTrendline(closed1, swings1, direction);
+  checks.trendline = !!trendline;
+  if (!checks.bos) return none(`The 4h points to a ${word}, but the 1h structure does not agree yet.`, direction);
+
+  // 15m entry
+  const swings15 = findSwings(closed15);
+  const signal = findZoneSignals(closed15).find(s => s.direction === direction);
+  const sweep = findSweep(closed15, swings15, direction);
+  checks.zone = !!signal;
+  checks.sweep = !!sweep;
 
   const missing = [
-    !trendline && 'a holding trendline',
-    !signal && 'a supply or demand zone reaction',
-    !sweep && 'a liquidity sweep',
+    !trendline && 'a holding 1h trendline',
+    !signal && 'a 15m supply or demand zone reaction',
+    !sweep && 'a 15m liquidity sweep',
   ].filter(Boolean);
-  if (missing.length) return none(`Structure points to a ${direction.toLowerCase()}, but I am still waiting for ${missing.join(' and ')}.`);
-
-  const entry = closed[signal.index].close;
-  const buffer = atr * SETTINGS.stopBufferAtr;
-  const stopLoss = isBuy(direction) ? signal.zone.low - buffer : signal.zone.high + buffer;
-  const risk = isBuy(direction) ? entry - stopLoss : stopLoss - entry;
-  if (risk <= 0) return none('The zone is no longer valid.');
+  if (missing.length) return none(`Bias and structure point to a ${word}, but I am still waiting for ${missing.join(' and ')}.`, direction);
 
   const sign = isBuy(direction) ? 1 : -1;
+  const reaction = closed15[signal.index];
+  const sweepCandle = closed15[sweep.index];
+  const entry = reaction.close;
+
+  // Entry only at the zone: close to its edge, not far from it.
+  const zoneGap = signal.zone.high < entry ? entry - signal.zone.high : signal.zone.low > entry ? signal.zone.low - entry : 0;
+  if (zoneGap > atr * SETTINGS.zoneEntryAtr) return none('Price has already left the zone.', direction);
+
+  // Tight stop: beyond the reaction candle and the sweep extreme.
+  const buffer = atr * SETTINGS.stopBufferAtr;
+  const extreme = isBuy(direction)
+    ? Math.min(reaction.low, sweepCandle.low)
+    : Math.max(reaction.high, sweepCandle.high);
+  const stopLoss = extreme - sign * buffer;
+  const risk = sign * (entry - stopLoss);
+  if (risk <= 0) return none('The zone is no longer valid.', direction);
+  if (risk > atr * SETTINGS.maxRiskAtr) return none(`The stop would be too wide (${(risk / atr).toFixed(1)} ATR on the 15m), so I am skipping it.`, direction);
+
   const target2R = entry + sign * risk * 2;
   const target3R = entry + sign * risk * 3;
 
-  const stopped = isBuy(direction) ? price <= stopLoss : price >= stopLoss;
+  const stopped = sign * (price - stopLoss) <= 0;
   const gone = sign * (price - entry) >= risk * 2 * 0.4;
-  if (stopped || gone || Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) return none('The entry has already passed.');
+  if (stopped || gone || Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) return none('The entry has already passed.', direction);
 
-  // An opposing, unbroken zone before the 1:3 target keeps the target at 1:2.
-  const blocked = findZones(closed).some(z => {
+  // An opposing, unbroken 15m zone before the 1:3 target keeps the target at 1:2.
+  const blocked = findZones(closed15).some(z => {
     if (z.type !== (isBuy(direction) ? 'supply' : 'demand')) return false;
-    if (closed.slice(z.formed + 1).some(c => (isBuy(direction) ? c.close > z.high : c.close < z.low))) return false;
+    if (closed15.slice(z.formed + 1).some(c => (isBuy(direction) ? c.close > z.high : c.close < z.low))) return false;
     const edge = isBuy(direction) ? z.low : z.high;
     return sign * (edge - entry) > 0 && sign * (target3R - edge) > 0;
   });
@@ -170,12 +206,17 @@ function analyze(candles, name = 'Market') {
     ratio: blocked ? '1:2' : '1:3',
     zoneKind: signal.kind,
     zoneType: signal.zone.type,
-    strategiesUsed: ['Break of structure', 'Trendline', `${signal.zone.type === 'demand' ? 'Demand' : 'Supply'} zone ${signal.kind}`, 'Liquidity sweep'],
+    strategiesUsed: ['4h bias', 'Break of structure (1h)', 'Trendline (1h)', `${signal.zone.type === 'demand' ? 'Demand' : 'Supply'} zone ${signal.kind} (15m)`, 'Liquidity sweep (15m)'],
   };
 }
 
 async function evaluateStrategies(symbol, name = symbol) {
-  return analyze(await getCandles(symbol, '1h', 200), name);
+  const [h4, h1, m15] = await Promise.all([
+    getCandles(symbol, '4h', 120),
+    getCandles(symbol, '1h', 200),
+    getCandles(symbol, '15m', 300),
+  ]);
+  return analyze({ h4, h1, m15 }, name);
 }
 
 module.exports = { evaluateStrategies, analyze, findSwings, findBOS, findTrendline, findZones, findZoneSignals, findSweep };

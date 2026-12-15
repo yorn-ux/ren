@@ -134,8 +134,8 @@ async function runScan() {
 
 function startScheduler() {
   runScan();
-  setInterval(runScan, 60 * 60 * 1000);
-  console.log('Scheduler running. Ren will scan every hour: outcomes → expire stale → pending outcomes → entry alerts → cleanup → new setups.');
+  setInterval(runScan, 15 * 60 * 1000);
+  console.log('Scheduler running. Ren will scan every 15 minutes: outcomes → expire stale → pending outcomes → entry alerts → cleanup → new setups.');
 }
 
 const isScanning = () => scanInProgress;

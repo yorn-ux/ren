@@ -1,7 +1,7 @@
 # Ren
 
 A personal assistant with memory, and a market research agent for Gold (XAU/USD)
-and EUR/USD. On closed 1h candles, a setup needs all four: a break of
+and EUR/USD. Ren reads only the 4h, 1h and 15m charts: 4h sets the bias, 1h confirms structure and trendline, and the 15m gives a zone entry with a tight stop. A setup needs all of these: a break of
 structure, a holding trendline, a supply or demand zone respected (or failed and
 retested) and a liquidity sweep. It suggests only; it places no trades.
 

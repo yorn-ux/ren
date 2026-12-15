@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ren</title>
 <style>
-  :root{--bg:#0b0e14;--panel:rgba(13,19,32,.74);--raise:rgba(30,39,58,.82);--line:rgba(150,175,220,.18);--ink:#e6e9f0;--dim:#8b93a5;
-    --accent:#6ea8fe;--green:#46c891;--red:#ef6f7b}
+  :root{--bg:#0a0405;--panel:rgba(26,9,12,.76);--raise:rgba(54,18,24,.82);--line:rgba(255,95,105,.17);--ink:#f4eaea;--dim:#ad959b;
+    --accent:#ff4d5e;--accent-deep:#c81e32;--green:#4fd1a1;--red:#ff4d5e;--sell:#ffa56b}
   *{box-sizing:border-box;margin:0;padding:0}
   [hidden]{display:none!important}
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
@@ -17,20 +17,20 @@
   button{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer;font-weight:600}
   button:hover{border-color:var(--accent)}
   button:disabled{opacity:.45;cursor:default}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#08101f}
+  button.primary{background:var(--accent-deep);border-color:var(--accent);color:#fff}
   button.quiet{background:none;border-color:transparent;color:var(--dim)}
   a{color:var(--accent);overflow-wrap:anywhere}
   small{color:var(--dim);font-size:12px;display:block;margin-top:3px}
 
-  header{background:rgba(8,12,22,.6);backdrop-filter:blur(10px);display:flex;align-items:center;gap:28px;padding:0 20px;height:58px;border-bottom:1px solid var(--line);flex:none}
+  header{background:rgba(10,3,5,.66);backdrop-filter:blur(10px);display:flex;align-items:center;gap:28px;padding:0 20px;height:58px;border-bottom:1px solid var(--line);flex:none}
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.22em}
-  .orb{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,var(--accent) 35%,#4a3fb0 80%);box-shadow:0 0 12px rgba(110,168,254,.5)}
+  .orb{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,var(--accent) 35%,#6a0f1c 80%);box-shadow:0 0 12px rgba(255,77,94,.5)}
   .busy .orb{animation:breathe .9s ease-in-out infinite}
   @keyframes breathe{50%{transform:scale(1.18)}}
   nav{display:flex;gap:4px;align-self:stretch}
   nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim);padding:0 12px}
   nav button.active{color:var(--ink);border-bottom-color:var(--accent)}
-  nav b{background:var(--accent);color:#08101f;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px}
+  nav b{background:var(--accent-deep);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px}
   #state{margin-left:auto;color:var(--dim);font-size:12px}
 
   .layout{flex:1;display:flex;min-height:0}
@@ -46,7 +46,7 @@
   .tabs{display:flex;gap:6px}
   .tabs button.active{border-color:var(--accent);color:var(--accent)}
   .top{display:flex;justify-content:space-between;font-weight:600}
-  .BUY{color:var(--green)}.SELL{color:var(--red)}
+  .BUY{color:var(--green)}.SELL{color:var(--sell)}
   .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-variant-numeric:tabular-nums}
   .row{display:flex;gap:8px;margin-top:12px}
   .text{white-space:pre-wrap;line-height:1.6;margin-top:10px}
@@ -61,10 +61,10 @@
   .home .card{text-align:left;max-width:560px;width:100%}
   .home .row{margin:0}
   .bigorb{width:128px;height:128px;border-radius:50%;border:0;
-    background:radial-gradient(circle at 34% 30%,#fff,#8fc4ff 24%,#4a55c8 62%,#17134a);
-    box-shadow:0 0 50px rgba(110,168,254,.55);animation:float 5s ease-in-out infinite}
+    background:radial-gradient(circle at 34% 30%,#fff,#ff8d98 24%,#c81e32 62%,#3a0610);
+    box-shadow:0 0 50px rgba(255,77,94,.5);animation:float 5s ease-in-out infinite}
   .busy .bigorb{animation-duration:1s}
-  @keyframes float{50%{transform:scale(1.07);box-shadow:0 0 80px rgba(140,150,255,.75)}}
+  @keyframes float{50%{transform:scale(1.07);box-shadow:0 0 80px rgba(255,90,105,.7)}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important}}
   .bar{display:flex;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line)}
   .bar span{margin-right:auto;font-weight:600}
@@ -75,8 +75,8 @@
   .msg{max-width:85%;align-self:flex-start;position:relative;margin-left:30px;padding:10px 14px;border-radius:4px 16px 16px 16px;
     background:var(--raise);line-height:1.65;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere;animation:in .25s ease}
   .msg.ren::before{content:"";position:absolute;left:-30px;top:4px;width:20px;height:20px;border-radius:50%;
-    background:radial-gradient(circle at 34% 30%,#fff,#8fc4ff 30%,#4a55c8 75%)}
-  .msg.user{align-self:flex-end;margin:0;border-radius:16px 4px 16px 16px;background:linear-gradient(135deg,#2f5fb3,#4a48a8)}
+    background:radial-gradient(circle at 34% 30%,#fff,#ff8d98 30%,#c81e32 75%)}
+  .msg.user{align-self:flex-end;margin:0;border-radius:16px 4px 16px 16px;background:linear-gradient(135deg,#a3192b,#6e1220)}
   .dots{display:inline-flex;gap:4px;padding:6px 0}
   .dots i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:bounce 1s ease-in-out infinite}
   .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
@@ -84,7 +84,7 @@
   #chips{display:flex;gap:6px;padding:0 12px 4px;overflow-x:auto}
   #chips button{flex:none;border-radius:999px;font-weight:400;font-size:12px;padding:5px 11px;color:var(--dim)}
   form{display:flex;gap:8px;align-items:flex-end;padding:8px 12px}
-  #input{flex:1;min-width:0;resize:none;max-height:110px;background:rgba(5,9,18,.6);border:1px solid var(--line);border-radius:20px;
+  #input{flex:1;min-width:0;resize:none;max-height:110px;background:rgba(12,4,6,.66);border:1px solid var(--line);border-radius:20px;
     padding:10px 15px;line-height:1.4;outline:0;font-family:inherit;font-size:13.5px;color:var(--ink)}
   #input:focus{border-color:var(--accent)}
   #send{flex:none;width:40px;height:40px;border-radius:50%;padding:0}
@@ -93,8 +93,8 @@
   #mic{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center;border:2px solid var(--accent);
     touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s,background-color .2s,border-color .2s}
   #mic.pressed{transform:scale(1.08)}
-  #mic.live{border-color:var(--red);background:#35161d;animation:pulse 1.4s ease-in-out infinite}
-  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,111,123,.45)}50%{box-shadow:0 0 0 12px rgba(239,111,123,0)}}
+  #mic.live{border-color:var(--sell);background:#3a1a12;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,165,107,.45)}50%{box-shadow:0 0 0 12px rgba(255,165,107,0)}}
 
   /* Narrow screens show one thing at a time; Chat becomes a menu item. */
   @media(max-width:860px){
@@ -282,7 +282,8 @@ async function command(text) {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
-    el.innerHTML = link(d.reply);
+    if (d.cleared) { $('chat').innerHTML = ''; say(link(d.reply), 'ren'); }
+    else el.innerHTML = link(d.reply);
     window.speak?.(d.reply);
   } catch (e) {
     console.error(e);

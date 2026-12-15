@@ -1,5 +1,5 @@
 const db = require('./db');
-const { getIndicators } = require('./indicators');
+const { getPrice } = require('./indicators');
 const { notify } = require('./notify');
 const { isMarketOpenFor } = require('./marketHours');
 
@@ -19,8 +19,7 @@ async function checkEntryAlerts() {
     }
 
     try {
-      const ind = await getIndicators(trade.symbol);
-      const currentPrice = ind.price;
+      const currentPrice = await getPrice(trade.symbol);
       const entry = Number(trade.entry);
 
       const tolerance = entry * 0.0005;

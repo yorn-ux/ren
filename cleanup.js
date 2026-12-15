@@ -1,5 +1,5 @@
 const db = require('./db');
-const { getIndicators } = require('./indicators');
+const { getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 
 const REJECTED_RETENTION_HOURS = 24;
@@ -28,8 +28,7 @@ async function cleanupStalePendingTrades() {
     if (!isMarketOpenFor(trade.symbol)) continue;
 
     try {
-      const ind = await getIndicators(trade.symbol);
-      const currentPrice = ind.price;
+      const currentPrice = await getPrice(trade.symbol);
       const stopLoss = Number(trade.stop_loss);
       const takeProfit = Number(trade.take_profit);
       const isBuy = trade.direction === 'BUY';

@@ -5,7 +5,7 @@ const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
 
-const STRATEGY = 'sweep-zone-bos-trendline';
+const STRATEGY = 'm15-zone-entry';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -22,7 +22,7 @@ async function getTradeRecommendation(symbol, name = symbol) {
 
   const s = await evaluateStrategies(symbol, name);
   const tick = ok => (ok ? 'yes' : 'no');
-  console.log(`${name}: BOS ${tick(s.checks.bos)} | trendline ${tick(s.checks.trendline)} | zone ${tick(s.checks.zone)} | sweep ${tick(s.checks.sweep)}`);
+  console.log(`${name}: 4h bias ${tick(s.checks.bias)} | 1h BOS ${tick(s.checks.bos)} | 1h trendline ${tick(s.checks.trendline)} | 15m zone ${tick(s.checks.zone)} | sweep ${tick(s.checks.sweep)}`);
 
   if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
 
@@ -41,7 +41,7 @@ async function getTradeRecommendation(symbol, name = symbol) {
     .run(symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
       JSON.stringify({ strategy: STRATEGY, confirmations: s.strategiesUsed }));
 
-  const text = `${s.direction} setup on ${name}. Structure has broken, the trendline is holding, the ${s.zoneType} zone was ${s.zoneKind}, and liquidity was swept. `
+  const text = `${s.direction} setup on ${name}. The 4h and 1h structure agree, the trendline is holding, price reacted at a 15m ${s.zoneType} zone (${s.zoneKind}), and liquidity was swept. `
     + `Entry ${price(s.entry)}, stop ${price(s.stopLoss)}, target ${price(takeProfit)}, ratio ${s.ratio}. It awaits your approval.`;
 
   return {
