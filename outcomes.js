@@ -1,5 +1,5 @@
 const db = require('./db');
-const { getIndicators } = require('./indicators');
+const { getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 
 // --- Thresholds — must match strategies.js -------------------------------
@@ -15,8 +15,7 @@ async function checkOpenTrades() {
     if (!isMarketOpenFor(trade.symbol)) continue;
 
     try {
-      const ind = await getIndicators(trade.symbol);
-      const currentPrice = ind.price;
+      const currentPrice = await getPrice(trade.symbol);
 
       let newStatus = null;
       if (trade.direction === 'BUY') {
@@ -51,8 +50,7 @@ async function checkPendingOutcomes() {
     if (!isMarketOpenFor(trade.symbol)) continue;
 
     try {
-      const ind = await getIndicators(trade.symbol);
-      const currentPrice = ind.price;
+      const currentPrice = await getPrice(trade.symbol);
 
       let newStatus = null;
       if (trade.direction === 'BUY') {
@@ -92,8 +90,7 @@ async function expireStalePending() {
     if (!isMarketOpenFor(trade.symbol)) continue;
 
     try {
-      const ind = await getIndicators(trade.symbol);
-      const currentPrice = Number(ind.price);
+      const currentPrice = await getPrice(trade.symbol);
       const entry = Number(trade.entry);
       const sl = Number(trade.stop_loss);
       const tp = Number(trade.take_profit);
@@ -146,7 +143,7 @@ async function expireStalePending() {
 // since those were never actually taken and shouldn't affect the real,
 // acted-upon track record.
 function getPerformanceStats() {
-  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE '%sweep-zone-bos-trendline%'").all();
+  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE '%m15-zone-entry%'").all();
 
   const stats = { '1:2': { wins: 0, losses: 0 }, '1:3': { wins: 0, losses: 0 } };
 

@@ -35,7 +35,7 @@ async function handle(text) {
   }
 
   try {
-    console.log(`\nRen: ${await chat(text)}\n`);
+    console.log(`\nRen: ${(await chat(text)).reply}\n`);
   } catch (err) {
     console.log(`Ren could not reply: ${err.message}`);
   }

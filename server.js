@@ -36,7 +36,7 @@ app.post('/api/chat', async (req, res) => {
   const message = String(req.body?.message || '').trim().slice(0, 4000);
   if (!message) return res.status(400).json({ error: 'Empty message' });
   try {
-    res.json({ reply: await chat(message) });
+    res.json(await chat(message));
   } catch (err) {
     console.error('Chat error:', err.message);
     res.status(500).json({ error: 'Chat failed' });
