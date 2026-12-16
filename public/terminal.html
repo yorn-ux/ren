@@ -176,6 +176,7 @@ const HELP = [
   '  approve|reject <id|gold|eur>',
   '  history                recent closed trades',
   '  stats                  win rate by ratio',
+  '  review                 what Ren has learned from its own trades',
   '  reminders | watches | briefing',
   '  voice on|off|daniel|troy|austin',
   '  clear                  clear this screen',
@@ -185,7 +186,7 @@ const HELP = [
   'anything else is sent to Ren as a message.',
 ].join('\n');
 
-const COMMANDS = ['help', 'status', 'scan', 'analyze', 'pending', 'open', 'approve', 'reject', 'history', 'stats', 'reminders', 'watches', 'briefing', 'voice', 'clear', 'dashboard'];
+const COMMANDS = ['help', 'status', 'scan', 'analyze', 'pending', 'open', 'approve', 'reject', 'history', 'stats', 'review', 'reminders', 'watches', 'briefing', 'voice', 'clear', 'dashboard'];
 
 async function findPending(word) {
   const trades = await api('/api/trades');
@@ -244,6 +245,14 @@ async function handle(raw) {
     case 'stats': {
       const s = await api('/api/stats');
       return Object.entries(s).forEach(([ratio, v]) => print(`${ratio}   wins ${v.wins}  losses ${v.losses}  win rate ${v.winRate}`, 'sys'));
+    }
+    case 'review': {
+      const r = await api('/api/review');
+      if (r.message) return print(r.message, 'sys');
+      print(`closed ${r.closedTrades}   wins ${r.overall.wins}   losses ${r.overall.losses}   win rate ${r.overall.winRate}%   average ${r.overall.averageR}R`, 'ok');
+      print(`your decisions: ${r.yourDecisions.approvedAndTaken} taken, ${r.yourDecisions.rejected} rejected`, 'sys');
+      r.findings.forEach(f => print('- ' + f, 'warn'));
+      return print(r.note, 'sys');
     }
     case 'reminders': {
       const list = await api('/api/reminders');

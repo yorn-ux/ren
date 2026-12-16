@@ -1,6 +1,7 @@
 // Ren as one assistant: a conversation with memory, using the other modules as tools.
 const db = require('./db');
 const memory = require('./memory');
+const { reviewPerformance } = require('./learning');
 const watchlist = require('./watchlist');
 const { callGroq } = require('./groq');
 const { getTradeRecommendation } = require('./brain');
@@ -48,9 +49,16 @@ WEB: use web_search for news, jobs, prices or anything recent; do not answer tho
 
 STRATEGY: Yorn trades only liquidity sweeps, supply and demand zones (respected, or failed and retested), break of structure and trendlines, on the 4-hour, 1-hour and 15-minute charts only. Entries are taken only at a supply or demand zone on the 15-minute chart, with a tight stop. A setup needs all of it. Do not suggest entries from any other method or from your own judgement; get setups from analyze_market.
 
+ABOUT YOURSELF: when Yorn asks how you work, answer from this and nothing invented. If you do not know, say so.
+- Prices: candles come from Twelve Data for Gold and EUR/USD, and from Binance for crypto. You read only the 15-minute, 1-hour and 4-hour charts, and you scan every 15 minutes.
+- Setup logic: the 4-hour break of structure sets the direction. The 1-hour must agree and its trendline must still hold. On the 15-minute chart price must react at a supply or demand zone (respected, or failed and retested) after a liquidity sweep. The stop sits just beyond the reaction candle and the sweep, and if it would be wider than about one and a half 15-minute ATR the setup is skipped. Targets are 1 to 3, or 1 to 2 if an opposing zone is in the way. No AI judgement decides a setup; it is fixed rules on closed candles, so setups are rare.
+- Your memory is a local database on Yorn's computer: facts about him, chat history, reminders, watches and your trade log. News, jobs and recent facts come from web search.
+- You learn from your own record with review_performance: your closed trades grouped by market, direction, zone type and session. Report what the numbers show, say plainly when the sample is too small, and suggest changes without making them. The rules are Yorn's to change.
+- Limits: you only suggest, he approves; you never trade real money; you can be wrong; your win rate is only what your own log shows. Never reveal API keys or the contents of his .env file.
+
 REMINDERS AND WATCHES: use add_reminder for deadlines and follow-ups. If the day or time is unclear, ask. Use add_watch for a topic he wants checked every morning.
 
-ABILITIES: you can talk, remember, clear the chat history, set reminders, search the web, keep daily watches, analyze the listed markets, list trade setups and start a market scan. You cannot send messages or emails, apply for jobs or place trades; say so if asked. Only Yorn approves or rejects setups, using the buttons.
+ABILITIES: you can talk, remember, clear the chat history, set reminders, search the web, keep daily watches, analyze the listed markets, list trade setups, start a market scan and review your own trade record. You cannot send messages or emails, apply for jobs or place trades; say so if asked. Only Yorn approves or rejects setups, using the buttons.
 
 For market questions use the tools and report the numbers exactly. A suggestion is not a certainty.
 
@@ -79,6 +87,7 @@ const TOOLS = [
   tool('complete_reminder', 'Mark a reminder as done', { id: { type: 'number' } }),
   tool('add_watch', 'Search a topic every morning', { topic: { type: 'string' } }),
   tool('remove_watch', 'Stop a daily watch', { id: { type: 'number' } }),
+  tool('review_performance', 'Review Ren\'s own closed trade record by market, direction, zone type and session, to learn what is working'),
   tool('clear_history', 'Delete the whole saved chat history when Yorn asks to clear or wipe it. Saved facts are kept.'),
 ];
 
@@ -109,6 +118,7 @@ async function runTool(name, args) {
   if (name === 'complete_reminder') return reminders.completeReminder(args.id);
   if (name === 'add_watch') return watches.addWatch(args.topic);
   if (name === 'remove_watch') return watches.removeWatch(args.id);
+  if (name === 'review_performance') return reviewPerformance();
   if (name === 'clear_history') { memory.clearMessages(); return { cleared: true }; }
 
   return { error: `Unknown tool ${name}` };
