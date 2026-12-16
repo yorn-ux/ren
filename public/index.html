@@ -34,7 +34,9 @@
   nav button:hover{background:none;border-color:transparent}
   nav button.active{border-bottom-color:var(--accent)!important;color:var(--ink);border-bottom-color:var(--accent)}
   nav b{background:var(--accent);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px}
-  #state{margin-left:auto;color:var(--dim);font-size:12px}
+  .termlink{margin-left:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--raise)}
+  .termlink:hover{border-color:var(--accent)}
+  #state{margin-left:16px;color:var(--dim);font-size:12px}
 
   .layout{flex:1;display:flex;min-height:0}
   main{flex:1;overflow-y:auto;padding:26px}
@@ -116,6 +118,7 @@
 <header>
   <div class="brand"><i class="orb"></i><span>REN</span></div>
   <nav id="nav"></nav>
+  <a href="/terminal" class="termlink" title="Full-screen terminal">&gt;_ Terminal</a>
   <div id="state">Connecting…</div>
 </header>
 <div class="layout">
