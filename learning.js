@@ -1,0 +1,80 @@
+// Ren learns from its own record. It reads every closed setup, groups the
+// results, and reports what the numbers show. It never changes the strategy
+// by itself: the rules are Yorn's, and small samples prove nothing.
+const db = require('./db');
+
+const MARKER = 'm15-zone-entry';
+const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
+
+function parse(trade) {
+  let confirmations = [];
+  try { confirmations = JSON.parse(trade.context || '{}').confirmations || []; } catch (e) {}
+  const zoneText = confirmations.find(c => /zone/i.test(c)) || '';
+  const zone = /demand/i.test(zoneText) ? 'demand' : /supply/i.test(zoneText) ? 'supply' : 'unknown';
+  const kind = /failed/i.test(zoneText) ? 'failed' : /respected/i.test(zoneText) ? 'respected' : 'unknown';
+  const hour = new Date(trade.created_at.replace(' ', 'T') + 'Z').getUTCHours();
+  const session = hour < 7 ? 'Asia' : hour < 12 ? 'London' : hour < 21 ? 'New York' : 'late';
+  return { zone: `${zone} zone ${kind}`, session };
+}
+
+// Win = reward for the ratio, loss = -1R.
+function rOf(trade) {
+  if (trade.status === 'hit_sl') return -1;
+  return trade.ratio === '1:3' ? 3 : 2;
+}
+
+function summarize(trades) {
+  const wins = trades.filter(t => t.status === 'hit_tp').length;
+  const r = trades.reduce((sum, t) => sum + rOf(t), 0);
+  return { total: trades.length, wins, losses: trades.length - wins, winRate: Math.round((wins / trades.length) * 100), averageR: Number((r / trades.length).toFixed(2)) };
+}
+
+function group(trades, keyOf) {
+  const map = new Map();
+  for (const t of trades) {
+    const key = keyOf(t);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(t);
+  }
+  return [...map].map(([name, list]) => ({ name, ...summarize(list) })).sort((a, b) => b.total - a.total);
+}
+
+function reviewPerformance() {
+  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE ?").all(`%${MARKER}%`)
+    .map(t => ({ ...t, ...parse(t) }));
+  const decisions = db.prepare("SELECT status, name FROM trades WHERE status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?").all(`%${MARKER}%`);
+  const rejected = decisions.filter(d => d.status === 'rejected').length;
+
+  const out = {
+    closedTrades: closed.length,
+    yourDecisions: { approvedAndTaken: decisions.length - rejected, rejected },
+    enoughToLearnFrom: closed.length >= MIN_SAMPLE,
+    note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. Observations only: the rules change only when Yorn decides.`,
+  };
+  if (!closed.length) return { ...out, message: 'No closed trades yet, so there is nothing to learn from.' };
+
+  out.overall = summarize(closed);
+  out.byMarket = group(closed, t => t.name);
+  out.byDirection = group(closed, t => t.direction);
+  out.byZone = group(closed, t => t.zone);
+  out.bySession = group(closed, t => t.session);
+  out.byRatio = group(closed, t => t.ratio);
+
+  // A finding is only reported where a group is big enough and clearly differs from the rest.
+  out.findings = [];
+  if (out.enoughToLearnFrom) {
+    for (const [label, groups] of [['market', out.byMarket], ['direction', out.byDirection], ['zone type', out.byZone], ['session', out.bySession]]) {
+      for (const g of groups) {
+        if (g.total >= MIN_SAMPLE && Math.abs(g.averageR - out.overall.averageR) >= 0.5) {
+          out.findings.push(`${g.name} (${label}): ${g.total} trades, ${g.winRate}% wins, ${g.averageR}R average, against ${out.overall.averageR}R overall.`);
+        }
+      }
+    }
+    if (!out.findings.length) out.findings.push('No group differs clearly from the overall result yet.');
+  } else {
+    out.findings.push(`Only ${closed.length} closed trades. I need at least ${MIN_SAMPLE} before I will call anything a pattern.`);
+  }
+  return out;
+}
+
+module.exports = { reviewPerformance };

@@ -94,6 +94,7 @@ app.get('/api/log', (req, res) => {
   res.json({ lines: logLines.filter(l => l.id > since).slice(-200), last: logId });
 });
 app.get('/terminal', (req, res) => res.sendFile(path.join(__dirname, 'public', 'terminal.html')));
+app.get('/api/review', (req, res) => res.json(require('./learning').reviewPerformance()));
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
 app.get('/api/status', (req, res) => res.json({ scanning: isScanning() }));
