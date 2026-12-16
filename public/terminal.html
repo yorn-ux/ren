@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REN // terminal</title>
+<style>
+  :root{--bg:#020604;--fg:#39ff8f;--dim:#1f8f55;--mute:#4f7a63;--amber:#ffb347;--red:#ff5a5f;--cyan:#5fe3ff;--line:rgba(57,255,143,.22)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden}
+  body{font-family:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:14px;line-height:1.55;
+    display:flex;flex-direction:column;height:100dvh}
+  #rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.28}
+  /* faint scanlines and a soft edge vignette */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.16) 3px),
+    radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+  button,select{font:inherit;color:var(--fg)}
+  button{background:rgba(2,12,7,.8);border:1px solid var(--line);padding:6px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+  button:hover{border-color:var(--fg);box-shadow:0 0 10px rgba(57,255,143,.35)}
+  button:disabled{opacity:.4;cursor:default}
+  a{color:var(--cyan)}
+
+  header{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:rgba(2,8,5,.88);flex:none}
+  .brand{font-weight:700;letter-spacing:.2em;text-shadow:0 0 8px rgba(57,255,143,.7)}
+  .brand i{color:var(--mute);font-style:normal;font-weight:400;letter-spacing:.05em}
+  .spacer{flex:1}
+  .navbtn{text-decoration:none;border:1px solid var(--line);padding:6px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg);background:rgba(2,12,7,.8)}
+  .navbtn:hover{border-color:var(--fg);box-shadow:0 0 10px rgba(57,255,143,.35)}
+  #mic{display:flex;align-items:center;gap:8px;border-color:var(--fg);padding:8px 18px;font-size:13px;font-weight:700;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    transition:transform .12s,background-color .15s,box-shadow .15s}
+  #mic svg{width:18px;height:18px}
+  #mic.pressed{transform:scale(1.05)}
+  #mic.live{background:rgba(255,90,95,.18);border-color:var(--red);color:var(--red);animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,95,.5)}50%{box-shadow:0 0 0 10px rgba(255,90,95,0)}}
+
+  .body{position:relative;z-index:2;flex:1;display:flex;min-height:0}
+  #term{flex:1;min-width:0;display:flex;flex-direction:column;padding:10px 16px 8px}
+  #screen{flex:1;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+  #screen div{white-space:pre-wrap;overflow-wrap:anywhere}
+  .you{color:#d9ffe9}.you b{color:var(--cyan);font-weight:400}
+  .ren{color:var(--fg);text-shadow:0 0 6px rgba(57,255,143,.35)}
+  .sys{color:var(--mute)}.warn{color:var(--amber)}.err{color:var(--red)}.ok{color:var(--fg)}
+  .buy{color:var(--fg)}.sell{color:var(--amber)}
+  #cmd{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;margin-top:6px}
+  #prompt{color:var(--cyan);white-space:nowrap}
+  #input{flex:1;min-width:0;background:none;border:0;outline:0;color:#d9ffe9;font:inherit;caret-color:var(--fg)}
+
+  #side{width:min(38%,460px);flex:none;border-left:1px solid var(--line);background:rgba(2,8,5,.7);display:flex;flex-direction:column;min-height:0}
+  #side h2{font-size:11px;font-weight:400;letter-spacing:.2em;color:var(--mute);padding:10px 12px 6px;border-bottom:1px solid var(--line)}
+  #log{flex:1;overflow-y:auto;padding:8px 12px;font-size:12px;line-height:1.5;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+  #log div{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim)}
+  #log .t{color:var(--mute)}#log .good{color:var(--fg)}#log .bad{color:var(--red)}#log .head{color:var(--cyan)}
+
+  footer{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:6px 18px;padding:5px 14px;border-top:1px solid var(--line);background:rgba(2,8,5,.9);font-size:12px;color:var(--mute);flex:none}
+  footer b{color:var(--fg);font-weight:400}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:6px}
+  .dot.on{background:var(--fg);box-shadow:0 0 8px var(--fg)}.dot.busy{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:blink .8s steps(2) infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .cursor{display:inline-block;width:8px;height:1em;background:var(--fg);vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
+  @media(max-width:820px){#side{display:none}header{flex-wrap:wrap}.brand i{display:none}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<header>
+  <div class="brand">REN<i> // terminal</i></div>
+  <span class="spacer"></span>
+  <button type="button" id="mic" aria-label="Hold to speak to Ren">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <span id="miclabel">Hold to talk</span>
+  </button>
+  <button type="button" id="mute">Voice on</button>
+  <a class="navbtn" href="/">Dashboard</a>
+  <!-- used by voice.js -->
+  <select id="voice" hidden></select>
+  <button type="button" id="send" hidden disabled></button>
+</header>
+
+<div class="body">
+  <section id="term">
+    <div id="screen" aria-live="polite"></div>
+    <label id="cmd">
+      <span id="prompt">yorn@ren:~$</span>
+      <input id="input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command">
+    </label>
+  </section>
+  <aside id="side">
+    <h2>LIVE LOG</h2>
+    <div id="log"></div>
+  </aside>
+</div>
+
+<footer>
+  <span><span class="dot" id="scandot"></span><b id="scanstate">idle</b></span>
+  <span>pending <b id="npending">0</b></span>
+  <span>open <b id="nopen">0</b></span>
+  <span id="markets"></span>
+  <span class="spacer"></span>
+  <span id="clock"></span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link = t => esc(t).replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
+
+const screen = $('screen'), input = $('input');
+let busy = false;
+const ASSETS = { gold: ['XAU/USD', 'Gold'], xau: ['XAU/USD', 'Gold'], eur: ['EUR/USD', 'EUR/USD'], eurusd: ['EUR/USD', 'EUR/USD'], 'eur/usd': ['EUR/USD', 'EUR/USD'] };
+
+async function api(url, options = {}) {
+  // Never let one slow request freeze the prompt.
+  const r = await fetch(url, { ...options, signal: AbortSignal.timeout(60000) });
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw Object.assign(new Error((data && (data.message || data.error)) || 'request failed (' + r.status + ')'), { data });
+  return data;
+}
+const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+// ---------- Output ----------
+const atBottom = () => screen.scrollHeight - screen.scrollTop - screen.clientHeight < 80;
+const toEnd = () => { screen.scrollTop = screen.scrollHeight; };
+
+function print(text, cls = 'sys') {
+  const stick = atBottom();
+  const d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = link(text);
+  screen.append(d);
+  if (stick) toEnd();
+  return d;
+}
+
+// Ren's replies type themselves out, quickly.
+function type(text, cls = 'ren') {
+  return new Promise(resolve => {
+    const d = document.createElement('div');
+    d.className = cls;
+    screen.append(d);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = Math.max(2, Math.ceil(text.length / 160));
+    let i = 0;
+    const tick = () => {
+      i = Math.min(text.length, i + step);
+      d.textContent = text.slice(0, i);
+      if (atBottom() || i < text.length) toEnd();
+      if (i < text.length && !reduce) return setTimeout(tick, 12);
+      d.innerHTML = link(text);
+      toEnd();
+      resolve();
+    };
+    tick();
+  });
+}
+
+// voice.js calls these two.
+function say(html) { print(String(html).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), 'err'); }
+async function command(text) { return run(text, true); }
+
+// ---------- Commands ----------
+const money = n => Number(n).toFixed(Number(n) < 10 ? 5 : 2);
+const tradeLine = t => `[${t.id}] ${t.name} ${t.direction}  entry ${money(t.entry)}  SL ${money(t.stop_loss)}  TP ${money(t.take_profit)}  ${t.ratio || ''}  ${t.status}`;
+
+const HELP = [
+  'commands',
+  '  status                 markets, scanner and counts',
+  '  scan                   scan Gold and EUR/USD now',
+  '  analyze gold|eur       check one market now',
+  '  pending                setups waiting for your decision',
+  '  open                   approved trades still running',
+  '  approve|reject <id|gold|eur>',
+  '  history                recent closed trades',
+  '  stats                  win rate by ratio',
+  '  reminders | watches | briefing',
+  '  voice on|off|daniel|troy|austin',
+  '  clear                  clear this screen',
+  '  clear history          wipe the saved chat history',
+  '  dashboard              back to the dashboard',
+  '',
+  'anything else is sent to Ren as a message.',
+].join('\n');
+
+const COMMANDS = ['help', 'status', 'scan', 'analyze', 'pending', 'open', 'approve', 'reject', 'history', 'stats', 'reminders', 'watches', 'briefing', 'voice', 'clear', 'dashboard'];
+
+async function findPending(word) {
+  const trades = await api('/api/trades');
+  const pending = trades.filter(t => t.status === 'pending_approval');
+  if (/^\d+$/.test(word)) return pending.find(t => t.id === Number(word)) || null;
+  const asset = ASSETS[word];
+  return pending.find(t => asset && t.symbol === asset[0]) || null; // newest first
+}
+
+async function handle(raw) {
+  const [cmd, ...rest] = raw.trim().split(/\s+/);
+  const arg = rest.join(' ').toLowerCase();
+  switch (cmd.toLowerCase()) {
+    case 'help': case '?': return print(HELP, 'sys');
+    case 'clear': case 'cls':
+      if (arg === 'history') { await api('/api/history', { method: 'DELETE' }); screen.replaceChildren(); return print('chat history wiped. saved facts remain.', 'ok'); }
+      return screen.replaceChildren();
+    case 'dashboard': case 'exit': location.href = '/'; return;
+    case 'status': {
+      const s = await api('/api/status');
+      print(`scanner   ${s.scanning ? 'scanning now' : 'idle (scans every 15 minutes)'}`, 'sys');
+      for (const a of ['XAU/USD', 'EUR/USD']) {
+        const m = await api('/api/market-status/' + encodeURIComponent(a));
+        print(`${a.padEnd(9)} ${m.open ? 'open ' : 'closed'}  ${m.reason}`, m.open ? 'ok' : 'warn');
+      }
+      return;
+    }
+    case 'scan': await post('/api/scan'); refresh(); return print('scan started. watch the live log.', 'ok');
+    case 'analyze': {
+      const a = ASSETS[arg];
+      if (!a) return print('usage: analyze gold | analyze eur', 'warn');
+      print(`reading ${a[1]} on 4h / 1h / 15m ...`, 'sys');
+      const r = await post(`/api/analyze/${encodeURIComponent(a[0])}/${encodeURIComponent(a[1])}`);
+      refresh();
+      return type(r.text || r.message || 'No answer.', r.hasSetup ? 'ok' : 'ren');
+    }
+    case 'pending': case 'open': {
+      const want = cmd === 'open' ? 'open' : 'pending_approval';
+      const list = (await api('/api/trades')).filter(t => t.status === want);
+      if (!list.length) return print(want === 'open' ? 'no open trades.' : 'nothing waiting for approval.', 'sys');
+      return list.forEach(t => print(tradeLine(t), t.direction === 'BUY' ? 'buy' : 'sell'));
+    }
+    case 'approve': case 'reject': {
+      if (!arg) return print(`usage: ${cmd} <id|gold|eur>`, 'warn');
+      const t = await findPending(arg);
+      if (!t) return print('no matching pending setup.', 'warn');
+      await post(`/api/trades/${t.id}/${cmd.toLowerCase()}`);
+      refresh();
+      return print(`${cmd.toLowerCase()}d: ${t.name} ${t.direction} [${t.id}]`, 'ok');
+    }
+    case 'history': {
+      const list = (await api('/api/trades')).filter(t => !['pending_approval', 'open'].includes(t.status)).slice(0, 12);
+      if (!list.length) return print('no closed trades yet.', 'sys');
+      return list.forEach(t => print(tradeLine(t), 'sys'));
+    }
+    case 'stats': {
+      const s = await api('/api/stats');
+      return Object.entries(s).forEach(([ratio, v]) => print(`${ratio}   wins ${v.wins}  losses ${v.losses}  win rate ${v.winRate}`, 'sys'));
+    }
+    case 'reminders': {
+      const list = await api('/api/reminders');
+      if (!list.length) return print('no reminders.', 'sys');
+      return list.forEach(r => print(`[${r.id}] ${r.due}  ${r.title}${r.overdue ? '  (due)' : ''}`, r.overdue ? 'warn' : 'sys'));
+    }
+    case 'watches': {
+      const list = await api('/api/watches');
+      if (!list.length) return print('no daily watches.', 'sys');
+      return list.forEach(w => print(`[${w.id}] ${w.topic}`, 'sys'));
+    }
+    case 'briefing': return type((await api('/api/briefing')).text);
+    case 'voice': {
+      if (arg === 'on' || arg === 'off') {
+        if (($('mute').textContent === 'Voice on') === (arg === 'off')) $('mute').click();
+        return print('voice ' + arg + '.', 'ok');
+      }
+      if (['daniel', 'troy', 'austin'].includes(arg)) {
+        $('voice').value = 'groq:' + arg; $('voice').dispatchEvent(new Event('change'));
+        return print('voice set to ' + arg + '.', 'ok');
+      }
+      return print('usage: voice on | off | daniel | troy | austin', 'warn');
+    }
+  }
+  // Not a command: talk to Ren.
+  const r = await post('/api/chat', { message: raw });
+  if (r.cleared) screen.replaceChildren();
+  await type(r.reply);
+  window.speak?.(r.reply);
+}
+
+const trail = [];
+let at = 0;
+async function run(raw, echo) {
+  if (busy) return;
+  busy = true;
+  $('send').disabled = true;
+  const text = raw.trim();
+  if (echo) print(`<b>yorn@ren:~$</b> ${text}`, 'you').innerHTML = '<b>yorn@ren:~$</b> ' + esc(text);
+  try {
+    await handle(text);
+  } catch (e) {
+    console.error(e);
+    print('error: ' + (e.name === 'TimeoutError' ? 'that took too long. try again.' : e.message || 'something went wrong'), 'err');
+  }
+  busy = false;
+  $('send').disabled = false;
+  input.focus();
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const text = input.value.trim();
+    input.value = '';
+    if (!text) return;
+    trail.push(text); at = trail.length;
+    run(text, true);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault(); if (at > 0) input.value = trail[--at];
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault(); at = Math.min(trail.length, at + 1); input.value = trail[at] || '';
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const word = input.value.trim().toLowerCase();
+    if (word && !word.includes(' ')) {
+      const hit = COMMANDS.filter(c => c.startsWith(word));
+      if (hit.length === 1) input.value = hit[0] + ' ';
+      else if (hit.length > 1) print(hit.join('   '), 'sys');
+    }
+  } else if (e.key === 'l' && e.ctrlKey) {
+    e.preventDefault(); screen.replaceChildren();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.target === document.body && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) input.focus();
+});
+$('term').addEventListener('click', () => { if (!getSelection().toString()) input.focus(); });
+
+// ---------- Live log and status ----------
+let lastLog = 0;
+function logClass(l) {
+  if (/---|scan started/i.test(l.text)) return 'head';
+  if (l.level === 'error' || /error|failed|✗|✘/i.test(l.text)) return 'bad';
+  if (/✔|✓|setup|approved/i.test(l.text)) return 'good';
+  return '';
+}
+async function pollLog() {
+  try {
+    const d = await api('/api/log?since=' + lastLog);
+    lastLog = d.last;
+    const log = $('log');
+    const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    for (const l of d.lines) {
+      if (!l.text.trim()) continue;
+      const row = document.createElement('div');
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = new Date(l.time).toLocaleTimeString([], { hour12: false }) + ' ';
+      row.append(t, document.createTextNode(l.text));
+      if (logClass(l)) row.className = logClass(l);
+      log.append(row);
+    }
+    while (log.children.length > 400) log.firstChild.remove();
+    if (stick) log.scrollTop = log.scrollHeight;
+  } catch (e) {}
+}
+
+async function refresh() {
+  try {
+    const s = await api('/api/status');
+    $('scandot').className = 'dot ' + (s.scanning ? 'busy' : 'on');
+    $('scanstate').textContent = s.scanning ? 'scanning' : 'online';
+    const trades = await api('/api/trades');
+    $('npending').textContent = trades.filter(t => t.status === 'pending_approval').length;
+    $('nopen').textContent = trades.filter(t => t.status === 'open').length;
+    const ms = await Promise.all(['XAU/USD', 'EUR/USD'].map(a => api('/api/market-status/' + encodeURIComponent(a))));
+    $('markets').innerHTML = ['GOLD', 'EUR/USD'].map((n, i) => `${n} <b>${ms[i].open ? 'open' : 'closed'}</b>`).join('  ');
+  } catch (e) {
+    $('scandot').className = 'dot';
+    $('scanstate').textContent = 'offline';
+  }
+}
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false }); }, 1000);
+setInterval(pollLog, 2000);
+setInterval(refresh, 5000);
+
+// ---------- Matrix rain, faint, off when hidden ----------
+(() => {
+  const c = $('rain'), g = c.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const glyphs = '01ｱｲｳｴｵｶｷｸｹｺ+-<>/=';
+  const size = 16;
+  let cols, drops, paused = false, last = 0;
+  function resize() {
+    c.width = innerWidth; c.height = innerHeight;
+    cols = Math.ceil(c.width / size);
+    drops = Array.from({ length: cols }, () => Math.random() * -50);
+    g.fillStyle = '#020604'; g.fillRect(0, 0, c.width, c.height);
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (paused || still.matches || t - last < 70) return;
+    last = t;
+    g.fillStyle = 'rgba(2,6,4,.14)'; g.fillRect(0, 0, c.width, c.height);
+    g.font = size + 'px monospace';
+    for (let i = 0; i < cols; i++) {
+      if (drops[i] > 0) {
+        g.fillStyle = Math.random() < 0.04 ? '#bfffd8' : '#1fbf6a';
+        g.fillText(glyphs[(Math.random() * glyphs.length) | 0], i * size, drops[i] * size);
+      }
+      if (drops[i] * size > c.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.6;
+    }
+  }
+  document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+  addEventListener('resize', resize);
+  resize(); requestAnimationFrame(frame);
+})();
+
+// ---------- Boot ----------
+(async () => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Nairobi' }).format(new Date()));
+  const lines = [
+    'REN secure terminal  //  localhost only',
+    'link: ok    voice: hold the button above    help: type "help"',
+    '',
+  ];
+  for (const l of lines) print(l, 'sys');
+  await type(`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, Yorn. All systems are online.`);
+  refresh(); pollLog();
+  input.focus();
+})();
+</script>
+<script src="/voice.js"></script>
+</body>
+</html>
