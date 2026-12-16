@@ -1,32 +1,32 @@
-// Quiet warm backdrop: a plain cream base with one very soft glow that drifts slowly.
+// Faint falling code behind the dashboard. Pauses when the tab is hidden.
 (() => {
-  const canvas = document.getElementById('scene');
-  const c = canvas.getContext('2d');
+  const c = document.getElementById('scene'), g = c.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let w, h, paused = false;
-
+  const glyphs = '01ｱｲｳｴｵｶｷｸｹｺ+-<>/=';
+  const size = 16;
+  let cols, drops, paused = false, last = 0;
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    w = innerWidth; h = innerHeight;
-    canvas.width = w * ratio; canvas.height = h * ratio;
-    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.width = innerWidth; c.height = innerHeight;
+    cols = Math.ceil(c.width / size);
+    drops = Array.from({ length: cols }, () => Math.random() * -50);
+    g.fillStyle = '#020604'; g.fillRect(0, 0, c.width, c.height);
   }
-
-  function draw(t) {
-    c.fillStyle = '#faf9f5'; c.fillRect(0, 0, w, h);
-    const x = w * (0.5 + Math.sin(t / 14000) * 0.25), y = h * (0.15 + Math.cos(t / 17000) * 0.08);
-    const g = c.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.6);
-    g.addColorStop(0, 'rgba(232,160,125,.16)'); g.addColorStop(1, 'rgba(232,160,125,0)');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-  }
-
-  let last = 0;
   function frame(t) {
-    if (!paused && !still.matches && t - last > 50) { last = t; draw(t); }
     requestAnimationFrame(frame);
+    if (paused || still.matches || t - last < 70) return;
+    last = t;
+    g.fillStyle = 'rgba(2,6,4,.14)'; g.fillRect(0, 0, c.width, c.height);
+    g.font = size + 'px monospace';
+    for (let i = 0; i < cols; i++) {
+      if (drops[i] > 0) {
+        g.fillStyle = Math.random() < 0.04 ? '#bfffd8' : '#1fbf6a';
+        g.fillText(glyphs[(Math.random() * glyphs.length) | 0], i * size, drops[i] * size);
+      }
+      if (drops[i] * size > c.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.6;
+    }
   }
   document.addEventListener('visibilitychange', () => { paused = document.hidden; });
-  addEventListener('resize', () => { resize(); draw(last); });
-  resize(); draw(0);
-  requestAnimationFrame(frame);
+  addEventListener('resize', resize);
+  resize(); requestAnimationFrame(frame);
 })();
