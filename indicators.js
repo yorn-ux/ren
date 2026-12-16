@@ -1,0 +1,69 @@
+require('dotenv').config();
+const { waitForSlot } = require('./rateLimiter');
+const { isBinanceSupported, getBinanceCandles } = require('./binanceSource');
+
+// Ren reads only three charts: 15m, 1h and 4h. Candles are cached so the free
+// Twelve Data allowance (800 calls a day) lasts.
+const TIMEFRAMES = ['15m', '1h', '4h'];
+const TTL_MS = { '15m': 4 * 60 * 1000, '1h': 30 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
+const cache = new Map();
+
+async function fetchCandles(pair, interval, outputsize) {
+  if (isBinanceSupported(pair)) return await getBinanceCandles(pair, interval, outputsize);
+
+  await waitForSlot();
+  const apiInterval = { '15m': '15min', '1h': '1h', '4h': '4h' }[interval];
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${apiInterval}&outputsize=${outputsize}&apikey=${process.env.TWELVEDATA_API_KEY}`;
+  const response = await fetch(url);
+  const data = await response.json();
+  if (data.status === 'error') throw new Error(data.message);
+  return data.values.map(v => ({
+    open: parseFloat(v.open),
+    high: parseFloat(v.high),
+    low: parseFloat(v.low),
+    close: parseFloat(v.close),
+    volume: v.volume ? parseFloat(v.volume) : 0,
+  })).reverse();
+}
+
+async function getCandles(pair = 'XAU/USD', interval = '15m', outputsize = 200) {
+  if (!TIMEFRAMES.includes(interval)) throw new Error(`Ren only uses ${TIMEFRAMES.join(', ')} charts, not ${interval}`);
+  const key = `${pair}|${interval}`;
+  const hit = cache.get(key);
+  if (hit && hit.size >= outputsize && Date.now() - hit.at < TTL_MS[interval]) return hit.candles.slice(-outputsize);
+
+  const candles = await fetchCandles(pair, interval, outputsize);
+  if (!candles.length) throw new Error(`No candle data for ${pair}`);
+  cache.set(key, { at: Date.now(), size: outputsize, candles });
+  return candles;
+}
+
+// Latest price: the close of the forming 15m candle.
+async function getPrice(pair) {
+  const candles = await getCandles(pair, '15m', 300);
+  return candles.at(-1).close;
+}
+
+function calcATR(candles, period = 14) {
+  if (!candles || candles.length < period + 1) return null;
+  const trs = [];
+  for (let i = 1; i < candles.length; i++) {
+    const high = candles[i].high;
+    const low = candles[i].low;
+    const prevClose = candles[i - 1].close;
+    const tr = Math.max(
+      high - low,
+      Math.abs(high - prevClose),
+      Math.abs(low - prevClose)
+    );
+    trs.push(tr);
+  }
+  if (trs.length < period) return null;
+  let atr = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  for (let i = period; i < trs.length; i++) {
+    atr = (atr * (period - 1) + trs[i]) / period;
+  }
+  return atr;
+}
+
+module.exports = { getCandles, getPrice, calcATR, TIMEFRAMES };

@@ -1,0 +1,23 @@
+{
+  "name": "ren",
+  "version": "1.0.0",
+  "description": "AI market research agent",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "autostart": "node autostart.js",
+    "autostart:off": "node autostart.js off"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true
+  }
+}

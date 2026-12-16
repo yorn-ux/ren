@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REN // dashboard</title>
+<style>
+  :root{--bg:#020604;--fg:#39ff8f;--dim:#1f8f55;--mute:#4f7a63;--amber:#ffb347;--red:#ff5a5f;--cyan:#5fe3ff;--line:rgba(57,255,143,.22);
+    --ink:#d9ffe9;--panel:rgba(2,10,6,.86);--green:#39ff8f;--sell:#ffb347}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden}
+  body{font-family:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:14px;line-height:1.55;display:flex;flex-direction:column;height:100dvh}
+  #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.25}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.16) 3px),
+    radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+  button{font:inherit;font-size:12px;color:var(--fg);background:rgba(2,12,7,.8);border:1px solid var(--line);padding:6px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.06em}
+  button:hover{border-color:var(--fg);box-shadow:0 0 10px rgba(57,255,143,.35)}
+  button:disabled{opacity:.4;cursor:default;box-shadow:none}
+  button.primary{background:rgba(57,255,143,.14);border-color:var(--fg);font-weight:700}
+  a{color:var(--cyan);overflow-wrap:anywhere}
+  small{color:var(--mute);font-size:12px;display:block}
+
+  header{position:relative;z-index:2;display:flex;align-items:center;gap:18px;padding:0 16px;height:50px;border-bottom:1px solid var(--line);background:rgba(2,8,5,.9);flex:none}
+  .brand{font-weight:700;letter-spacing:.2em;text-shadow:0 0 8px rgba(57,255,143,.7)}
+  .brand i{color:var(--mute);font-style:normal;font-weight:400;letter-spacing:.05em}
+  nav{display:flex;gap:2px;align-self:stretch}
+  nav button{background:none;border:0;border-bottom:2px solid transparent;box-shadow:none;padding:0 12px;color:var(--mute)}
+  nav button:hover{color:var(--fg)}
+  nav button.active{color:var(--fg);border-bottom-color:var(--fg);text-shadow:0 0 8px rgba(57,255,143,.6)}
+  nav button.active::before{content:"> "}
+  nav b{color:var(--bg);background:var(--amber);font-weight:700;padding:0 5px;margin-left:6px}
+  .spacer{flex:1}
+  .navbtn{text-decoration:none;border:1px solid var(--fg);padding:6px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg);background:rgba(57,255,143,.12);font-weight:700}
+  .navbtn:hover{box-shadow:0 0 12px rgba(57,255,143,.45)}
+  #state{color:var(--mute);font-size:12px}
+
+  main{position:relative;z-index:2;flex:1;overflow-y:auto;padding:22px;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+  .page{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px;animation:in .2s ease}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  h1{font-size:15px;font-weight:400;letter-spacing:.18em;text-transform:uppercase}
+  h1::before{content:"// ";color:var(--mute)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);padding:14px;position:relative}
+  .card::before,.card::after{content:"";position:absolute;width:8px;height:8px;border:1px solid var(--fg);opacity:.7}
+  .card::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+  .card::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+  .market{display:flex;justify-content:space-between;align-items:center}
+  .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:6px}
+  .led.on{background:var(--fg);box-shadow:0 0 8px var(--fg)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button.active{border-color:var(--fg);background:rgba(57,255,143,.14)}
+  .top{display:flex;justify-content:space-between;font-weight:700}
+  .BUY{color:var(--fg)}.SELL{color:var(--amber)}
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .text{white-space:pre-wrap;line-height:1.6;margin-top:10px;overflow-wrap:anywhere}
+  .empty{color:var(--mute);padding:30px 12px;border:1px dashed var(--line)}
+  .out{white-space:pre-wrap;color:var(--ink)}
+  .out::before{content:"$ ";color:var(--cyan)}
+  #notice{color:var(--red);font-size:12px}
+
+  .home{align-items:center;text-align:center;padding-top:4vh}
+  .home .card{text-align:left;max-width:640px;width:100%}
+  .home .row{margin:0;justify-content:center}
+  .banner{color:var(--fg);font-size:clamp(7px,1.9vw,13px);line-height:1.15;white-space:pre;text-shadow:0 0 10px rgba(57,255,143,.55);text-align:left}
+  .home h2{font-weight:400;font-size:20px;color:var(--ink)}
+  .home h2::after{content:"";display:inline-block;width:10px;height:1.1em;background:var(--fg);margin-left:6px;vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .sysgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:100%;max-width:640px}
+  .sysgrid .card{text-align:left;padding:10px 14px}
+  .sysgrid b{display:block;font-size:20px;font-weight:400;color:var(--ink)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  @media(max-width:860px){
+    header{gap:8px;padding:0 8px}
+    .brand i,#state{display:none}
+    nav{flex:1;justify-content:space-between}
+    nav button{padding:0 3px;font-size:11px}
+    nav button.active::before{content:""}
+    .navbtn{padding:6px 8px}
+    main{padding:14px}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header>
+  <div class="brand">REN<i> // dashboard</i></div>
+  <nav id="nav"></nav>
+  <span class="spacer"></span>
+  <div id="state">connecting…</div>
+  <a href="/terminal" class="navbtn" title="Talk to Ren, run commands">&gt;_ Terminal</a>
+  <!-- Voice controls live in the terminal; voice.js still needs these to speak the briefing. -->
+  <span hidden><button id="mic"></button><span id="miclabel"></span><button id="mute"></button><select id="voice"></select><button id="send"></button></span>
+</header>
+<main>
+  <div class="page home" data-page="home">
+    <pre class="banner" aria-label="REN">
+ ____  _____ _   _
+|  _ \| ____| \ | |
+| |_) |  _| |  \| |
+|  _ <| |___| |\  |
+|_| \_\_____|_| \_|</pre>
+    <h2 id="hello">Hello, Yorn.</h2>
+    <small id="today"></small>
+    <div class="sysgrid">
+      <div class="card"><small>scanner</small><b id="s-scan">—</b></div>
+      <div class="card"><small>pending</small><b id="s-pending">0</b></div>
+      <div class="card"><small>open trades</small><b id="s-open">0</b></div>
+      <div class="card"><small>due tasks</small><b id="s-due">0</b></div>
+    </div>
+    <div class="row"><button class="primary" id="brief">Brief me</button><a class="navbtn" href="/terminal">Talk to Ren</a></div>
+    <div class="card text" id="briefcard" hidden></div>
+  </div>
+  <div class="page" data-page="trading" hidden>
+    <div class="head"><h1>Trading</h1><button class="primary" id="scan">Scan markets</button></div>
+    <div class="grid" id="markets"></div>
+    <div class="card out" id="analysis" hidden></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="setups" class="grid"></div>
+    <small id="record"></small>
+  </div>
+  <div class="page" data-page="tasks" hidden><h1>Tasks</h1><div class="grid" id="tasks"></div></div>
+  <div class="page" data-page="news" hidden><h1>News and opportunities</h1><div id="news" class="page"></div></div>
+  <div id="notice" class="page"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Escape first, then turn web addresses into links.
+const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
+const price = v => Number.isFinite(Number(v)) ? Number(v).toFixed(Number(v) > 100 ? 2 : 5) : '—';
+const TABS = {
+  Pending: ['pending_approval'],
+  Live: ['open', 'approved'],
+  History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected']
+};
+const VIEWS = { home: 'Home', trading: 'Trading', tasks: 'Tasks', news: 'News' };
+let assets = [], open = [], trades = [], tasks = [], watches = [], stats = null;
+let tab = null, view = 'home', busy = 0, scanning = false, online = true;
+
+async function api(url, method = 'GET') {
+  const r = await fetch(url, { method });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || d.message || 'Request failed');
+  return d;
+}
+
+// Technical detail stays in the terminal and browser console.
+function problem(what, e) {
+  console.error(what, e);
+  $('notice').textContent = '! ' + what + ' The terminal has the details.';
+}
+
+function status() {
+  $('state').textContent = !online ? 'offline' : scanning ? 'scanning…' : busy ? 'working…' : 'online';
+  $('scan').disabled = scanning;
+}
+
+function show(next) {
+  view = next;
+  document.querySelectorAll('[data-page]').forEach(p => p.hidden = p.dataset.page !== view);
+  renderNav();
+}
+
+function renderNav() {
+  const count = {
+    trading: trades.filter(t => t.status === 'pending_approval').length,
+    tasks: tasks.filter(t => t.overdue).length
+  };
+  $('nav').innerHTML = Object.entries(VIEWS).map(([k, label]) =>
+    '<button data-view="' + k + '" class="' + (k === view ? 'active' : '') + '">' + label + (count[k] ? '<b>' + count[k] + '</b>' : '') + '</button>').join('');
+}
+
+const empty = text => '<div class="empty" style="grid-column:1/-1">' + text + '</div>';
+const card = (body, attrs, label) => '<div class="card">' + body + '<div class="row"><button ' + attrs + '>' + label + '</button></div></div>';
+
+function render() {
+  renderNav();
+  $('s-scan').textContent = scanning ? 'scanning' : 'idle';
+  $('s-pending').textContent = trades.filter(t => t.status === 'pending_approval').length;
+  $('s-open').textContent = trades.filter(t => ['open', 'approved'].includes(t.status)).length;
+  $('s-due').textContent = tasks.filter(t => t.overdue).length;
+
+  $('markets').innerHTML = assets.map((a, i) =>
+    '<div class="card market"><div><b>' + esc(a.name) + '</b><small><i class="led ' + (open[i] ? 'on' : '') + '"></i>' + (open[i] ? 'open' : 'closed') +
+    '</small></div><button data-analyze="' + i + '">Analyze</button></div>').join('');
+
+  $('tabs').innerHTML = Object.keys(TABS).map(k =>
+    '<button data-tab="' + k + '" class="' + (k === tab ? 'active' : '') + '">' + k + ' ' + trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
+  $('setups').hidden = !tab;
+  const list = tab ? trades.filter(t => TABS[tab].includes(t.status)).slice(0, 20) : [];
+  $('setups').innerHTML = !tab ? '' : list.length ? list.map(t =>
+    '<div class="card"><div class="top"><span>' + esc(t.name) + '</span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span></div>' +
+    '<div class="levels"><div><small>entry</small>' + price(t.entry) + '</div><div><small>stop</small>' + price(t.stop_loss) + '</div><div><small>target</small>' + price(t.take_profit) + '</div></div>' +
+    (t.status === 'pending_approval'
+      ? '<div class="row"><button class="primary" data-id="' + t.id + '" data-act="approve">Approve</button><button data-id="' + t.id + '" data-act="reject">Reject</button></div>'
+      : '<small>' + esc(String(t.status).replace(/_/g, ' ')) + '</small>') +
+    '</div>').join('') : empty('no ' + tab.toLowerCase() + ' setups.');
+
+  const done = stats ? ['1:2', '1:3'].filter(r => stats[r].total) : [];
+  $('record').textContent = done.length ? 'win rate: ' + done.map(r => r + ' ' + stats[r].winRate + ' of ' + stats[r].total).join(', ') : '';
+
+  $('tasks').innerHTML = tasks.length ? tasks.map(r => card(
+    '<b>' + esc(r.title) + '</b><small class="' + (r.overdue ? 'SELL' : '') + '">' + (r.overdue ? 'overdue: ' : 'due ') + esc(r.due) + '</small>',
+    'data-done="' + r.id + '"', 'Done')).join('') : empty('no deadlines. tell Ren what is due, in the terminal.');
+
+  $('news').innerHTML = watches.length ? watches.map(w => card(
+    '<b>' + esc(w.topic) + '</b><small>' + esc(w.last_day ? 'updated ' + w.last_day : 'first briefing pending') + '</small><div class="text">' + link(w.result || '') + '</div>',
+    'data-unwatch="' + w.id + '"', 'Stop watching')).join('') : empty('nothing watched yet. in the terminal, say: "Every morning, check for developer jobs in Kenya."');
+}
+
+async function load() {
+  try {
+    const [t, r, w, s, st, m] = await Promise.all([
+      api('/api/trades'), api('/api/reminders'), api('/api/watches'), api('/api/stats'), api('/api/status'),
+      Promise.all(assets.map(a => api('/api/market-status/' + encodeURIComponent(a.symbol))))
+    ]);
+    trades = t; tasks = r; watches = w; stats = s; scanning = st.scanning; open = m.map(x => x.open); online = true;
+    render();
+  } catch (e) { online = false; console.error(e); }
+  status();
+}
+
+async function analyze(i) {
+  const a = assets[i], box = $('analysis');
+  box.hidden = false;
+  box.textContent = 'reading ' + a.name + ' on 4h / 1h / 15m …';
+  busy++; status();
+  try {
+    const r = await fetch('/api/analyze/' + encodeURIComponent(a.symbol) + '/' + encodeURIComponent(a.name), { method: 'POST' });
+    const d = await r.json();
+    box.textContent = d.text || d.message || 'No answer.';
+  } catch (e) {
+    console.error(e);
+    box.textContent = 'the analysis failed. the terminal has the details.';
+  }
+  busy--; status(); load();
+}
+
+const day = () => new Date().toLocaleDateString('en-CA');
+let unheard = '';
+
+// Browsers only allow speech after a click or key press on the page.
+function speakWhenAllowed(text) {
+  if (navigator.userActivation?.hasBeenActive) return window.speak?.(text);
+  unheard = text;
+}
+['pointerup', 'keyup'].forEach(name => addEventListener(name, e => {
+  if (unheard && !e.target.closest('#brief')) window.speak?.(unheard);
+  unheard = '';
+}));
+
+async function brief(aloudNow) {
+  try {
+    const { text } = await api('/api/briefing');
+    $('briefcard').textContent = text;
+    $('briefcard').hidden = false;
+    if (aloudNow) window.speak?.(text); else speakWhenAllowed(text);
+    try { localStorage.setItem('ren-briefed', day()); } catch (e) {}
+  } catch (e) { problem('I could not prepare your briefing.', e); }
+}
+
+// The first visit each morning gets the briefing without asking.
+function morningCheck() {
+  const hour = new Date().getHours();
+  let seen = '';
+  try { seen = localStorage.getItem('ren-briefed'); } catch (e) {}
+  if (hour >= 5 && hour < 12 && seen !== day() && !document.hidden) { show('home'); brief(false); }
+}
+
+function hello() {
+  const hour = new Date().getHours();
+  $('hello').textContent = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') + ', Yorn.';
+  $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+$('brief').onclick = () => { unheard = ''; brief(true); };
+$('nav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) show(b.dataset.view); };
+$('scan').onclick = async () => {
+  try { await api('/api/scan', 'POST'); scanning = true; status(); } catch (e) { problem('The scan did not start.', e); }
+};
+document.querySelector('main').onclick = async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const { tab: next, analyze: which, id, act, done, unwatch } = b.dataset;
+  if (next) { tab = tab === next ? null : next; return render(); }
+  if (which !== undefined) return busy ? null : analyze(which);
+  const url = id ? '/api/trades/' + id + '/' + act : done ? '/api/reminders/' + done : unwatch ? '/api/watches/' + unwatch : null;
+  if (!url) return;
+  b.disabled = true;
+  try { await api(url, id ? 'POST' : 'DELETE'); } catch (err) { problem('That did not work.', err); }
+  load();
+};
+
+(async () => {
+  hello();
+  show('home');
+  try { assets = await api('/api/watchlist'); } catch (e) { problem('I could not load everything.', e); }
+  await load();
+  morningCheck();
+  setInterval(load, 10000);
+  setInterval(() => { hello(); morningCheck(); }, 60000);
+})();
+</script>
+<script src="/voice.js"></script>
+<script src="/scene.js"></script>
+</body>
+</html>
