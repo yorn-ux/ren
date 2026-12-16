@@ -1,4 +1,19 @@
 require('dotenv').config();
+
+// Keep the last lines Ren prints so the terminal page can show them live.
+const logLines = [];
+let logId = 0;
+for (const level of ['log', 'warn', 'error']) {
+  const original = console[level].bind(console);
+  console[level] = (...args) => {
+    original(...args);
+    const text = args.map(a => (a instanceof Error ? a.stack || a.message : typeof a === 'string' ? a : require('util').inspect(a))).join(' ');
+    for (const line of text.split('\n')) {
+      logLines.push({ id: ++logId, level, time: new Date().toISOString(), text: line });
+    }
+    if (logLines.length > 400) logLines.splice(0, logLines.length - 400);
+  };
+}
 const express = require('express');
 const path = require('path');
 const db = require('./db');
@@ -74,6 +89,11 @@ app.post('/api/speak', async (req, res) => {
 app.get('/api/history', (req, res) => res.json(memory.recentMessages(40)));
 app.delete('/api/history', (req, res) => { memory.clearMessages(); res.json({ success: true }); });
 
+app.get('/api/log', (req, res) => {
+  const since = Number(req.query.since) || 0;
+  res.json({ lines: logLines.filter(l => l.id > since).slice(-200), last: logId });
+});
+app.get('/terminal', (req, res) => res.sendFile(path.join(__dirname, 'public', 'terminal.html')));
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
 app.get('/api/status', (req, res) => res.json({ scanning: isScanning() }));
