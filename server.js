@@ -27,7 +27,7 @@ const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { buildBriefing } = require('./briefing');
 const { chat } = require('./assistant');
-const { transcribe, speech } = require('./groq');
+const { transcribe, speech, aiStatus } = require('./groq');
 const reminders = require('./reminders');
 const watches = require('./watches');
 
@@ -97,7 +97,7 @@ app.get('/terminal', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/api/review', (req, res) => res.json(require('./learning').reviewPerformance()));
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
-app.get('/api/status', (req, res) => res.json({ scanning: isScanning() }));
+app.get('/api/status', (req, res) => res.json({ scanning: isScanning(), ai: aiStatus() }));
 app.get('/api/market-status/:symbol', (req, res) => res.json(getMarketStatus(req.params.symbol)));
 
 app.get('/api/trades', (req, res) => {

@@ -22,6 +22,7 @@ async function webSearch(query) {
       toolChoice: 'required',
       reasoningEffort: 'low',
       maxTokens: 2048,
+      fallback: false, // browser_search exists only on Groq
     }
   );
   // Drop the model's internal citation markers.

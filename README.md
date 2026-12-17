@@ -42,3 +42,7 @@ recent chat and your saved facts are sent to Groq to produce a reply. Voice
 recordings are sent to Groq to be transcribed and are not saved by Ren. Some
 browser voices are generated online. Do not
 share passwords or ID numbers. The dashboard only accepts this computer.
+
+## Backup brain (optional)
+
+Add `GEMINI_API_KEY` to `.env` (free key from Google AI Studio). If Groq fails or hits its limit, Ren answers with Gemini and switches back when Groq recovers. Web search stays Groq-only. Without a key Ren works exactly as before. Free-tier Gemini content may be used by Google to improve its products.
