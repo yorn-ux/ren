@@ -207,6 +207,7 @@ async function handle(raw) {
     case 'dashboard': case 'exit': location.href = '/'; return;
     case 'status': {
       const s = await api('/api/status');
+      print(`brain     ${s.ai?.provider ? s.ai.provider : 'not used yet'}${s.ai?.fallbackReady ? '  (Gemini backup ready)' : '  (no Gemini backup)'}`, 'sys');
       print(`scanner   ${s.scanning ? 'scanning now' : 'idle (scans every 15 minutes)'}`, 'sys');
       for (const a of ['XAU/USD', 'EUR/USD']) {
         const m = await api('/api/market-status/' + encodeURIComponent(a));
