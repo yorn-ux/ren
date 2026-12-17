@@ -23,13 +23,29 @@ async function chatRequest(url, key, label, body) {
 }
 
 // Gemini takes plain OpenAI-style messages; drop any extra fields Groq added.
-const plain = m => {
-  const out = { role: m.role, content: m.content ?? '' };
-  if (m.tool_calls) out.tool_calls = m.tool_calls;
-  if (m.tool_call_id) out.tool_call_id = m.tool_call_id;
-  if (m.name) out.name = m.name;
-  return out;
-};
+// Gemini 3 models want a "thought signature" on every earlier tool call. Calls
+// made by Groq have none, so in that case the tool steps are passed as text.
+const hasSignature = c => !!c.extra_content?.google?.thought_signature;
+function forGemini(messages) {
+  const calls = messages.flatMap(m => m.tool_calls || []);
+  const flatten = calls.some(c => !hasSignature(c));
+  return messages.map(m => {
+    if (flatten && m.role === 'assistant' && m.tool_calls) {
+      const names = m.tool_calls.map(c => c.function?.name).join(', ');
+      return { role: 'assistant', content: `${m.content || ''} (looking up: ${names})`.trim() };
+    }
+    if (flatten && m.role === 'tool') return { role: 'user', content: `Result of that lookup: ${m.content}` };
+    const out = { role: m.role, content: m.content ?? '' };
+    if (m.tool_calls) out.tool_calls = m.tool_calls;
+    if (m.tool_call_id) out.tool_call_id = m.tool_call_id;
+    if (m.name) out.name = m.name;
+    return out;
+  });
+}
+
+// Google retires models. Try the one in .env first, then these, until one works.
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+let geminiModel = null;
 
 async function callGroq(messages, options = {}) {
   const { tools, toolChoice, reasoningEffort, maxTokens = 1500, model = 'openai/gpt-oss-120b', fallback = true } = options;
@@ -57,17 +73,25 @@ async function callGroq(messages, options = {}) {
     groqDownUntil = Date.now() + COOLDOWN_MS;
     console.error(`Groq failed (${groqError.message}). Switching to Gemini.`);
   }
-  try {
-    const reply = await chatRequest(GEMINI_URL, process.env.GEMINI_API_KEY, 'Gemini', {
-      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-      messages: messages.map(plain), tools, tool_choice: toolChoice, max_tokens: maxTokens, temperature: 0.4,
-    });
-    if (lastProvider !== 'gemini') console.log('Ren is now answering with Gemini.');
-    lastProvider = 'gemini';
-    return reply;
-  } catch (e) {
-    throw new Error(`${groqError ? groqError.message + '; ' : ''}${e.message}`);
+  const models = [...new Set([process.env.GEMINI_MODEL, geminiModel, ...GEMINI_MODELS].filter(Boolean))];
+  let geminiError = null;
+  for (const model of models) {
+    try {
+      const reply = await chatRequest(GEMINI_URL, process.env.GEMINI_API_KEY, 'Gemini', {
+        model, messages: forGemini(messages), tools, tool_choice: toolChoice, max_tokens: maxTokens, temperature: 0.4,
+      });
+      geminiModel = model;
+      if (lastProvider !== 'gemini') console.log(`Ren is now answering with Gemini (${model}).`);
+      lastProvider = 'gemini';
+      return reply;
+    } catch (e) {
+      geminiError = e;
+      // A bad key or a busy service will not improve with another model.
+      if (!/no longer available|not found|404|not supported|deprecated/i.test(e.message)) break;
+      console.error(`Gemini model ${model} is not usable (${e.message.slice(0, 120)}). Trying the next one.`);
+    }
   }
+  throw new Error(`${groqError ? groqError.message + '; ' : ''}${geminiError.message}`);
 }
 
 const aiStatus = () => ({ provider: lastProvider, fallbackReady: !!process.env.GEMINI_API_KEY });
