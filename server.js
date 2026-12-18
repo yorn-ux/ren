@@ -37,14 +37,20 @@ const billing = require('./billing');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Ren holds personal information, so only this computer may use it. Checking the
-// Host and Origin also stops other websites in your browser from calling Ren.
+// Ren holds personal information. By default only this computer may use it. To host it
+// on the internet, set PUBLIC_HOST (Render sets RENDER_EXTERNAL_HOSTNAME for you); then
+// only that exact address is accepted, over HTTPS, and creating the first account needs
+// SETUP_KEY. Checking Host and Origin also stops other websites from calling Ren.
+const PUBLIC_HOST = (process.env.PUBLIC_HOST || process.env.RENDER_EXTERNAL_HOSTNAME || '').toLowerCase();
+if (PUBLIC_HOST) app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  const host = req.headers.host || '';
+  const host = (req.headers.host || '').toLowerCase();
   const origin = req.headers.origin;
-  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || (origin && origin !== `http://${host}`)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
+  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+  const ok = PUBLIC_HOST
+    ? host === PUBLIC_HOST && (!origin || origin === `https://${host}`)
+    : local && (!origin || origin === `http://${host}`);
+  if (!ok) return res.status(403).json({ error: 'Forbidden' });
   next();
 });
 app.use(express.json({ limit: '32kb' }));
@@ -64,9 +70,17 @@ function startSession(res, result) {
   auth.setCookie(res, result.token);
   res.json({ user: result.user });
 }
-app.get('/api/auth/state', (req, res) => res.json({ needsSetup: auth.userCount() === 0, user: req.user }));
+app.get('/api/auth/state', (req, res) => res.json({ needsSetup: auth.userCount() === 0, needsKey: !!PUBLIC_HOST, user: req.user }));
 app.post('/api/auth/setup', (req, res) => {
   if (auth.userCount() > 0) return res.status(403).json({ error: 'Ren is already set up. Sign in.' });
+  // On a public site, anyone could otherwise claim the admin account first.
+  if (PUBLIC_HOST) {
+    const key = process.env.SETUP_KEY || '';
+    if (!key) return res.status(403).json({ error: 'Set SETUP_KEY in the server settings first, then restart.' });
+    const given = Buffer.from(String(req.body?.setupKey || ''));
+    const want = Buffer.from(key);
+    if (given.length !== want.length || !require('crypto').timingSafeEqual(given, want)) return res.status(403).json({ error: 'Wrong setup key' });
+  }
   const made = auth.createUser(req.body || {});
   if (!made.ok) return res.status(400).json({ error: made.error });
   startSession(res, auth.login(req.body.username, req.body.password, req.ip));
@@ -225,7 +239,7 @@ app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
 ['pulse', 'focus', 'grind'].forEach(m => registerMode(m));
 
-const server = app.listen(PORT, '127.0.0.1');
+const server = app.listen(PORT, PUBLIC_HOST ? '0.0.0.0' : '127.0.0.1');
 server.on('listening', () => {
   console.log(`✔ REN dashboard: http://localhost:${PORT}`);
   const missing = ['GROQ_API_KEY', 'TWELVEDATA_API_KEY'].filter(k => !process.env[k]);
