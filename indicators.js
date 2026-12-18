@@ -8,6 +8,20 @@ const TIMEFRAMES = ['15m', '1h', '4h'];
 const TTL_MS = { '15m': 4 * 60 * 1000, '1h': 30 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
 const cache = new Map();
 
+// A dropped connection (ECONNRESET, timeout, wifi blip) is usually gone a moment later,
+// so retry network failures twice before giving up. Real API errors are not retried.
+async function withRetry(job) {
+  let last;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await job(); } catch (e) {
+      last = e;
+      if (!(e instanceof TypeError) && !/ECONNRESET|ETIMEDOUT|timeout|fetch failed/i.test(String(e.message))) throw e;
+      await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+  throw new Error(`Could not reach the price service (${last.cause?.code || last.message}). Check your internet and try again.`);
+}
+
 async function fetchCandles(pair, interval, outputsize) {
   if (isBinanceSupported(pair)) return await getBinanceCandles(pair, interval, outputsize);
 
@@ -32,7 +46,7 @@ async function getCandles(pair = 'XAU/USD', interval = '15m', outputsize = 200) 
   const hit = cache.get(key);
   if (hit && hit.size >= outputsize && Date.now() - hit.at < TTL_MS[interval]) return hit.candles.slice(-outputsize);
 
-  const candles = await fetchCandles(pair, interval, outputsize);
+  const candles = await withRetry(() => fetchCandles(pair, interval, outputsize));
   if (!candles.length) throw new Error(`No candle data for ${pair}`);
   cache.set(key, { at: Date.now(), size: outputsize, candles });
   return candles;
