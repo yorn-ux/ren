@@ -1,9 +1,8 @@
 # Ren
 
 A personal assistant with memory, and a market research agent for Gold (XAU/USD)
-and EUR/USD. Ren reads only the 4h, 1h and 15m charts: 4h sets the bias, 1h confirms structure and trendline, and the 15m gives a zone entry with a tight stop. A setup needs all of these: a break of
-structure, a holding trendline, a supply or demand zone respected (or failed and
-retested) and a liquidity sweep. It suggests only; it places no trades.
+and EUR/USD. Ren follows the liquidity-sweep playbook in `knowledge/liquidity-sweeps.md` on the 4h, 1h and 15m charts: 4h bias, a 1h/4h supply or demand zone, a 15m sweep into it, and a 15m break of structure or rejection. Setups are graded A+ or B and are rare.
+It suggests only; it places no trades.
 
 ## Run it
 

@@ -3,18 +3,20 @@
 // by itself: the rules are Yorn's, and small samples prove nothing.
 const db = require('./db');
 
-const MARKER = 'm15-zone-entry';
+const MARKER = 'playbook-v2';
 const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
 
 function parse(trade) {
   let confirmations = [];
   try { confirmations = JSON.parse(trade.context || '{}').confirmations || []; } catch (e) {}
+  let grade = 'unknown';
+  try { grade = JSON.parse(trade.context || '{}').grade || 'unknown'; } catch (e) {}
   const zoneText = confirmations.find(c => /zone/i.test(c)) || '';
   const zone = /demand/i.test(zoneText) ? 'demand' : /supply/i.test(zoneText) ? 'supply' : 'unknown';
   const kind = /failed/i.test(zoneText) ? 'failed' : /respected/i.test(zoneText) ? 'respected' : 'unknown';
   const hour = new Date(trade.created_at.replace(' ', 'T') + 'Z').getUTCHours();
   const session = hour < 7 ? 'Asia' : hour < 12 ? 'London' : hour < 21 ? 'New York' : 'late';
-  return { zone: `${zone} zone ${kind}`, session };
+  return { zone: `${zone} zone ${kind}`, session, grade };
 }
 
 // Win = reward for the ratio, loss = -1R.
@@ -59,11 +61,12 @@ function reviewPerformance() {
   out.byZone = group(closed, t => t.zone);
   out.bySession = group(closed, t => t.session);
   out.byRatio = group(closed, t => t.ratio);
+  out.byGrade = group(closed, t => t.grade);
 
   // A finding is only reported where a group is big enough and clearly differs from the rest.
   out.findings = [];
   if (out.enoughToLearnFrom) {
-    for (const [label, groups] of [['market', out.byMarket], ['direction', out.byDirection], ['zone type', out.byZone], ['session', out.bySession]]) {
+    for (const [label, groups] of [['market', out.byMarket], ['direction', out.byDirection], ['zone type', out.byZone], ['session', out.bySession], ['grade', out.byGrade]]) {
       for (const g of groups) {
         if (g.total >= MIN_SAMPLE && Math.abs(g.averageR - out.overall.averageR) >= 0.5) {
           out.findings.push(`${g.name} (${label}): ${g.total} trades, ${g.winRate}% wins, ${g.averageR}R average, against ${out.overall.averageR}R overall.`);
