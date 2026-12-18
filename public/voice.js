@@ -131,7 +131,7 @@
     chosen = picker.value;
     groqOffUntil = 0;
     try { localStorage.setItem('ren-voice', chosen); } catch (e) {}
-    window.speak('Good day, Yorn. This is how I sound.');
+    window.speak('Good day, ' + (window.REN_NAME || 'there') + '. This is how I sound.');
   };
 
   function showMute() {
@@ -193,7 +193,7 @@
       try {
         const text = await transcribe(new Blob(chunks, { type }));
         if (text) command(text);
-        else say('I did not catch that, Yorn.');
+        else say('I did not catch that, ' + (window.REN_NAME || 'there') + '.');
       } catch (e) {
         say('I could not hear that: ' + esc(e.message));
       }

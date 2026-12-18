@@ -21,8 +21,8 @@ function marketsLine() {
   return `${join(open)} ${open.length > 1 ? 'are' : 'is'} open.`;
 }
 
-function setupsLine() {
-  const rows = db.prepare("SELECT name, direction, status FROM trades WHERE status IN ('pending_approval','open','approved')").all();
+function setupsLine(uid) {
+  const rows = db.prepare("SELECT name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval','open','approved')").all(uid);
   const pending = rows.filter(r => r.status === 'pending_approval');
   const live = rows.length - pending.length;
   const parts = [];
@@ -31,8 +31,8 @@ function setupsLine() {
   return parts.length ? `You have ${parts.join(', and ')}.` : 'No setups need your attention.';
 }
 
-function tasksLine() {
-  const list = reminders.listReminders();
+function tasksLine(uid) {
+  const list = reminders.listReminders(uid);
   if (!list.length) return 'Your schedule is clear of deadlines.';
   const late = list.filter(r => r.overdue);
   const next = list.filter(r => !r.overdue).slice(0, 2);
@@ -43,8 +43,8 @@ function tasksLine() {
 }
 
 // The first finding from each topic searched today, without its link.
-function newsLines(now) {
-  return watches.listWatches()
+function newsLines(uid, now) {
+  return watches.listWatches(uid)
     .filter(w => w.result && w.last_day === today(now))
     .map(w => {
       const first = w.result.split('\n').map(l => l.replace(/https?:\/\/\S+/g, '').replace(/^[\s\-*•]+|[\s()[\]:–-]+$/g, '')).find(Boolean);
@@ -53,16 +53,16 @@ function newsLines(now) {
     .filter(Boolean);
 }
 
-function buildBriefing(now = new Date()) {
+function buildBriefing(uid, name, now = new Date()) {
   const hour = nairobiNow(now).getUTCHours();
   const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
   const date = now.toLocaleDateString('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'long', day: 'numeric', month: 'long' });
 
   return [
-    `Good ${part}, Yorn. It is ${date}.`,
-    `${marketsLine()} ${setupsLine()}`,
-    tasksLine(),
-    ...newsLines(now),
+    `Good ${part}, ${name}. It is ${date}.`,
+    `${marketsLine()} ${setupsLine(uid)}`,
+    tasksLine(uid),
+    ...newsLines(uid, now),
     'Where would you like to begin?',
   ].join('\n\n');
 }
@@ -72,7 +72,7 @@ function announceMorning(now = new Date(), send = notify) {
   const day = today(now);
   if (db.prepare("SELECT value FROM state WHERE key = 'announced'").get()?.value === day) return;
   db.prepare("INSERT INTO state (key, value) VALUES ('announced', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(day);
-  send('Ren: good morning, Yorn', 'Your briefing is ready.');
+  send('Ren: good morning', 'Your briefing is ready.');
 }
 
 function startMorning() {

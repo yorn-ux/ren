@@ -142,8 +142,8 @@ async function expireStalePending() {
 // Only counts hit_tp/hit_sl — missed_* and expired are excluded on purpose,
 // since those were never actually taken and shouldn't affect the real,
 // acted-upon track record.
-function getPerformanceStats() {
-  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'").all();
+function getPerformanceStats(uid) {
+  const closed = db.prepare("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'").all(uid);
 
   const stats = { '1:2': { wins: 0, losses: 0 }, '1:3': { wins: 0, losses: 0 } };
 

@@ -9,24 +9,46 @@ const BRIEFING_HOUR = 7; // Nairobi time
 db.exec(`
   CREATE TABLE IF NOT EXISTS watches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    topic TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL DEFAULT 1,
+    topic TEXT NOT NULL,
     last_day TEXT,
-    result TEXT
+    result TEXT,
+    UNIQUE (user_id, topic)
   );
 `);
 
-const listWatches = () => db.prepare('SELECT * FROM watches ORDER BY id').all();
+// An older watches table had topic UNIQUE on its own and no user_id: rebuild it.
+if (!db.prepare('PRAGMA table_info(watches)').all().some(c => c.name === 'user_id')) {
+  db.exec(`
+    ALTER TABLE watches RENAME TO watches_old;
+    CREATE TABLE watches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL DEFAULT 1,
+      topic TEXT NOT NULL,
+      last_day TEXT,
+      result TEXT,
+      UNIQUE (user_id, topic)
+    );
+    INSERT INTO watches (id, user_id, topic, last_day, result) SELECT id, 1, topic, last_day, result FROM watches_old;
+    DROP TABLE watches_old;
+  `);
+}
 
-function addWatch(topic) {
+// With no user given, lists everyone's (used only by the daily job).
+const listWatches = uid => uid === undefined
+  ? db.prepare('SELECT * FROM watches ORDER BY id').all()
+  : db.prepare('SELECT * FROM watches WHERE user_id = ? ORDER BY id').all(uid);
+
+function addWatch(uid, topic) {
   const text = String(topic || '').trim().slice(0, 200);
   if (!text) return { saved: false, reason: 'No topic given' };
-  if (listWatches().length >= MAX_WATCHES) return { saved: false, reason: `Limit of ${MAX_WATCHES} watches reached; remove one first` };
-  db.prepare('INSERT OR IGNORE INTO watches (topic) VALUES (?)').run(text);
+  if (listWatches(uid).length >= MAX_WATCHES) return { saved: false, reason: `Limit of ${MAX_WATCHES} watches reached; remove one first` };
+  db.prepare('INSERT OR IGNORE INTO watches (user_id, topic) VALUES (?, ?)').run(uid, text);
   return { saved: true, topic: text };
 }
 
-function removeWatch(id) {
-  return { removed: db.prepare('DELETE FROM watches WHERE id = ?').run(Number(id)).changes > 0 };
+function removeWatch(uid, id) {
+  return { removed: db.prepare('DELETE FROM watches WHERE id = ? AND user_id = ?').run(Number(id), uid).changes > 0 };
 }
 
 let running = false;

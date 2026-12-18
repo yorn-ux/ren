@@ -95,6 +95,8 @@
   .set{display:grid;gap:18px;margin-top:6px}
   .set label{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:14px}
   .set select{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-width:420px}
+  .field{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 14px;min-width:0;flex:1 1 150px}
+  .field:focus{outline:none;border-color:rgba(225,29,72,.6)}
   .ghost{background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:9px 18px;color:var(--ink)}
   .ghost:hover{border-color:rgba(225,29,72,.5)}
   .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
@@ -168,7 +170,7 @@
   <main id="main">
     <div class="view" data-view="overview">
       <div class="top">
-        <div><h1 id="hello">Hello, Yorn</h1><div class="sub" id="subline"></div></div>
+        <div><h1 id="hello">Hello</h1><div class="sub" id="subline"></div></div>
         <span class="pill quiet" id="badge">Checking…</span>
       </div>
       <div class="markets" id="markets"></div>
@@ -212,6 +214,39 @@
         </div>
         <div id="notice"></div>
       </div>
+
+      <div class="card set" style="margin-top:16px">
+        <h2>Account</h2>
+        <label>Signed in as <span id="who" style="color:var(--ink)">—</span></label>
+        <div class="row">
+          <button class="ghost" id="signout" type="button">Sign out</button>
+        </div>
+        <form id="pwform" class="row" autocomplete="off">
+          <input class="field" id="pwcur" type="password" placeholder="Current password" autocomplete="current-password" required>
+          <input class="field" id="pwnew" type="password" placeholder="New password (8+)" autocomplete="new-password" required minlength="8">
+          <button class="ghost" type="submit">Change password</button>
+        </form>
+        <div class="meta" id="pwmsg"></div>
+      </div>
+
+      <div class="card set" style="margin-top:16px">
+        <h2>Plan and billing</h2>
+        <div id="plan"></div>
+      </div>
+
+      <div class="card set" id="admin" style="margin-top:16px" hidden>
+        <h2>Admin</h2>
+        <div id="users"></div>
+        <form id="userform" class="row" autocomplete="off" hidden>
+          <input class="field" id="nuname" placeholder="Name" maxlength="40" required>
+          <input class="field" id="nuuser" placeholder="Username" autocapitalize="none" required>
+          <input class="field" id="nupass" type="password" placeholder="Temporary password (8+)" autocomplete="new-password" required minlength="8">
+          <button class="ghost" type="submit">Add user</button>
+        </form>
+        <h2 style="margin-top:18px">Payments to confirm</h2>
+        <div id="invoices"></div>
+        <div class="meta" id="adminmsg"></div>
+      </div>
     </div>
   </main>
 
@@ -229,6 +264,7 @@
   </aside>
 </div>
 
+<script src="/guard.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -315,7 +351,7 @@ function chartSvg(c, sym) {
 
 function renderOverview() {
   const { weekday, hour } = nairobi();
-  $('hello').textContent = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') + ', Yorn';
+  $('hello').textContent = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') + ', ' + (window.REN_NAME || '');
   const names = assets.map(a => (SHORT[a.symbol] || a.name).replace(/^./, c => c) ).map(n => n === 'GOLD' ? 'Gold' : n);
   $('subline').textContent = weekday + ' · ' + (names.join(' and ') || 'Markets') + ' watched · ' + rolloverText();
 
@@ -406,7 +442,63 @@ async function loadMemory() {
     : '<li class="meta">Ren has not saved anything yet.</li>';
 }
 
+const money = n => 'KSh ' + Number(n).toLocaleString('en-KE');
+const fmtDay = iso => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+async function loadAccount() {
+  let b;
+  try { b = await api('/api/billing'); } catch (e) { return; }
+  const me = (await window.renReady)?.user;
+  if (me) $('who').textContent = me.name + ' (' + me.username + ')' + (me.role === 'admin' ? ' · admin' : '');
+  let h = '<div class="tr"><span>' + esc(b.label) + '</span><span class="meta">' + (b.admin ? 'Admin, no limits' : b.periodEnd ? 'until ' + esc(fmtDay(b.periodEnd)) : 'no expiry') + '</span></div>';
+  if (b.dailyLimit !== null) h += '<div class="meta">Chat today: ' + b.usedToday + ' of ' + b.dailyLimit + ' free messages used.</div>';
+  if (!b.admin) {
+    if (b.pending) h += '<p class="meta">Payment ' + esc(b.pending.reference) + ' is waiting for the admin to confirm.</p>';
+    else h += '<p class="meta" style="margin-top:8px">Pro is ' + money(b.proPrice) + ' for ' + b.proDays + ' days with unlimited chat. ' + esc(b.pay) + ' Then enter the payment code from your M-Pesa message.</p>'
+      + '<form id="payform" class="row"><input class="field" id="payref" placeholder="M-Pesa code, e.g. SHK1A2B3C4" maxlength="12" autocapitalize="characters" required><button class="ghost" type="submit">Submit payment</button></form>';
+  }
+  if (b.invoices.length) h += '<div class="rows" style="margin-top:10px">' + b.invoices.map(i => '<div><span>' + esc(i.reference) + ' · ' + money(i.amount) + '</span><span>' + esc(i.status) + '</span></div>').join('') + '</div>';
+  $('plan').innerHTML = h;
+  if ($('payform')) $('payform').onsubmit = async e => {
+    e.preventDefault();
+    try { await api('/api/billing/upgrade', 'POST', { reference: $('payref').value }); loadAccount(); } catch (err) { $('plan').insertAdjacentHTML('beforeend', '<p class="meta">' + esc(err.message) + '</p>'); }
+  };
+  if (me?.role === 'admin') loadAdmin();
+}
+async function loadAdmin() {
+  $('admin').hidden = false;
+  try {
+    const u = await api('/api/admin/users');
+    $('users').innerHTML = '<div class="rows">' + u.users.map(x => '<div><span>' + esc(x.name) + ' (' + esc(x.username) + ')</span><span>' + esc(x.role) + ' · ' + esc(x.plan)
+      + (x.role !== 'admin' ? ' · <button class="link" data-resetpw="' + x.id + '">Reset password</button>' : '') + '</span></div>').join('') + '</div>';
+    $('userform').hidden = u.users.length >= u.max;
+    const inv = await api('/api/admin/invoices');
+    $('invoices').innerHTML = inv.length ? '<div class="rows">' + inv.map(i => '<div><span>' + esc(i.name) + ' · ' + esc(i.reference) + ' · ' + money(i.amount) + '</span><span>'
+      + (i.status === 'pending' ? '<button class="link" data-pay="confirm" data-id="' + i.id + '">Confirm</button> · <button class="link" data-pay="reject" data-id="' + i.id + '">Reject</button>' : esc(i.status)) + '</span></div>').join('') + '</div>'
+      : '<div class="meta">No payments yet. Confirm one only after you see it in your own M-Pesa statement.</div>';
+  } catch (e) { console.error(e); }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-pay],[data-resetpw]'); if (!t) return;
+  try {
+    if (t.dataset.pay) await api('/api/admin/invoices/' + t.dataset.id + '/' + t.dataset.pay, 'POST');
+    else { const p = prompt('New temporary password for this user (8+ characters):'); if (!p) return; await api('/api/admin/users/' + t.dataset.resetpw + '/password', 'POST', { password: p }); $('adminmsg').textContent = 'Password changed. Share it with them privately.'; }
+    loadAdmin(); loadAccount();
+  } catch (err) { $('adminmsg').textContent = err.message; }
+});
+$('signout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/login'; };
+$('pwform').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/auth/password', 'POST', { current: $('pwcur').value, next: $('pwnew').value }); $('pwmsg').textContent = 'Password changed. Other devices were signed out.'; e.target.reset(); }
+  catch (err) { $('pwmsg').textContent = err.message; }
+};
+$('userform').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/admin/users', 'POST', { name: $('nuname').value, username: $('nuuser').value, password: $('nupass').value }); e.target.reset(); $('adminmsg').textContent = 'User added. Give them the username and temporary password privately.'; loadAdmin(); }
+  catch (err) { $('adminmsg').textContent = err.message; }
+};
+
 async function loadSettings() {
+  loadAccount();
   try { const s = await api('/api/status'); $('brain').textContent = (s.ai?.provider || 'not used yet') + (s.ai?.fallbackReady ? ' · Gemini backup ready' : ' · no Gemini backup'); } catch (e) {}
 }
 
@@ -437,7 +529,7 @@ async function command(text) {
   } catch (e) {
     console.error(e);
     el.className = 'msg ren';
-    el.textContent = 'My apologies, Yorn. I could not reach my brain just now. The terminal has the details.';
+    el.textContent = /^You have used/.test(e.message) ? e.message : 'My apologies, ' + (window.REN_NAME || '') + '. I could not reach my brain just now. The terminal has the details.';
   }
   busy = false; $('send').disabled = false;
   scrollLog();
@@ -501,6 +593,7 @@ async function morning() {
 }
 
 (async () => {
+  await window.renReady;
   go('overview');
   try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
   try { (await api('/api/history')).forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ren')); } catch (e) { console.error(e); }

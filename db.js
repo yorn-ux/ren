@@ -51,6 +51,8 @@ ensureColumn('trades', 'entry_alert_sent', 'INTEGER DEFAULT 0');
 ensureColumn('trades', 'mode', "TEXT DEFAULT 'pulse'");
 ensureColumn('trades', 'context', 'TEXT');
 ensureColumn('trades', 'closed_at', 'DATETIME');
+// Rows from before accounts existed belong to user 1, the first account created (the admin).
+ensureColumn('trades', 'user_id', 'INTEGER DEFAULT 1');
 
 try {
   db.exec("UPDATE trades SET mode = 'pulse' WHERE mode IS NULL OR TRIM(mode) = ''");
@@ -58,4 +60,5 @@ try {
   console.log('Trade mode backfill failed:', err.message);
 }
 
+db.ensureColumn = ensureColumn;
 module.exports = db;

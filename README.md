@@ -34,6 +34,11 @@ To have Ren start when you sign in to Windows, run `npm run autostart`
 - Ren also scans every hour and sends desktop notifications
   (Windows, or Android through Termux:API).
 
+## Accounts and billing
+The first person to open Ren creates the first account, which becomes the admin. The admin adds one more user in Settings (limit set by `MAX_USERS`, default 2). Each account has its own chat history, memory, reminders, watches and trade setups; nobody, including the admin, sees another account's chat or trades. Passwords are stored only as salted hashes. Five wrong passwords lock a username for 15 minutes. Forgotten password: the admin resets it in Settings.
+
+Billing is manual and simple. Free accounts get a daily chat allowance (`FREE_DAILY_MESSAGES`); Pro is unlimited for 30 days. A user pays you outside Ren (for example M-Pesa), enters the payment code in Settings, and you confirm it there after checking your own statement. Ren never handles payments.
+
 ## Privacy
 
 Memory and chat history are stored in `ren.db` on your computer. Each message,

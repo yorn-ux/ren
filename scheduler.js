@@ -4,6 +4,7 @@ const { checkEntryAlerts } = require('./entryAlerts');
 const { cleanupRejectedTrades, cleanupStalePendingTrades } = require('./cleanup');
 const { notify } = require('./notify');
 const watchlist = require('./watchlist');
+const { listUsers } = require('./auth');
 
 let scanInProgress = false;
 
@@ -96,16 +97,17 @@ async function runScan() {
     }
 
     // 7. Scan watchlist for fresh setups
+    // The rules are the same for everyone, but each account gets its own setups to
+    // approve. Candles are cached, so extra accounts cost no extra price requests.
     const actionable = [];
 
+    for (const user of listUsers())
     for (const asset of watchlist) {
       try {
-        const result = await getTradeRecommendation(asset.symbol, asset.name);
+        const result = await getTradeRecommendation(user.id, asset.symbol, asset.name);
         if (result.hasSetup) {
-          console.log(`${asset.name}: ${result.ratio} setup, confidence ${result.confidence}`);
-          if (result.confidence === 'high' || result.confidence === 'medium') {
-            actionable.push(`${asset.name}: ${result.ratio} setup, entry ${result.entry}, confidence ${result.confidence}`);
-          }
+          console.log(`${asset.name} (${user.username}): ${result.ratio} setup, confidence ${result.confidence}`);
+          actionable.push(`${user.name}: ${asset.name} ${result.ratio} setup, entry ${result.entry}`);
         } else if (result.stale) {
           console.log(`${asset.name}: stale (${result.stale})`);
         } else if (result.duplicateBlocked) {
