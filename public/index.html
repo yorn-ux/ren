@@ -2,310 +2,515 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>REN // dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<title>Ren</title>
 <style>
-  :root{--bg:#020604;--fg:#39ff8f;--dim:#1f8f55;--mute:#4f7a63;--amber:#ffb347;--red:#ff5a5f;--cyan:#5fe3ff;--line:rgba(57,255,143,.22);
-    --ink:#d9ffe9;--panel:rgba(2,10,6,.86);--green:#39ff8f;--sell:#ffb347}
+  :root{--bg:#0b0b0f;--panel:#131318;--raise:#1a1a21;--line:rgba(255,255,255,.07);--ink:#f3f3f6;--dim:#8b8b97;
+    --red:#e11d48;--red-soft:rgba(225,29,72,.14);--green:#22c55e;--amber:#f59e0b}
   *{box-sizing:border-box;margin:0;padding:0}
   [hidden]{display:none!important}
-  html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden}
-  body{font-family:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:14px;line-height:1.55;display:flex;flex-direction:column;height:100dvh}
-  #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.25}
-  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
-    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.16) 3px),
-    radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
-  button{font:inherit;font-size:12px;color:var(--fg);background:rgba(2,12,7,.8);border:1px solid var(--line);padding:6px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.06em}
-  button:hover{border-color:var(--fg);box-shadow:0 0 10px rgba(57,255,143,.35)}
-  button:disabled{opacity:.4;cursor:default;box-shadow:none}
-  button.primary{background:rgba(57,255,143,.14);border-color:var(--fg);font-weight:700}
-  a{color:var(--cyan);overflow-wrap:anywhere}
-  small{color:var(--mute);font-size:12px;display:block}
+  html,body{height:100%}
+  body{font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:var(--ink);
+    background:radial-gradient(55% 45% at 88% -5%,rgba(225,29,72,.20),transparent 70%),radial-gradient(40% 40% at 0% 105%,rgba(225,29,72,.12),transparent 70%),var(--bg);
+    background-attachment:fixed;overflow:hidden}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  a{color:#ff7a95;overflow-wrap:anywhere}
 
-  header{position:relative;z-index:2;display:flex;align-items:center;gap:18px;padding:0 16px;height:50px;border-bottom:1px solid var(--line);background:rgba(2,8,5,.9);flex:none}
-  .brand{font-weight:700;letter-spacing:.2em;text-shadow:0 0 8px rgba(57,255,143,.7)}
-  .brand i{color:var(--mute);font-style:normal;font-weight:400;letter-spacing:.05em}
-  nav{display:flex;gap:2px;align-self:stretch}
-  nav button{background:none;border:0;border-bottom:2px solid transparent;box-shadow:none;padding:0 12px;color:var(--mute)}
-  nav button:hover{color:var(--fg)}
-  nav button.active{color:var(--fg);border-bottom-color:var(--fg);text-shadow:0 0 8px rgba(57,255,143,.6)}
-  nav button.active::before{content:"> "}
-  nav b{color:var(--bg);background:var(--amber);font-weight:700;padding:0 5px;margin-left:6px}
-  .spacer{flex:1}
-  .navbtn{text-decoration:none;border:1px solid var(--fg);padding:6px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg);background:rgba(57,255,143,.12);font-weight:700}
-  .navbtn:hover{box-shadow:0 0 12px rgba(57,255,143,.45)}
-  #state{color:var(--mute);font-size:12px}
+  .app{display:grid;grid-template-columns:300px minmax(0,1fr) 380px;gap:28px;height:100dvh;padding:36px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:22px}
 
-  main{position:relative;z-index:2;flex:1;overflow-y:auto;padding:22px;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
-  .page{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:18px;animation:in .2s ease}
-  @keyframes in{from{opacity:0;transform:translateY(6px)}}
-  .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  h1{font-size:15px;font-weight:400;letter-spacing:.18em;text-transform:uppercase}
-  h1::before{content:"// ";color:var(--mute)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-  .card{background:var(--panel);border:1px solid var(--line);padding:14px;position:relative}
-  .card::before,.card::after{content:"";position:absolute;width:8px;height:8px;border:1px solid var(--fg);opacity:.7}
-  .card::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
-  .card::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
-  .market{display:flex;justify-content:space-between;align-items:center}
-  .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:6px}
-  .led.on{background:var(--fg);box-shadow:0 0 8px var(--fg)}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap}
-  .tabs button.active{border-color:var(--fg);background:rgba(57,255,143,.14)}
-  .top{display:flex;justify-content:space-between;font-weight:700}
-  .BUY{color:var(--fg)}.SELL{color:var(--amber)}
-  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-variant-numeric:tabular-nums}
-  .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .text{white-space:pre-wrap;line-height:1.6;margin-top:10px;overflow-wrap:anywhere}
-  .empty{color:var(--mute);padding:30px 12px;border:1px dashed var(--line)}
-  .out{white-space:pre-wrap;color:var(--ink)}
-  .out::before{content:"$ ";color:var(--cyan)}
-  #notice{color:var(--red);font-size:12px}
+  /* ---------- Sidebar ---------- */
+  #side{display:flex;flex-direction:column;padding:26px 24px;min-height:0}
+  .logo{font-size:32px;font-weight:800;letter-spacing:.2em;line-height:1}
+  .logo b{color:var(--red)}
+  .tag{color:var(--dim);font-size:14px;margin-top:8px}
+  #menu{display:flex;flex-direction:column;gap:4px;margin-top:30px;overflow-y:auto}
+  #menu button{text-align:left;background:none;border:0;border-radius:12px;padding:13px 18px;font-size:17px;color:var(--dim);position:relative}
+  #menu button:hover{color:var(--ink);background:rgba(255,255,255,.03)}
+  #menu button.on{color:var(--ink);background:var(--raise)}
+  #menu button.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--red)}
+  #menu i{font-style:normal;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:8px;vertical-align:middle}
+  .foot{margin-top:auto;display:flex;align-items:center;gap:10px;color:var(--dim);font-size:14px;padding-top:16px}
+  .led{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+  .led.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .led.busy{background:var(--amber);box-shadow:0 0 10px var(--amber)}
 
-  .home{align-items:center;text-align:center;padding-top:4vh}
-  .home .card{text-align:left;max-width:640px;width:100%}
-  .home .row{margin:0;justify-content:center}
-  .banner{color:var(--fg);font-size:clamp(7px,1.9vw,13px);line-height:1.15;white-space:pre;text-shadow:0 0 10px rgba(57,255,143,.55);text-align:left}
-  .home h2{font-weight:400;font-size:20px;color:var(--ink)}
-  .home h2::after{content:"";display:inline-block;width:10px;height:1.1em;background:var(--fg);margin-left:6px;vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
-  @keyframes blink{50%{opacity:0}}
-  .sysgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:100%;max-width:640px}
-  .sysgrid .card{text-align:left;padding:10px 14px}
-  .sysgrid b{display:block;font-size:20px;font-weight:400;color:var(--ink)}
-  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  /* ---------- Main ---------- */
+  #main{overflow-y:auto;min-width:0;padding:2px 4px 20px 2px;scrollbar-width:thin;scrollbar-color:#2a2a33 transparent}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+  h1{font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+  .sub{color:var(--dim);font-size:16px;margin-top:2px}
+  .pill{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:15px;border-radius:999px;padding:7px 16px;white-space:nowrap}
+  .pill.quiet{background:var(--raise);color:var(--dim);font-weight:500}
+  h2{font-size:12px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+  .view{display:flex;flex-direction:column;gap:22px}
+  .markets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px 26px}
+  .market{border-color:rgba(225,29,72,.22)}
+  .price{display:flex;align-items:baseline;gap:14px;margin:10px 0 6px;flex-wrap:wrap}
+  .price b{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .price span{font-size:21px;font-weight:700}
+  .up{color:var(--green)}.down{color:var(--red)}
+  .chart{width:100%;height:170px;display:block}
+  .chart text{font-size:11px;fill:var(--dim)}
+  .closed{color:var(--dim);font-size:13px}
+
+  .sug{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:start;margin-top:12px}
+  .sug h3{font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+  .sug h3 .SELL{color:var(--red)}.sug h3 .BUY{color:var(--green)}
+  .sug p{color:var(--dim);margin-top:12px;font-size:16px}
+  .actions{display:flex;align-items:center;gap:18px;margin-top:22px;flex-wrap:wrap}
+  .btn{background:var(--red);border:0;color:#fff;font-weight:700;border-radius:999px;padding:9px 20px;font-size:16px}
+  .btn:hover{filter:brightness(1.1)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .link{background:none;border:0;color:var(--dim);font-size:16px;padding:0}
+  .link:hover{color:var(--ink)}
+  .rows div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:17px;font-variant-numeric:tabular-nums}
+  .rows div:last-child{border-bottom:0}
+  .rows span{color:var(--ink)}
+  .rows .r{color:var(--red)}.rows .g{color:var(--green)}
+  .empty{color:var(--dim);margin-top:10px;font-size:16px}
+
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tabs button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 16px;color:var(--dim)}
+  .tabs button.on{background:var(--red-soft);border-color:rgba(225,29,72,.5);color:var(--ink)}
+  .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+  .list .card{padding:20px 22px}
+  .tr{display:flex;justify-content:space-between;font-weight:700;font-size:18px}
+  .tr .SELL{color:var(--red)}.tr .BUY{color:var(--green)}
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+  .levels small,.meta{color:var(--dim);font-size:13px;display:block}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+  .tiles .card{padding:18px 20px}
+  .tiles b{display:block;font-size:30px;font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{font-weight:500;text-align:left;color:var(--dim);font-size:12px;letter-spacing:.14em;text-transform:uppercase;padding:0 8px 10px 0}
+  td{padding:10px 8px 10px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .scroll{overflow-x:auto}
+  ul.plain{list-style:none;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  ul.plain li{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  ul.plain li:first-child{border-top:0}
+  .set{display:grid;gap:18px;margin-top:6px}
+  .set label{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:14px}
+  .set select{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-width:420px}
+  .ghost{background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:9px 18px;color:var(--ink)}
+  .ghost:hover{border-color:rgba(225,29,72,.5)}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  #notice{color:#ff7a95;font-size:14px}
+
+  /* ---------- Chat ---------- */
+  #chat{display:flex;flex-direction:column;padding:24px;min-height:0}
+  #chat h2{margin-bottom:14px}
+  #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;min-height:0;padding-right:2px;scrollbar-width:thin;scrollbar-color:#2a2a33 transparent}
+  .msg{max-width:92%;padding:14px 18px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
+  .msg.ren{background:var(--raise);align-self:flex-start}
+  .msg.user{background:var(--red);color:#fff;align-self:flex-end;border-radius:16px;font-weight:500}
+  .msg.wait{color:var(--dim)}
+  .compose{display:flex;gap:12px;align-items:center;margin-top:16px}
+  #input{flex:1;min-width:0;background:var(--raise);border:1px solid transparent;border-radius:16px;padding:16px 18px;outline:0;resize:none;height:56px;font-size:16px}
+  #input:focus{border-color:rgba(225,29,72,.5)}
+  #input::placeholder{color:var(--dim)}
+  #mic{width:58px;height:58px;border-radius:50%;border:0;background:var(--red);color:#fff;flex:none;display:grid;place-items:center;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .12s,box-shadow .15s}
+  #mic svg{width:24px;height:24px}
+  #mic.pressed{transform:scale(1.08)}
+  #mic.live{animation:pulse 1.2s ease-in-out infinite}
+  #mic:disabled{opacity:.5}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(225,29,72,.6)}50%{box-shadow:0 0 0 14px rgba(225,29,72,0)}}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---------- Smaller screens ---------- */
+  @media(max-width:1280px){
+    .app{grid-template-columns:260px minmax(0,1fr);padding:24px;gap:22px}
+    #chat{display:none}
+    body.chatview #main{display:none}
+    body.chatview #chat{display:flex}
+    h1{font-size:30px}
+  }
   @media(max-width:860px){
-    header{gap:8px;padding:0 8px}
-    .brand i,#state{display:none}
-    nav{flex:1;justify-content:space-between}
-    nav button{padding:0 3px;font-size:11px}
-    nav button.active::before{content:""}
-    .navbtn{padding:6px 8px}
-    main{padding:14px}
+    body{overflow:auto}
+    .app{display:flex;flex-direction:column;height:100dvh;padding:12px 14px calc(12px + env(safe-area-inset-bottom));gap:12px}
+    #side{flex:none;padding:14px 16px;border-radius:18px}
+    .logo{font-size:24px}
+    .tag{margin-top:2px;font-size:13px}
+    #menu{flex-direction:row;margin-top:12px;overflow-x:auto;gap:2px;margin-inline:-6px;padding-bottom:2px;scrollbar-width:none}
+    #menu::-webkit-scrollbar{display:none}
+    #menu button{padding:9px 13px;font-size:15px;white-space:nowrap;flex:none}
+    #menu button.on::before{left:12px;right:12px;top:auto;bottom:0;width:auto;height:3px}
+    .foot{display:none}
+    #main{flex:1;min-height:0;padding:0 0 12px}
+    .top{flex-direction:column;gap:10px}
+    h1{font-size:26px}
+    .sub{font-size:14px}
+    .markets{grid-template-columns:1fr}
+    .card{padding:18px 18px;border-radius:18px}
+    .price b{font-size:38px}
+    .sug{grid-template-columns:1fr;gap:12px}
+    .sug h3{font-size:24px}
+    #chat{flex:1;min-height:0;padding:16px;border-radius:18px}
+    .msg{font-size:15px}
+    .list{grid-template-columns:1fr}
   }
 </style>
 </head>
 <body>
-<canvas id="scene" aria-hidden="true"></canvas>
-<header>
-  <div class="brand">REN<i> // dashboard</i></div>
-  <nav id="nav"></nav>
-  <span class="spacer"></span>
-  <div id="state">connecting…</div>
-  <a href="/terminal" class="navbtn" title="Talk to Ren, run commands">&gt;_ Terminal</a>
-  <!-- Voice controls live in the terminal; voice.js still needs these to speak the briefing. -->
-  <span hidden><button id="mic"></button><span id="miclabel"></span><button id="mute"></button><select id="voice"></select><button id="send"></button></span>
-</header>
-<main>
-  <div class="page home" data-page="home">
-    <pre class="banner" aria-label="REN">
- ____  _____ _   _
-|  _ \| ____| \ | |
-| |_) |  _| |  \| |
-|  _ <| |___| |\  |
-|_| \_\_____|_| \_|</pre>
-    <h2 id="hello">Hello, Yorn.</h2>
-    <small id="today"></small>
-    <div class="sysgrid">
-      <div class="card"><small>scanner</small><b id="s-scan">—</b></div>
-      <div class="card"><small>pending</small><b id="s-pending">0</b></div>
-      <div class="card"><small>open trades</small><b id="s-open">0</b></div>
-      <div class="card"><small>due tasks</small><b id="s-due">0</b></div>
+<div class="app">
+  <aside id="side" class="panel">
+    <div class="logo">RE<b>N</b></div>
+    <div class="tag" id="tag">Personal assistant · online</div>
+    <nav id="menu" aria-label="Sections"></nav>
+    <div class="foot"><i class="led" id="led"></i><span id="foot">Pulse running · 15m/1H/4H</span></div>
+  </aside>
+
+  <main id="main">
+    <div class="view" data-view="overview">
+      <div class="top">
+        <div><h1 id="hello">Hello, Yorn</h1><div class="sub" id="subline"></div></div>
+        <span class="pill quiet" id="badge">Checking…</span>
+      </div>
+      <div class="markets" id="markets"></div>
+      <div class="card" id="suggest"></div>
+      <div class="card" id="due" hidden></div>
     </div>
-    <div class="row"><button class="primary" id="brief">Brief me</button><a class="navbtn" href="/terminal">Talk to Ren</a></div>
-    <div class="card text" id="briefcard" hidden></div>
-  </div>
-  <div class="page" data-page="trading" hidden>
-    <div class="head"><h1>Trading</h1><button class="primary" id="scan">Scan markets</button></div>
-    <div class="grid" id="markets"></div>
-    <div class="card out" id="analysis" hidden></div>
-    <div class="tabs" id="tabs"></div>
-    <div id="setups" class="grid"></div>
-    <small id="record"></small>
-  </div>
-  <div class="page" data-page="tasks" hidden><h1>Tasks</h1><div class="grid" id="tasks"></div></div>
-  <div class="page" data-page="news" hidden><h1>News and opportunities</h1><div id="news" class="page"></div></div>
-  <div id="notice" class="page"></div>
-</main>
+
+    <div class="view" data-view="trades" hidden>
+      <div class="top"><div><h1>Trade suggestions</h1><div class="sub">Ren suggests. You decide.</div></div>
+        <button class="ghost" id="scan">Scan now</button></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="list" id="setups"></div>
+    </div>
+
+    <div class="view" data-view="journal" hidden>
+      <div class="top"><div><h1>Journal</h1><div class="sub">What Ren has learned from its own trades</div></div></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="card"><h2>Findings</h2><ul class="plain" id="findings"></ul></div>
+      <div class="card"><h2>Closed trades</h2><div class="scroll" id="closed"></div></div>
+    </div>
+
+    <div class="view" data-view="news" hidden>
+      <div class="top"><div><h1>News</h1><div class="sub">Daily watches Ren keeps for you</div></div></div>
+      <div class="list" id="news"></div>
+    </div>
+
+    <div class="view" data-view="memory" hidden>
+      <div class="top"><div><h1>Memory</h1><div class="sub">What Ren has saved about you</div></div></div>
+      <div class="card"><ul class="plain" id="facts"></ul></div>
+    </div>
+
+    <div class="view" data-view="settings" hidden>
+      <div class="top"><div><h1>Settings</h1><div class="sub">Voice, brain and tools</div></div></div>
+      <div class="card set">
+        <label>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
+        <label>Voice <select id="voice"></select></label>
+        <label>Brain <span id="brain" style="color:var(--ink)">—</span></label>
+        <div class="row">
+          <a class="ghost" href="/terminal" style="text-decoration:none">Open terminal</a>
+          <button class="ghost" id="wipe" type="button">Clear chat history</button>
+        </div>
+        <div id="notice"></div>
+      </div>
+    </div>
+  </main>
+
+  <aside id="chat" class="panel">
+    <h2>Chat · Ren</h2>
+    <div id="log" aria-live="polite"></div>
+    <form class="compose" id="form" autocomplete="off">
+      <textarea id="input" rows="1" placeholder="Talk to Ren..." aria-label="Message to Ren" enterkeyhint="send"></textarea>
+      <button type="button" id="mic" aria-label="Hold to talk to Ren">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span class="sr" id="miclabel">Hold to talk</span>
+      </button>
+      <button type="submit" id="send" hidden>Send</button>
+    </form>
+  </aside>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Escape first, then turn web addresses into links.
 const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
-const price = v => Number.isFinite(Number(v)) ? Number(v).toFixed(Number(v) > 100 ? 2 : 5) : '—';
-const TABS = {
-  Pending: ['pending_approval'],
-  Live: ['open', 'approved'],
-  History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected']
-};
-const VIEWS = { home: 'Home', trading: 'Trading', tasks: 'Tasks', news: 'News' };
-let assets = [], open = [], trades = [], tasks = [], watches = [], stats = null;
-let tab = null, view = 'home', busy = 0, scanning = false, online = true;
 
-async function api(url, method = 'GET') {
-  const r = await fetch(url, { method });
+const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings']];
+const TABS = { Pending: ['pending_approval'], Live: ['open', 'approved'], History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
+const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD' };
+
+let view = 'overview', tab = 'Pending', assets = [], open = {}, charts = {}, trades = [], tasks = [], watches = [];
+let scanning = false, online = true, busy = false, review = null, facts = [];
+
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error || d.message || 'Request failed');
   return d;
 }
 
-// Technical detail stays in the terminal and browser console.
-function problem(what, e) {
-  console.error(what, e);
-  $('notice').textContent = '! ' + what + ' The terminal has the details.';
-}
+// Technical detail stays in the terminal and the browser console.
+function problem(what, e) { console.error(what, e); $('notice').textContent = what + ' The terminal has the details.'; }
 
-function status() {
-  $('state').textContent = !online ? 'offline' : scanning ? 'scanning…' : busy ? 'working…' : 'online';
-  $('scan').disabled = scanning;
+// ---------- Navigation ----------
+const wide = () => matchMedia('(min-width: 1281px)').matches;
+function renderMenu() {
+  const pending = trades.filter(t => t.status === 'pending_approval').length;
+  $('menu').innerHTML = VIEWS.map(([k, label]) =>
+    '<button data-go="' + k + '" class="' + (k === view ? 'on' : '') + '">' + label + (k === 'trades' && pending ? '<i>' + pending + '</i>' : '') + '</button>').join('');
 }
-
-function show(next) {
+function go(next) {
   view = next;
-  document.querySelectorAll('[data-page]').forEach(p => p.hidden = p.dataset.page !== view);
-  renderNav();
+  document.body.classList.toggle('chatview', next === 'chat');
+  document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.dataset.view !== (next === 'chat' ? 'overview' : next));
+  renderMenu();
+  if (next === 'chat') { if (wide()) $('input').focus(); scrollLog(); }
+  if (next === 'journal') loadJournal();
+  if (next === 'memory') loadMemory();
+  if (next === 'settings') loadSettings();
+  $('main').scrollTop = 0;
+}
+$('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
+addEventListener('resize', () => { if (view === 'chat' && wide()) go('overview'); });
+
+// ---------- Formatting ----------
+const decimals = sym => (sym === 'XAU/USD' ? 1 : 5);
+const fmt = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: decimals(sym), maximumFractionDigits: decimals(sym) });
+const fmtLevel = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: sym === 'XAU/USD' ? 2 : 5, maximumFractionDigits: sym === 'XAU/USD' ? 2 : 5 });
+const ctx = t => { try { return JSON.parse(t.context || '{}'); } catch (e) { return {}; } };
+const rr = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk ? Math.abs(t.take_profit - t.entry) / risk : 0; };
+
+function nairobi() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'long', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { weekday: p.weekday, minutes: (Number(p.hour) % 24) * 60 + Number(p.minute), hour: Number(p.hour) % 24 };
+}
+function rolloverText() {
+  const { minutes } = nairobi();
+  if (minutes >= 45 && minutes < 120) return 'rollover now';
+  const left = (45 - minutes + 1440) % 1440;
+  return 'rollover in ' + (left >= 60 ? Math.round(left / 60) + 'h' : left + 'm');
 }
 
-function renderNav() {
-  const count = {
-    trading: trades.filter(t => t.status === 'pending_approval').length,
-    tasks: tasks.filter(t => t.overdue).length
-  };
-  $('nav').innerHTML = Object.entries(VIEWS).map(([k, label]) =>
-    '<button data-view="' + k + '" class="' + (k === view ? 'active' : '') + '">' + label + (count[k] ? '<b>' + count[k] + '</b>' : '') + '</button>').join('');
+// ---------- Overview ----------
+function chartSvg(c, sym) {
+  if (!c || !c.closes?.length) return '<div class="empty">No price data right now.</div>';
+  const W = 400, H = 170, pad = 10, o = c.overlay;
+  const vals = [...c.closes];
+  if (o) vals.push(o.high, o.low, o.liquidity);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const y = v => pad + (1 - (v - lo) / span) * (H - 2 * pad);
+  const x = i => (i / (c.closes.length - 1)) * W;
+  const points = c.closes.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  let layer = '';
+  if (o) {
+    const supply = o.type === 'supply', col = supply ? '225,29,72' : '34,197,94';
+    layer = '<rect x="0" y="' + y(o.high).toFixed(1) + '" width="' + W + '" height="' + Math.max(6, y(o.low) - y(o.high)).toFixed(1) + '" fill="rgba(' + col + ',.16)"/>'
+      + '<text x="8" y="' + (y(o.high) + 14).toFixed(1) + '" style="fill:rgb(' + col + ')">' + (supply ? 'SUPPLY' : 'DEMAND') + ' · ' + esc(o.tf.toUpperCase()) + '</text>'
+      + '<line x1="0" x2="' + W * 0.75 + '" y1="' + y(o.liquidity).toFixed(1) + '" y2="' + y(o.liquidity).toFixed(1) + '" stroke="#ff4d6d" stroke-dasharray="4 4"/>'
+      + '<text x="' + (W * 0.5) + '" y="' + (y(o.liquidity) - 5).toFixed(1) + '">' + esc(o.liquidityKind) + '</text>';
+  }
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(SHORT[sym] || sym) + ' hourly price">'
+    + layer + '<polyline fill="none" stroke="#f3f3f6" stroke-width="1.8" stroke-linejoin="round" points="' + points + '"/></svg>';
 }
 
-const empty = text => '<div class="empty" style="grid-column:1/-1">' + text + '</div>';
-const card = (body, attrs, label) => '<div class="card">' + body + '<div class="row"><button ' + attrs + '>' + label + '</button></div></div>';
+function renderOverview() {
+  const { weekday, hour } = nairobi();
+  $('hello').textContent = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') + ', Yorn';
+  const names = assets.map(a => (SHORT[a.symbol] || a.name).replace(/^./, c => c) ).map(n => n === 'GOLD' ? 'Gold' : n);
+  $('subline').textContent = weekday + ' · ' + (names.join(' and ') || 'Markets') + ' watched · ' + rolloverText();
 
-function render() {
-  renderNav();
-  $('s-scan').textContent = scanning ? 'scanning' : 'idle';
-  $('s-pending').textContent = trades.filter(t => t.status === 'pending_approval').length;
-  $('s-open').textContent = trades.filter(t => ['open', 'approved'].includes(t.status)).length;
-  $('s-due').textContent = tasks.filter(t => t.overdue).length;
+  const pending = trades.filter(t => t.status === 'pending_approval');
+  const live = trades.filter(t => ['approved', 'open'].includes(t.status));
+  const badge = $('badge');
+  if (pending.length) { const g = ctx(pending[0]).grade || 'A+'; badge.textContent = g + ' setup found'; badge.className = 'pill'; }
+  else if (live.length) { badge.textContent = 'Trade live'; badge.className = 'pill'; }
+  else { badge.textContent = 'No setups · quiet'; badge.className = 'pill quiet'; }
 
-  $('markets').innerHTML = assets.map((a, i) =>
-    '<div class="card market"><div><b>' + esc(a.name) + '</b><small><i class="led ' + (open[i] ? 'on' : '') + '"></i>' + (open[i] ? 'open' : 'closed') +
-    '</small></div><button data-analyze="' + i + '">Analyze</button></div>').join('');
+  $('markets').innerHTML = assets.map(a => {
+    const c = charts[a.symbol];
+    const up = c && c.changePct >= 0;
+    return '<div class="card market"><h2>' + esc(SHORT[a.symbol] || a.name) + ' · 1H</h2>'
+      + '<div class="price"><b>' + (c ? fmt(c.price, a.symbol) : '—') + '</b>'
+      + (c ? '<span class="' + (up ? 'up' : 'down') + '">' + (up ? '+' : '') + c.changePct.toFixed(2) + '%</span>' : '') + '</div>'
+      + (open[a.symbol] === false ? '<div class="closed">Market closed</div>' : '')
+      + chartSvg(c, a.symbol) + '</div>';
+  }).join('');
 
+  const t = pending[0] || live[0];
+  if (!t) {
+    $('suggest').innerHTML = '<h2>Ren suggestion</h2><p class="empty">Nothing to approve right now. Ren checks Gold and EURUSD every 15 minutes and speaks up only when a setup passes every rule.</p>';
+  } else {
+    const c = ctx(t), isPending = t.status === 'pending_approval';
+    const conf = c.confidence ? ' · confidence ' + c.confidence + '%' : '';
+    $('suggest').innerHTML = '<h2>Ren suggestion · ' + (isPending ? 'awaiting your approval' : 'live trade') + '</h2>'
+      + '<div class="sug"><div><h3><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span> ' + esc(SHORT[t.symbol] || t.name) + conf + '</h3>'
+      + '<p>' + esc(c.summary || (c.confirmations || []).join(' + ') || '') + '</p>'
+      + (isPending ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button>'
+        + '<button class="link" data-act="reject" data-id="' + t.id + '">Reject</button><button class="link" data-why="' + t.id + '">Ask Ren why</button></div>'
+        : '<div class="actions"><button class="link" data-why="' + t.id + '">Ask Ren how it is doing</button></div>')
+      + '</div><div class="rows"><div>Entry <span>' + fmtLevel(t.entry, t.symbol) + '</span></div>'
+      + '<div>Stop <span class="r">' + fmtLevel(t.stop_loss, t.symbol) + '</span></div>'
+      + '<div>TP <span class="g">' + fmtLevel(t.take_profit, t.symbol) + '</span></div>'
+      + '<div>Risk : Reward <span>1 : ' + (Math.round(rr(t) * 10) / 10) + '</span></div></div></div>';
+  }
+
+  const dueList = tasks.slice(0, 5);
+  $('due').hidden = !dueList.length;
+  $('due').innerHTML = dueList.length ? '<h2>Reminders</h2><ul class="plain">' + dueList.map(r =>
+    '<li><div>' + esc(r.title) + '<span class="meta">' + (r.overdue ? 'overdue · ' : 'due ') + esc(r.due) + '</span></div><button class="link" data-done="' + r.id + '">Done</button></li>').join('') + '</ul>' : '';
+}
+
+// ---------- Trades ----------
+function renderTrades() {
   $('tabs').innerHTML = Object.keys(TABS).map(k =>
-    '<button data-tab="' + k + '" class="' + (k === tab ? 'active' : '') + '">' + k + ' ' + trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
-  $('setups').hidden = !tab;
-  const list = tab ? trades.filter(t => TABS[tab].includes(t.status)).slice(0, 20) : [];
-  $('setups').innerHTML = !tab ? '' : list.length ? list.map(t =>
-    '<div class="card"><div class="top"><span>' + esc(t.name) + '</span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span></div>' +
-    '<div class="levels"><div><small>entry</small>' + price(t.entry) + '</div><div><small>stop</small>' + price(t.stop_loss) + '</div><div><small>target</small>' + price(t.take_profit) + '</div></div>' +
-    (t.status === 'pending_approval'
-      ? '<div class="row"><button class="primary" data-id="' + t.id + '" data-act="approve">Approve</button><button data-id="' + t.id + '" data-act="reject">Reject</button></div>'
-      : '<small>' + esc(String(t.status).replace(/_/g, ' ')) + '</small>') +
-    '</div>').join('') : empty('no ' + tab.toLowerCase() + ' setups.');
-
-  const done = stats ? ['1:2', '1:3'].filter(r => stats[r].total) : [];
-  $('record').textContent = done.length ? 'win rate: ' + done.map(r => r + ' ' + stats[r].winRate + ' of ' + stats[r].total).join(', ') : '';
-
-  $('tasks').innerHTML = tasks.length ? tasks.map(r => card(
-    '<b>' + esc(r.title) + '</b><small class="' + (r.overdue ? 'SELL' : '') + '">' + (r.overdue ? 'overdue: ' : 'due ') + esc(r.due) + '</small>',
-    'data-done="' + r.id + '"', 'Done')).join('') : empty('no deadlines. tell Ren what is due, in the terminal.');
-
-  $('news').innerHTML = watches.length ? watches.map(w => card(
-    '<b>' + esc(w.topic) + '</b><small>' + esc(w.last_day ? 'updated ' + w.last_day : 'first briefing pending') + '</small><div class="text">' + link(w.result || '') + '</div>',
-    'data-unwatch="' + w.id + '"', 'Stop watching')).join('') : empty('nothing watched yet. in the terminal, say: "Every morning, check for developer jobs in Kenya."');
+    '<button data-tab="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + k + ' ' + trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
+  const list = trades.filter(t => TABS[tab].includes(t.status)).slice(0, 30);
+  $('setups').innerHTML = list.length ? list.map(t => {
+    const c = ctx(t);
+    return '<div class="card"><div class="tr"><span>' + esc(SHORT[t.symbol] || t.name) + (c.grade ? ' · ' + esc(c.grade) : '') + '</span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span></div>'
+      + '<div class="levels"><div><small>Entry</small>' + fmtLevel(t.entry, t.symbol) + '</div><div><small>Stop</small>' + fmtLevel(t.stop_loss, t.symbol) + '</div><div><small>Target</small>' + fmtLevel(t.take_profit, t.symbol) + '</div></div>'
+      + (t.status === 'pending_approval'
+        ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="link" data-act="reject" data-id="' + t.id + '">Reject</button><button class="link" data-why="' + t.id + '">Ask Ren why</button></div>'
+        : '<span class="meta">' + esc(String(t.status).replace(/_/g, ' ')) + '</span>') + '</div>';
+  }).join('') : '<div class="empty">No ' + tab.toLowerCase() + ' setups.</div>';
 }
 
-async function load() {
+// ---------- Journal, news, memory, settings ----------
+async function loadJournal() {
   try {
-    const [t, r, w, s, st, m] = await Promise.all([
-      api('/api/trades'), api('/api/reminders'), api('/api/watches'), api('/api/stats'), api('/api/status'),
-      Promise.all(assets.map(a => api('/api/market-status/' + encodeURIComponent(a.symbol))))
-    ]);
-    trades = t; tasks = r; watches = w; stats = s; scanning = st.scanning; open = m.map(x => x.open); online = true;
-    render();
-  } catch (e) { online = false; console.error(e); }
-  status();
+    review = await api('/api/review');
+    const o = review.overall;
+    $('tiles').innerHTML = o ? [['Closed', review.closedTrades], ['Win rate', o.winRate + '%'], ['Average', o.averageR + 'R'], ['Taken / rejected', review.yourDecisions.approvedAndTaken + ' / ' + review.yourDecisions.rejected]]
+      .map(([k, v]) => '<div class="card"><h2>' + k + '</h2><b>' + esc(v) + '</b></div>').join('')
+      : '<div class="card"><h2>Closed</h2><b>0</b></div>';
+    $('findings').innerHTML = (review.findings || [review.message]).map(f => '<li>' + esc(f) + '</li>').join('') + '<li class="meta">' + esc(review.note || '') + '</li>';
+  } catch (e) { problem('I could not load the journal.', e); }
+  const done = trades.filter(t => ['hit_tp', 'hit_sl'].includes(t.status)).slice(0, 25);
+  $('closed').innerHTML = done.length ? '<table><thead><tr><th>Market</th><th>Side</th><th>Result</th><th>R</th></tr></thead><tbody>' + done.map(t =>
+    '<tr><td>' + esc(SHORT[t.symbol] || t.name) + '</td><td>' + esc(t.direction) + '</td><td class="' + (t.status === 'hit_tp' ? 'up' : 'down') + '">' + (t.status === 'hit_tp' ? 'Target hit' : 'Stopped') + '</td><td>' + (t.status === 'hit_tp' ? '+' + (Math.round(rr(t) * 10) / 10) : '-1') + '</td></tr>').join('') + '</tbody></table>'
+    : '<p class="empty">No closed trades yet.</p>';
 }
 
-async function analyze(i) {
-  const a = assets[i], box = $('analysis');
-  box.hidden = false;
-  box.textContent = 'reading ' + a.name + ' on 4h / 1h / 15m …';
-  busy++; status();
+function renderNews() {
+  $('news').innerHTML = watches.length ? watches.map(w =>
+    '<div class="card"><div class="tr"><span>' + esc(w.topic) + '</span></div><span class="meta">' + esc(w.last_day ? 'updated ' + w.last_day : 'first briefing pending') + '</span>'
+    + '<p style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere">' + link(w.result || '') + '</p>'
+    + '<div class="actions"><button class="link" data-unwatch="' + w.id + '">Stop watching</button></div></div>').join('')
+    : '<div class="empty">Nothing watched yet. Tell Ren: "Every morning, check for developer jobs in Kenya."</div>';
+}
+
+async function loadMemory() {
+  try { facts = await api('/api/memory'); } catch (e) { return problem('I could not load memory.', e); }
+  $('facts').innerHTML = facts.length ? facts.map(f =>
+    '<li><span style="overflow-wrap:anywhere">' + esc(f.content) + '</span><button class="link" data-forget="' + f.id + '">Forget</button></li>').join('')
+    : '<li class="meta">Ren has not saved anything yet.</li>';
+}
+
+async function loadSettings() {
+  try { const s = await api('/api/status'); $('brain').textContent = (s.ai?.provider || 'not used yet') + (s.ai?.fallbackReady ? ' · Gemini backup ready' : ' · no Gemini backup'); } catch (e) {}
+}
+
+// ---------- Chat ----------
+const scrollLog = () => { $('log').scrollTop = $('log').scrollHeight; };
+function addMsg(text, who, wait) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who + (wait ? ' wait' : '');
+  d.innerHTML = link(text);
+  $('log').append(d);
+  scrollLog();
+  return d;
+}
+// voice.js calls these.
+function say(html) { addMsg(String(html).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), 'ren'); }
+async function command(text) {
+  text = String(text).trim();
+  if (!text || busy) return;
+  busy = true; $('send').disabled = true;
+  addMsg(text, 'user');
+  const el = addMsg('…', 'ren', true);
   try {
-    const r = await fetch('/api/analyze/' + encodeURIComponent(a.symbol) + '/' + encodeURIComponent(a.name), { method: 'POST' });
-    const d = await r.json();
-    box.textContent = d.text || d.message || 'No answer.';
+    const r = await api('/api/chat', 'POST', { message: text });
+    if (r.cleared) $('log').replaceChildren();
+    if (r.cleared) addMsg(r.reply, 'ren'); else { el.className = 'msg ren'; el.innerHTML = link(r.reply); }
+    window.speak?.(r.reply);
+    load();
   } catch (e) {
     console.error(e);
-    box.textContent = 'the analysis failed. the terminal has the details.';
+    el.className = 'msg ren';
+    el.textContent = 'My apologies, Yorn. I could not reach my brain just now. The terminal has the details.';
   }
-  busy--; status(); load();
+  busy = false; $('send').disabled = false;
+  scrollLog();
 }
+$('form').onsubmit = e => { e.preventDefault(); const t = $('input').value; $('input').value = ''; command(t); };
+$('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } };
 
-const day = () => new Date().toLocaleDateString('en-CA');
-let unheard = '';
-
-// Browsers only allow speech after a click or key press on the page.
-function speakWhenAllowed(text) {
-  if (navigator.userActivation?.hasBeenActive) return window.speak?.(text);
-  unheard = text;
+// ---------- Data ----------
+async function loadCharts() {
+  await Promise.all(assets.map(async a => { try { charts[a.symbol] = await api('/api/chart/' + encodeURIComponent(a.symbol)); } catch (e) { console.error(e); } }));
+  renderOverview();
 }
-['pointerup', 'keyup'].forEach(name => addEventListener(name, e => {
-  if (unheard && !e.target.closest('#brief')) window.speak?.(unheard);
-  unheard = '';
-}));
-
-async function brief(aloudNow) {
+async function load() {
   try {
-    const { text } = await api('/api/briefing');
-    $('briefcard').textContent = text;
-    $('briefcard').hidden = false;
-    if (aloudNow) window.speak?.(text); else speakWhenAllowed(text);
-    try { localStorage.setItem('ren-briefed', day()); } catch (e) {}
-  } catch (e) { problem('I could not prepare your briefing.', e); }
+    const [t, r, w, st, m] = await Promise.all([
+      api('/api/trades'), api('/api/reminders'), api('/api/watches'), api('/api/status'),
+      Promise.all(assets.map(a => api('/api/market-status/' + encodeURIComponent(a.symbol))))
+    ]);
+    trades = t; tasks = r; watches = w; scanning = st.scanning; online = true;
+    assets.forEach((a, i) => { open[a.symbol] = m[i].open; });
+  } catch (e) { online = false; console.error(e); }
+  $('led').className = 'led ' + (!online ? '' : scanning ? 'busy' : 'on');
+  $('foot').textContent = !online ? 'Pulse offline' : scanning ? 'Pulse scanning… · 15m/1H/4H' : 'Pulse running · 15m/1H/4H';
+  $('tag').textContent = 'Personal assistant · ' + (online ? 'online' : 'offline');
+  renderMenu(); renderOverview(); renderTrades(); renderNews();
 }
 
-// The first visit each morning gets the briefing without asking.
-function morningCheck() {
-  const hour = new Date().getHours();
-  let seen = '';
-  try { seen = localStorage.getItem('ren-briefed'); } catch (e) {}
-  if (hour >= 5 && hour < 12 && seen !== day() && !document.hidden) { show('home'); brief(false); }
-}
-
-function hello() {
-  const hour = new Date().getHours();
-  $('hello').textContent = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') + ', Yorn.';
-  $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-}
-
-$('brief').onclick = () => { unheard = ''; brief(true); };
-$('nav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) show(b.dataset.view); };
-$('scan').onclick = async () => {
-  try { await api('/api/scan', 'POST'); scanning = true; status(); } catch (e) { problem('The scan did not start.', e); }
-};
-document.querySelector('main').onclick = async e => {
+// ---------- Actions ----------
+document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
-  const { tab: next, analyze: which, id, act, done, unwatch } = b.dataset;
-  if (next) { tab = tab === next ? null : next; return render(); }
-  if (which !== undefined) return busy ? null : analyze(which);
-  const url = id ? '/api/trades/' + id + '/' + act : done ? '/api/reminders/' + done : unwatch ? '/api/watches/' + unwatch : null;
+  const d = b.dataset;
+  if (d.tab) { tab = d.tab; return renderTrades(); }
+  if (d.why) {
+    const t = trades.find(x => x.id === Number(d.why));
+    go('chat');
+    return command('Explain why you suggested the ' + (t ? t.direction.toLowerCase() + ' on ' + t.name : 'trade') + '. Where could it be wrong?');
+  }
+  const url = d.act ? '/api/trades/' + d.id + '/' + d.act : d.done ? '/api/reminders/' + d.done : d.unwatch ? '/api/watches/' + d.unwatch : d.forget ? '/api/memory/' + d.forget : null;
   if (!url) return;
   b.disabled = true;
-  try { await api(url, id ? 'POST' : 'DELETE'); } catch (err) { problem('That did not work.', err); }
+  try { await api(url, d.act ? 'POST' : 'DELETE'); } catch (err) { problem('That did not work.', err); }
+  if (d.forget) loadMemory();
   load();
-};
+});
+$('scan').onclick = async () => { try { await api('/api/scan', 'POST'); scanning = true; load(); } catch (e) { problem('The scan did not start.', e); } };
+$('wipe').onclick = async () => { try { await api('/api/history', 'DELETE'); $('log').replaceChildren(); $('notice').textContent = 'Chat history cleared. Saved facts remain.'; } catch (e) { problem('I could not clear the history.', e); } };
+
+// The first visit each morning gets the briefing without asking.
+const day = () => new Date().toLocaleDateString('en-CA');
+async function morning() {
+  let seen = '';
+  try { seen = localStorage.getItem('ren-briefed'); } catch (e) {}
+  if (nairobi().hour < 5 || nairobi().hour >= 12 || seen === day() || document.hidden) return;
+  try {
+    const { text } = await api('/api/briefing');
+    addMsg(text, 'ren');
+    try { localStorage.setItem('ren-briefed', day()); } catch (e) {}
+    if (navigator.userActivation?.hasBeenActive) window.speak?.(text);
+  } catch (e) { console.error(e); }
+}
 
 (async () => {
-  hello();
-  show('home');
-  try { assets = await api('/api/watchlist'); } catch (e) { problem('I could not load everything.', e); }
+  go('overview');
+  try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
+  try { (await api('/api/history')).forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ren')); } catch (e) { console.error(e); }
   await load();
-  morningCheck();
+  loadCharts();
+  morning();
   setInterval(load, 10000);
-  setInterval(() => { hello(); morningCheck(); }, 60000);
+  setInterval(loadCharts, 60000);
 })();
 </script>
 <script src="/voice.js"></script>
-<script src="/scene.js"></script>
 </body>
 </html>

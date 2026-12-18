@@ -27,6 +27,7 @@ const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { buildBriefing } = require('./briefing');
 const { chat } = require('./assistant');
+const { getCandles } = require('./indicators');
 const { transcribe, speech, aiStatus } = require('./groq');
 const reminders = require('./reminders');
 const watches = require('./watches');
@@ -95,6 +96,27 @@ app.get('/api/log', (req, res) => {
 });
 app.get('/terminal', (req, res) => res.sendFile(path.join(__dirname, 'public', 'terminal.html')));
 app.get('/api/review', (req, res) => res.json(require('./learning').reviewPerformance()));
+// Last 48 hourly closes for a market, with the zone and liquidity of its latest setup if there is one.
+app.get('/api/chart/:symbol', async (req, res) => {
+  try {
+    const symbol = req.params.symbol;
+    const candles = await getCandles(symbol, '1h', 200);
+    const closes = candles.slice(-48).map(c => c.close);
+    const back = candles.length > 25 ? candles[candles.length - 25].close : closes[0];
+    const last = candles.at(-1).close;
+    const trade = db.prepare("SELECT context FROM trades WHERE symbol = ? AND status IN ('pending_approval', 'approved', 'open') ORDER BY id DESC LIMIT 1").get(symbol);
+    let overlay = null;
+    try { overlay = JSON.parse(trade?.context || '{}').overlay || null; } catch (e) {}
+    res.json({ closes, price: last, changePct: ((last - back) / back) * 100, overlay });
+  } catch (err) {
+    console.error(`Chart error for ${req.params.symbol}: ${err.message}`);
+    res.status(502).json({ error: 'No chart data right now' });
+  }
+});
+
+app.get('/api/memory', (req, res) => res.json(memory.listFacts()));
+app.delete('/api/memory/:id', (req, res) => res.json(memory.forget(req.params.id)));
+
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', (req, res) => res.json(getPerformanceStats()));
 app.get('/api/status', (req, res) => res.json({ scanning: isScanning(), ai: aiStatus() }));
