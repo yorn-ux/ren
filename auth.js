@@ -110,10 +110,12 @@ function userFromRequest(req) {
   return publicUser(row);
 }
 
+// On a public site the cookie is only sent over HTTPS.
+const secure = () => (process.env.PUBLIC_HOST || process.env.RENDER_EXTERNAL_HOSTNAME ? '; Secure' : '');
 const setCookie = (res, token) =>
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}`);
+  res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure()}`);
 const clearCookie = res =>
-  res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+  res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure()}`);
 
 function logout(req) {
   const token = readCookie(req);

@@ -26,6 +26,7 @@
   <div class="logo">RE<b>N</b></div>
   <p id="intro">Sign in to continue.</p>
   <label id="nameRow" hidden>Your name<input id="name" autocomplete="name" maxlength="40"></label>
+  <label id="keyRow" hidden>Setup key<input id="setupKey" type="password" autocomplete="off"></label>
   <label>Username<input id="username" autocomplete="username" autocapitalize="none" required></label>
   <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
   <div id="err" role="alert"></div>
@@ -39,7 +40,7 @@ fetch('/api/auth/state').then(r => r.json()).then(d => {
   setup = d.needsSetup;
   if (setup) {
     $('intro').textContent = 'Welcome. Create the first account. It becomes the admin and can add one more user.';
-    $('nameRow').hidden = false; $('go').textContent = 'Create account';
+    $('nameRow').hidden = false; $('keyRow').hidden = !d.needsKey; $('go').textContent = 'Create account';
     $('password').autocomplete = 'new-password';
     $('password').placeholder = 'At least 8 characters';
   }
@@ -47,7 +48,7 @@ fetch('/api/auth/state').then(r => r.json()).then(d => {
 $('f').onsubmit = async e => {
   e.preventDefault();
   $('go').disabled = true; $('err').textContent = '';
-  const body = { username: $('username').value.trim(), password: $('password').value, name: $('name').value.trim() };
+  const body = { username: $('username').value.trim(), password: $('password').value, name: $('name').value.trim(), setupKey: $('setupKey').value };
   try {
     const r = await fetch(setup ? '/api/auth/setup' : '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json();
