@@ -1,5 +1,7 @@
 // Ren as one assistant: a conversation with memory, using the other modules as tools.
 const db = require('./db');
+const fs = require('fs');
+const path = require('path');
 const memory = require('./memory');
 const { reviewPerformance } = require('./learning');
 const watchlist = require('./watchlist');
@@ -43,6 +45,8 @@ MEMORY:
 FOCUS: trading comes first, but help with anything: studies, code, work, business, clients, daily life.
 
 THINK AND ACT: for a bigger request, work out the steps, use your tools one after another, check the results make sense, then report the outcome. Do what your tools safely allow without asking; ask only when a detail you need is missing.
+
+PLAYBOOK: Yorn has written a liquidity-sweep playbook. Before you explain a setup, judge a trade idea, or answer a question about sweeps, zones, grading or filters, call strategy_notes and answer from it. Where the playbook and what your scanner currently does differ, say so plainly instead of pretending they match.
 
 LIVE TRADES: you always know which trades are live or waiting; they are listed in your instructions. When Yorn asks about a trade, how it is doing, or what to do with it, call live_trades first and answer from the current price and result. Never say you do not know about a trade that is listed. You manage nothing yourself: you report, advise, and Yorn decides.
 
@@ -91,6 +95,7 @@ const TOOLS = [
   tool('complete_reminder', 'Mark a reminder as done', { id: { type: 'number' } }),
   tool('add_watch', 'Search a topic every morning', { topic: { type: 'string' } }),
   tool('remove_watch', 'Stop a daily watch', { id: { type: 'number' } }),
+  tool('strategy_notes', 'Read Yorn\'s written liquidity-sweep playbook: definitions, sweep vs breakout, entry model, zone failure, grading, filters and the required suggestion format. Use it before explaining or judging a setup or a trading idea.'),
   tool('review_performance', 'Review Ren\'s own closed trade record by market, direction, zone type and session, to learn what is working'),
   tool('clear_history', 'Delete the whole saved chat history when Yorn asks to clear or wipe it. Saved facts are kept.'),
 ];
@@ -151,6 +156,7 @@ async function runTool(name, args) {
   if (name === 'complete_reminder') return reminders.completeReminder(args.id);
   if (name === 'add_watch') return watches.addWatch(args.topic);
   if (name === 'remove_watch') return watches.removeWatch(args.id);
+  if (name === 'strategy_notes') return { playbook: fs.readFileSync(path.join(__dirname, 'knowledge', 'liquidity-sweeps.md'), 'utf8') };
   if (name === 'review_performance') return reviewPerformance();
   if (name === 'clear_history') { memory.clearMessages(); return { cleared: true }; }
 
