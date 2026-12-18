@@ -43,10 +43,14 @@ async function getTradeRecommendation(symbol, name = symbol) {
   const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
   const mode = (getActiveMode() || { name: 'pulse' }).name.toLowerCase();
 
+  const summary = `Sweep of ${s.liquidity.kind} into a ${s.fresh ? 'fresh ' : ''}${s.zoneTf.toUpperCase()} ${s.zoneType === 'supply' ? 'supply' : 'demand'}${s.zoneKind === 'failed' ? ' (failed and flipped)' : ''}, ${s.tags.includes('bos_15m') ? '15m break of structure' : 'no 15m break yet'}, ${s.tags.includes('rejection') ? 'rejection at entry' : 'no clear rejection'}. Strategies: ${['liquidity sweep', 'S/D zone', s.tags.includes('bos_15m') && 'BOS', s.tags.includes('trendline') && 'trendline'].filter(Boolean).join(' + ')}.`;
+
   db.prepare(`INSERT INTO trades (symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`)
     .run(symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
-      JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R }));
+      JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
+        overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
+        summary }));
 
   const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.` : 'Nothing missing.';
   const text = [
