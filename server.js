@@ -109,7 +109,7 @@ app.post('/api/analyze/:symbol/:name', async (req, res) => {
   try {
     res.json(await getTradeRecommendation(symbol, name, true));
   } catch (err) {
-    console.error(`Error analyzing ${symbol}:`, err);
+    console.error(`Error analyzing ${symbol}: ${err.message}`);
     res.status(500).json({ hasSetup: false, error: 'Analysis failed' });
   }
 });
