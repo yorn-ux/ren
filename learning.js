@@ -41,17 +41,17 @@ function group(trades, keyOf) {
   return [...map].map(([name, list]) => ({ name, ...summarize(list) })).sort((a, b) => b.total - a.total);
 }
 
-function reviewPerformance() {
-  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE ?").all(`%${MARKER}%`)
+function reviewPerformance(uid) {
+  const closed = db.prepare("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?").all(uid, `%${MARKER}%`)
     .map(t => ({ ...t, ...parse(t) }));
-  const decisions = db.prepare("SELECT status, name FROM trades WHERE status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?").all(`%${MARKER}%`);
+  const decisions = db.prepare("SELECT status, name FROM trades WHERE user_id = ? AND status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?").all(uid, `%${MARKER}%`);
   const rejected = decisions.filter(d => d.status === 'rejected').length;
 
   const out = {
     closedTrades: closed.length,
     yourDecisions: { approvedAndTaken: decisions.length - rejected, rejected },
     enoughToLearnFrom: closed.length >= MIN_SAMPLE,
-    note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. Observations only: the rules change only when Yorn decides.`,
+    note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. Observations only: the rules change only when you decide.`,
   };
   if (!closed.length) return { ...out, message: 'No closed trades yet, so there is nothing to learn from.' };
 

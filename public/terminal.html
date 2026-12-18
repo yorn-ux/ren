@@ -103,6 +103,7 @@
   <span id="clock"></span>
 </footer>
 
+<script src="/guard.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -415,6 +416,7 @@ setInterval(refresh, 5000);
 
 // ---------- Boot ----------
 (async () => {
+  await window.renReady;
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Nairobi' }).format(new Date()));
   const lines = [
     'REN secure terminal  //  localhost only',
@@ -422,7 +424,7 @@ setInterval(refresh, 5000);
     '',
   ];
   for (const l of lines) print(l, 'sys');
-  await type(`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, Yorn. All systems are online.`);
+  await type(`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, ${window.REN_NAME || 'there'}. All systems are online.`);
   refresh(); pollLog();
   input.focus();
 })();
