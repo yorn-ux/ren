@@ -143,7 +143,7 @@ async function expireStalePending() {
 // since those were never actually taken and shouldn't affect the real,
 // acted-upon track record.
 function getPerformanceStats() {
-  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE '%m15-zone-entry%'").all();
+  const closed = db.prepare("SELECT * FROM trades WHERE status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'").all();
 
   const stats = { '1:2': { wins: 0, losses: 0 }, '1:3': { wins: 0, losses: 0 } };
 

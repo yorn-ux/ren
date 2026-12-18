@@ -5,7 +5,7 @@ const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
 
-const STRATEGY = 'm15-zone-entry';
+const STRATEGY = 'playbook-v2';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -22,7 +22,7 @@ async function getTradeRecommendation(symbol, name = symbol) {
 
   const s = await evaluateStrategies(symbol, name);
   const tick = ok => (ok ? 'yes' : 'no');
-  console.log(`${name}: 4h bias ${tick(s.checks.bias)} | 1h BOS ${tick(s.checks.bos)} | 1h trendline ${tick(s.checks.trendline)} | 15m zone ${tick(s.checks.zone)} | sweep ${tick(s.checks.sweep)}`);
+  console.log(`${name}: 4h bias ${tick(s.checks.bias)} | 1h/4h zone ${tick(s.checks.zone)} | 15m sweep ${tick(s.checks.sweep)} | confirmation ${tick(s.checks.confirm)} | 1:2 room ${tick(s.checks.rr)}`);
 
   if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
 
@@ -33,19 +33,39 @@ async function getTradeRecommendation(symbol, name = symbol) {
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
+  // One trade at a time: while one is approved or live, no new setups.
+  const live = db.prepare("SELECT name, direction FROM trades WHERE status IN ('approved', 'open') LIMIT 1").get();
+  if (live) {
+    const message = `A ${live.direction.toLowerCase()} on ${live.name} is already live. One trade at a time, so I am holding this ${name} setup back.`;
+    return { hasSetup: false, duplicateBlocked: true, message, text: message };
+  }
+
   const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
   const mode = (getActiveMode() || { name: 'pulse' }).name.toLowerCase();
 
   db.prepare(`INSERT INTO trades (symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`)
     .run(symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
-      JSON.stringify({ strategy: STRATEGY, confirmations: s.strategiesUsed }));
+      JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R }));
 
-  const text = `${s.direction} setup on ${name}. The 4h and 1h structure agree, the trendline is holding, price reacted at a 15m ${s.zoneType} zone (${s.zoneKind}), and liquidity was swept. `
-    + `Entry ${price(s.entry)}, stop ${price(s.stopLoss)}, target ${price(takeProfit)}, ratio ${s.ratio}. It awaits your approval.`;
+  const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.` : 'Nothing missing.';
+  const text = [
+    `Pair: ${name}   Direction: ${s.direction}   Confidence: ${s.confidence}% (${s.grade} rule-of-thumb, not a probability)   Grade: ${s.grade}`,
+    `Bias (4H): ${s.biasText}`,
+    `Zone (${s.zoneTf}): ${price(s.zoneLow)}-${price(s.zoneHigh)}, ${s.fresh ? 'fresh' : 'tested once'}, ${s.zoneKind}`,
+    `Liquidity swept: ${price(s.liquidity.price)}, ${s.liquidity.kind}, about ${s.liquidity.minutesAgo} minutes ago`,
+    `Confirmation (15m): ${s.confirmation}`,
+    `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,
+    `Strategies used: [${s.strategiesUsed.join(', ')}]`,
+    `Tags: ${s.tags.join(', ')}`,
+    `${missing} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
+    `What would invalidate: a close back beyond ${price(s.stopLoss)}, or a 4H close through the zone's far edge. Check the news calendar yourself; I have no news feed for this.`,
+    `Feed: Twelve Data candles (Binance for crypto).`,
+    'Awaiting Yorn approval.',
+  ].join('\n');
 
   return {
-    hasSetup: true, text, status: 'pending_approval', grade: 'A+', confidence: 'high',
+    hasSetup: true, text, status: 'pending_approval', grade: s.grade, confidence: s.confidence,
     strategiesUsed: s.strategiesUsed, direction: s.direction, entry: s.entry, stopLoss: s.stopLoss, takeProfit, ratio: s.ratio,
   };
 }
