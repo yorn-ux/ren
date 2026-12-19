@@ -28,7 +28,7 @@ async function checkOpenTrades() {
 
       if (newStatus) {
         await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
-        results.push({ id: trade.id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
+        results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
       }
     } catch (err) {
       console.log(`Failed checking ${trade.name}: ${err.message}`);
@@ -62,7 +62,7 @@ async function checkPendingOutcomes() {
 
       if (newStatus) {
         await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
-        results.push({ id: trade.id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
+        results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
       }
     } catch (err) {
       console.log(`Failed checking pending ${trade.name}: ${err.message}`);
@@ -116,6 +116,7 @@ async function expireStalePending() {
 
         expired.push({
           id: trade.id,
+          userId: trade.user_id,
           name: trade.name,
           symbol: trade.symbol,
           mode: trade.mode,

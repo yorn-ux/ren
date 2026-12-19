@@ -4,7 +4,8 @@ const watchlist = require('./watchlist');
 const reminders = require('./reminders');
 const watches = require('./watches');
 const { getMarketStatus } = require('./market_hours');
-const { notify } = require('./notify');
+const { notifyUser } = require('./push');
+const { listUsers } = require('./auth');
 
 const MORNING_HOUR = 7; // Nairobi time
 
@@ -65,12 +66,16 @@ async function buildBriefing(uid, name, now = new Date()) {
   ].join('\n\n');
 }
 
-async function announceMorning(now = new Date(), send = notify) {
+// Once a day, for each user, after 7am Nairobi time.
+async function announceMorning(now = new Date(), send = (uid, title, body) => notifyUser(uid, 'briefing', title, body, '/')) {
   if (nairobiNow(now).getUTCHours() < MORNING_HOUR) return;
   const day = today(now);
-  if ((await db.get("SELECT value FROM state WHERE key = 'announced'"))?.value === day) return;
-  await db.run("INSERT INTO state (key, value) VALUES ('announced', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", day);
-  send('Ren: good morning', 'Your briefing is ready.');
+  for (const user of await listUsers()) {
+    const key = `announced:${user.id}`;
+    if ((await db.get('SELECT value FROM state WHERE key = ?', key))?.value === day) continue;
+    await db.run('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, day);
+    await send(user.id, `Good morning, ${user.name}`, 'Your briefing is ready.');
+  }
 }
 
 function startMorning() {

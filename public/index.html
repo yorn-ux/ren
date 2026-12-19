@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0f">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0f">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ren">
 <title>Ren</title>
 <style>
   :root{--bg:#0b0b0f;--panel:#131318;--raise:#1a1a21;--line:rgba(255,255,255,.07);--ink:#f3f3f6;--dim:#8b8b97;
@@ -216,6 +223,12 @@
       </div>
 
       <div class="card set" style="margin-top:16px">
+        <h2>App and notifications</h2>
+        <div id="install"></div>
+        <div id="notif"></div>
+      </div>
+
+      <div class="card set" style="margin-top:16px">
         <h2>Account</h2>
         <label>Signed in as <span id="who" style="color:var(--ink)">—</span></label>
         <div class="row">
@@ -306,6 +319,9 @@ function go(next) {
   if (next === 'settings') loadSettings();
   $('main').scrollTop = 0;
 }
+// Tapping a notification opens Ren at /#trades and so on, whether or not it was already open.
+const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'memory', 'settings'].find(v => v === location.hash.slice(1));
+addEventListener('hashchange', () => { const v = hashView(); if (v) go(v); });
 $('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
 addEventListener('resize', () => { if (view === 'chat' && wide()) go('overview'); });
 
@@ -485,7 +501,7 @@ document.addEventListener('click', async e => {
     loadAdmin(); loadAccount();
   } catch (err) { $('adminmsg').textContent = err.message; }
 });
-$('signout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/login'; };
+$('signout').onclick = async () => { await dropDevice(); await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/login'; };
 $('pwform').onsubmit = async e => {
   e.preventDefault();
   try { await api('/api/auth/password', 'POST', { current: $('pwcur').value, next: $('pwnew').value }); $('pwmsg').textContent = 'Password changed. Other devices were signed out.'; e.target.reset(); }
@@ -497,8 +513,63 @@ $('userform').onsubmit = async e => {
   catch (err) { $('adminmsg').textContent = err.message; }
 };
 
+// ---- Install and notifications -------------------------------------------------
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const b64 = s => Uint8Array.from(atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const deviceName = () => (/android/i.test(navigator.userAgent) ? 'Android' : /windows/i.test(navigator.userAgent) ? 'Windows' : ios ? 'iPhone' : /mac/i.test(navigator.userAgent) ? 'Mac' : 'Browser') + (standalone ? ' app' : '');
+async function thisSub() {
+  if (!pushOK) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function dropDevice() {
+  try { const s = await thisSub(); if (s) { await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint }) }); await s.unsubscribe(); } } catch (e) {}
+}
+function renderInstall() {
+  const box = $('install');
+  if (standalone) box.innerHTML = '<div class="meta">Ren is installed on this device.</div>';
+  else if (window.renInstall) box.innerHTML = '<div class="row"><button class="ghost" id="doinstall" type="button">Install Ren as an app</button></div><div class="meta">Adds Ren to your home screen or Start menu with its own icon.</div>';
+  else box.innerHTML = '<div class="meta">' + (ios ? 'To install on iPhone: tap Share in Safari, then Add to Home Screen.' : 'To install: open the browser menu and choose Install app (or Add to Home screen).') + '</div>';
+  if ($('doinstall')) $('doinstall').onclick = async () => { window.renInstall.prompt(); await window.renInstall.userChoice; window.renInstall = null; renderInstall(); };
+}
+window.addEventListener('ren-install-ready', () => { if ($('install')) renderInstall(); });
+async function renderNotif() {
+  const box = $('notif');
+  if (!pushOK) { box.innerHTML = '<div class="meta">' + (ios && !standalone ? 'On iPhone, add Ren to the Home Screen first, then open it from there to turn on notifications.' : 'This browser does not support notifications.') + '</div>'; return; }
+  let info, mine;
+  try { info = await api('/api/push'); mine = await thisSub(); } catch (e) { return; }
+  const here = mine && info.devices.some(d => d.endpoint === mine.endpoint);
+  let h = '';
+  if (Notification.permission === 'denied') h += '<div class="meta">Notifications are blocked for this site. Allow them in the browser\'s site settings, then come back.</div>';
+  else if (!here) h += '<div class="row"><button class="ghost" id="pushon" type="button">Turn on notifications on this device</button></div>';
+  else h += '<div class="row"><button class="ghost" id="pushtest" type="button">Send a test</button><button class="ghost" id="pushoff" type="button">Turn off on this device</button></div>';
+  h += '<div class="rows" style="margin-top:10px">' + Object.entries(info.kinds).map(([k, label]) =>
+    '<div><span>' + esc(label) + '</span><span><input type="checkbox" aria-label="' + esc(label) + '" data-kind="' + k + '"' + (info.prefs[k] ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:#e11d48"></span></div>').join('') + '</div>';
+  if (info.devices.length) h += '<div class="meta" style="margin-top:8px">Devices: ' + info.devices.map(d => esc(d.label || 'Device')).join(', ') + '</div>';
+  h += '<div class="meta" id="pushmsg"></div>';
+  box.innerHTML = h;
+  const msg = t => { $('pushmsg').textContent = t; };
+  if ($('pushon')) $('pushon').onclick = async () => {
+    try {
+      if (await Notification.requestPermission() !== 'granted') return renderNotif();
+      const reg = await navigator.serviceWorker.ready;
+      const { publicKey } = await api('/api/push/key');
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(publicKey) });
+      await api('/api/push/subscribe', 'POST', { subscription: sub.toJSON(), label: deviceName() });
+      renderNotif();
+    } catch (e) { msg('Could not turn on notifications: ' + e.message); }
+  };
+  if ($('pushoff')) $('pushoff').onclick = async () => { await dropDevice(); renderNotif(); };
+  if ($('pushtest')) $('pushtest').onclick = async () => { const r = await api('/api/push/test', 'POST'); msg(r.sent ? 'Sent. It should appear in a moment.' : 'Nothing was sent. Check that notifications are on for this device.'); };
+  box.querySelectorAll('[data-kind]').forEach(c => c.onchange = () => api('/api/push/prefs', 'POST', { kind: c.dataset.kind, enabled: c.checked }).catch(e => msg(e.message)));
+}
+
 async function loadSettings() {
   loadAccount();
+  renderInstall();
+  renderNotif();
   try { const s = await api('/api/status'); $('brain').textContent = (s.ai?.provider || 'not used yet') + (s.ai?.fallbackReady ? ' · Gemini backup ready' : ' · no Gemini backup'); } catch (e) {}
 }
 
@@ -594,7 +665,7 @@ async function morning() {
 
 (async () => {
   await window.renReady;
-  go('overview');
+  go(hashView() || 'overview');
   try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
   try { (await api('/api/history')).forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ren')); } catch (e) { console.error(e); }
   await load();

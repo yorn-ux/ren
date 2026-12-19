@@ -13,4 +13,8 @@
     window.REN_ME = d;
     return d;
   }).catch(() => null);
+  // Installing the app and notifications need the service worker.
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.renInstall = e; window.dispatchEvent(new Event('ren-install-ready')); });
+  window.addEventListener('appinstalled', () => { window.renInstall = null; window.dispatchEvent(new Event('ren-install-ready')); });
 })();

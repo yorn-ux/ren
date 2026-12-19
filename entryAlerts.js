@@ -1,6 +1,6 @@
 const db = require('./db');
 const { getPrice } = require('./indicators');
-const { notify } = require('./notify');
+const { notifyUser } = require('./push');
 const { isMarketOpenFor } = require('./marketHours');
 
 const WATCHABLE_STATUSES = ['pending_approval', 'approved', 'open'];
@@ -30,9 +30,11 @@ async function checkEntryAlerts() {
         : currentPrice >= entry - tolerance;
 
       if (reached) {
-        notify(
-          `Ren — Entry Hit: ${trade.name}`,
-          `${trade.direction} entry ${entry} reached (current: ${currentPrice.toFixed(5)}). SL ${trade.stop_loss} / TP ${trade.take_profit}.`
+        await notifyUser(
+          trade.user_id, 'entries',
+          `Entry reached: ${trade.name}`,
+          `${trade.direction} entry ${entry} reached (current: ${currentPrice.toFixed(5)}). SL ${trade.stop_loss} / TP ${trade.take_profit}.`,
+          '/#trades'
         );
         await db.run('UPDATE trades SET entry_alert_sent = 1 WHERE id = ?', trade.id);
         triggered.push({ id: trade.id, name: trade.name, currentPrice });

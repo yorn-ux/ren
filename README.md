@@ -34,6 +34,11 @@ To have Ren start when you sign in to Windows, run `npm run autostart`
 - Ren also scans every hour and sends desktop notifications
   (Windows, or Android through Termux:API).
 
+## Install and notifications
+Ren is an installable web app. On Android (Chrome) or Windows (Chrome or Edge) open Ren, go to Settings, and use "Install Ren as an app" (or the browser menu, Install app). On iPhone, use Safari's Share, then Add to Home Screen.
+
+Notifications: open Settings, then App and notifications, then "Turn on notifications on this device". Each person turns it on for their own devices, and alerts go only to that person. Setups, entry alerts, trade results, reminders and the morning briefing can each be switched off. Notifications need Ren running somewhere that is awake (your computer, or a host that does not sleep), and a secure address when hosted online. Signing out removes the device.
+
 ## Database (Neon or local)
 By default Ren keeps its data in a local file, `ren.db`. To use a Neon Postgres database instead, put its connection string in `.env` as `DATABASE_URL`. Ren then uses Neon everywhere, so your laptop, phone and hosted copy all share the same data, and nothing is lost when a host restarts. Remove the line to go back to the local file.
 

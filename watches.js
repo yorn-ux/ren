@@ -1,7 +1,7 @@
 // Topics Ren searches once a day (jobs, inventions, news), so Yorn does not miss them.
 const db = require('./db');
 const { webSearch } = require('./search');
-const { notify } = require('./notify');
+const { notifyUser } = require('./push');
 
 const MAX_WATCHES = 3; // each one costs a web search every day
 const BRIEFING_HOUR = 7; // Nairobi time
@@ -31,19 +31,19 @@ async function runBriefing(now = new Date()) {
   running = true;
 
   try {
-    let fresh = 0;
+    const fresh = new Map(); // user id -> topics updated
     for (const watch of (await listWatches()).filter(w => w.last_day !== today)) {
       try {
         const result = await webSearch(`Latest from the past few days: ${watch.topic}`);
         await db.run('UPDATE watches SET last_day = ?, result = ? WHERE id = ?', today, result, watch.id);
-        fresh++;
+        fresh.set(watch.user_id, (fresh.get(watch.user_id) || 0) + 1);
       } catch (err) {
         console.log(`Watch "${watch.topic}" failed: ${err.message}`);
       }
       // Stay within the free tier's per-minute limit.
       await new Promise(resolve => setTimeout(resolve, 60000));
     }
-    if (fresh) notify('Ren: briefing ready', `${fresh} topic(s) updated. Open the News tab.`);
+    for (const [uid, n] of fresh) await notifyUser(uid, 'briefing', 'News ready', `${n} topic(s) updated. Open the News tab.`, '/#news');
   } finally {
     running = false;
   }
