@@ -8,22 +8,6 @@ const MAX_USERS = Number(process.env.MAX_USERS) || 2;
 const SESSION_DAYS = 30;
 const COOKIE = 'ren_session';
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    name TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'user',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    expires_at TEXT NOT NULL
-  );
-`);
-
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 function hashPassword(password) {
@@ -41,9 +25,9 @@ function checkPassword(password, stored) {
 const DUMMY_HASH = hashPassword('not-a-real-password');
 
 const publicUser = u => u && { id: u.id, username: u.username, name: u.name, role: u.role };
-const userCount = () => db.prepare('SELECT COUNT(*) n FROM users').get().n;
-const listUsers = () => db.prepare('SELECT id, username, name, role, created_at FROM users ORDER BY id').all();
-const getUser = id => publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
+const userCount = async () => (await db.get('SELECT COUNT(*) AS n FROM users')).n;
+const listUsers = () => db.all('SELECT id, username, name, role, created_at FROM users ORDER BY id');
+const getUser = async id => publicUser(await db.get('SELECT * FROM users WHERE id = ?', id));
 
 function validate({ username, name, password }) {
   if (!/^[a-z0-9_.-]{3,24}$/i.test(String(username || ''))) return 'Username must be 3 to 24 letters, digits, dot, dash or underscore';
@@ -54,15 +38,15 @@ function validate({ username, name, password }) {
 }
 
 // The first account is the admin. After that only an admin adds users, up to MAX_USERS.
-function createUser({ username, name, password }, role = 'user') {
+async function createUser({ username, name, password }, role = 'user') {
   const problem = validate({ username, name, password });
   if (problem) return { ok: false, error: problem };
-  if (userCount() >= MAX_USERS) return { ok: false, error: `Ren is limited to ${MAX_USERS} users` };
-  if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return { ok: false, error: 'That username is taken' };
-  const first = userCount() === 0;
-  const { lastInsertRowid } = db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?, ?, ?, ?)')
-    .run(String(username).toLowerCase(), String(name).trim(), hashPassword(password), first ? 'admin' : role);
-  return { ok: true, user: getUser(Number(lastInsertRowid)) };
+  if ((await userCount()) >= MAX_USERS) return { ok: false, error: `Ren is limited to ${MAX_USERS} users` };
+  if (await db.get('SELECT 1 FROM users WHERE username = ?', String(username).toLowerCase())) return { ok: false, error: 'That username is taken' };
+  const first = (await userCount()) === 0;
+  const id = await db.insert('INSERT INTO users (username, name, password_hash, role) VALUES (?, ?, ?, ?)',
+    String(username).toLowerCase(), String(name).trim(), hashPassword(password), first ? 'admin' : role);
+  return { ok: true, user: await getUser(id) };
 }
 
 // Five wrong passwords lock that username and address for 15 minutes.
@@ -72,10 +56,10 @@ function locked(key) {
   return f && f.count >= 5 && Date.now() - f.last < 15 * 60000;
 }
 
-function login(username, password, ip = '') {
+async function login(username, password, ip = '') {
   const key = `${String(username).toLowerCase()}|${ip}`;
   if (locked(key)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
-  const row = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || ''));
+  const row = await db.get('SELECT * FROM users WHERE username = ?', String(username || '').toLowerCase());
   const good = checkPassword(String(password || ''), row ? row.password_hash : DUMMY_HASH) && row;
   if (!good) {
     const f = failures.get(key) || { count: 0 };
@@ -83,14 +67,14 @@ function login(username, password, ip = '') {
     return { ok: false, error: 'Wrong username or password' };
   }
   failures.delete(key);
-  return { ok: true, user: publicUser(row), token: newSession(row.id) };
+  return { ok: true, user: publicUser(row), token: await newSession(row.id) };
 }
 
-function newSession(userId) {
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
+async function newSession(userId) {
+  await db.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString());
   const token = crypto.randomBytes(32).toString('hex');
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
-  db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(sha(token), userId, expires);
+  await db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha(token), userId, expires);
   return token;
 }
 
@@ -102,11 +86,11 @@ function readCookie(req) {
   return null;
 }
 
-function userFromRequest(req) {
+async function userFromRequest(req) {
   const token = readCookie(req);
   if (!token) return null;
-  const row = db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?')
-    .get(sha(token), new Date().toISOString());
+  const row = await db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?',
+    sha(token), new Date().toISOString());
   return publicUser(row);
 }
 
@@ -117,28 +101,30 @@ const setCookie = (res, token) =>
 const clearCookie = res =>
   res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure()}`);
 
-function logout(req) {
+async function logout(req) {
   const token = readCookie(req);
-  if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(token));
+  if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', sha(token));
 }
 
 // Changing a password signs out every other device.
-function changePassword(userId, current, next, keepToken) {
-  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+async function changePassword(userId, current, next, keepToken) {
+  const row = await db.get('SELECT * FROM users WHERE id = ?', userId);
   if (!row || !checkPassword(String(current || ''), row.password_hash)) return { ok: false, error: 'Current password is wrong' };
   return setPassword(userId, next, keepToken);
 }
 
-function setPassword(userId, next, keepToken) {
+async function setPassword(userId, next, keepToken) {
   if (typeof next !== 'string' || next.length < 8 || next.length > 128) return { ok: false, error: 'Password must be 8 to 128 characters' };
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(next), userId);
-  if (keepToken) db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(userId, sha(keepToken));
-  else db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), userId);
+  if (keepToken) await db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', userId, sha(keepToken));
+  else await db.run('DELETE FROM sessions WHERE user_id = ?', userId);
   return { ok: true };
 }
 
 // Express middleware.
-function attachUser(req, res, next) { req.user = userFromRequest(req); next(); }
+async function attachUser(req, res, next) {
+  try { req.user = await userFromRequest(req); next(); } catch (err) { next(err); }
+}
 function requireUser(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Sign in required' });
   next();

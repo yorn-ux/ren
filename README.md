@@ -34,6 +34,13 @@ To have Ren start when you sign in to Windows, run `npm run autostart`
 - Ren also scans every hour and sends desktop notifications
   (Windows, or Android through Termux:API).
 
+## Database (Neon or local)
+By default Ren keeps its data in a local file, `ren.db`. To use a Neon Postgres database instead, put its connection string in `.env` as `DATABASE_URL`. Ren then uses Neon everywhere, so your laptop, phone and hosted copy all share the same data, and nothing is lost when a host restarts. Remove the line to go back to the local file.
+
+To copy your existing local data into Neon (safe to run twice):
+
+    node scripts/import-to-neon.js
+
 ## Accounts and billing
 The first person to open Ren creates the first account, which becomes the admin. The admin adds one more user in Settings (limit set by `MAX_USERS`, default 2). Each account has its own chat history, memory, reminders, watches and trade setups; nobody, including the admin, sees another account's chat or trades. Passwords are stored only as salted hashes. Five wrong passwords lock a username for 15 minutes. Forgotten password: the admin resets it in Settings.
 

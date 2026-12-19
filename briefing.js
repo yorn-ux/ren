@@ -8,8 +8,6 @@ const { notify } = require('./notify');
 
 const MORNING_HOUR = 7; // Nairobi time
 
-db.exec('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)');
-
 const nairobiNow = (now = new Date()) => new Date(now.getTime() + 3 * 3600000);
 const today = now => nairobiNow(now).toISOString().slice(0, 10);
 const join = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0];
@@ -21,8 +19,8 @@ function marketsLine() {
   return `${join(open)} ${open.length > 1 ? 'are' : 'is'} open.`;
 }
 
-function setupsLine(uid) {
-  const rows = db.prepare("SELECT name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval','open','approved')").all(uid);
+async function setupsLine(uid) {
+  const rows = await db.all("SELECT name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval','open','approved')", uid);
   const pending = rows.filter(r => r.status === 'pending_approval');
   const live = rows.length - pending.length;
   const parts = [];
@@ -31,8 +29,8 @@ function setupsLine(uid) {
   return parts.length ? `You have ${parts.join(', and ')}.` : 'No setups need your attention.';
 }
 
-function tasksLine(uid) {
-  const list = reminders.listReminders(uid);
+async function tasksLine(uid) {
+  const list = await reminders.listReminders(uid);
   if (!list.length) return 'Your schedule is clear of deadlines.';
   const late = list.filter(r => r.overdue);
   const next = list.filter(r => !r.overdue).slice(0, 2);
@@ -43,8 +41,8 @@ function tasksLine(uid) {
 }
 
 // The first finding from each topic searched today, without its link.
-function newsLines(uid, now) {
-  return watches.listWatches(uid)
+async function newsLines(uid, now) {
+  return (await watches.listWatches(uid))
     .filter(w => w.result && w.last_day === today(now))
     .map(w => {
       const first = w.result.split('\n').map(l => l.replace(/https?:\/\/\S+/g, '').replace(/^[\s\-*•]+|[\s()[\]:–-]+$/g, '')).find(Boolean);
@@ -53,31 +51,32 @@ function newsLines(uid, now) {
     .filter(Boolean);
 }
 
-function buildBriefing(uid, name, now = new Date()) {
+async function buildBriefing(uid, name, now = new Date()) {
   const hour = nairobiNow(now).getUTCHours();
   const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
   const date = now.toLocaleDateString('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'long', day: 'numeric', month: 'long' });
 
   return [
     `Good ${part}, ${name}. It is ${date}.`,
-    `${marketsLine()} ${setupsLine(uid)}`,
-    tasksLine(uid),
-    ...newsLines(uid, now),
+    `${marketsLine()} ${await setupsLine(uid)}`,
+    await tasksLine(uid),
+    ...(await newsLines(uid, now)),
     'Where would you like to begin?',
   ].join('\n\n');
 }
 
-function announceMorning(now = new Date(), send = notify) {
+async function announceMorning(now = new Date(), send = notify) {
   if (nairobiNow(now).getUTCHours() < MORNING_HOUR) return;
   const day = today(now);
-  if (db.prepare("SELECT value FROM state WHERE key = 'announced'").get()?.value === day) return;
-  db.prepare("INSERT INTO state (key, value) VALUES ('announced', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(day);
+  if ((await db.get("SELECT value FROM state WHERE key = 'announced'"))?.value === day) return;
+  await db.run("INSERT INTO state (key, value) VALUES ('announced', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", day);
   send('Ren: good morning', 'Your briefing is ready.');
 }
 
 function startMorning() {
-  announceMorning();
-  setInterval(announceMorning, 5 * 60000);
+  const tick = () => announceMorning().catch(err => console.log('Morning check failed:', err.message));
+  tick();
+  setInterval(tick, 5 * 60000);
 }
 
 module.exports = { buildBriefing, announceMorning, startMorning };

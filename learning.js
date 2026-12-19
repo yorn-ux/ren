@@ -41,10 +41,10 @@ function group(trades, keyOf) {
   return [...map].map(([name, list]) => ({ name, ...summarize(list) })).sort((a, b) => b.total - a.total);
 }
 
-function reviewPerformance(uid) {
-  const closed = db.prepare("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?").all(uid, `%${MARKER}%`)
+async function reviewPerformance(uid) {
+  const closed = (await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?", uid, `%${MARKER}%`))
     .map(t => ({ ...t, ...parse(t) }));
-  const decisions = db.prepare("SELECT status, name FROM trades WHERE user_id = ? AND status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?").all(uid, `%${MARKER}%`);
+  const decisions = await db.all("SELECT status, name FROM trades WHERE user_id = ? AND status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?", uid, `%${MARKER}%`);
   const rejected = decisions.filter(d => d.status === 'rejected').length;
 
   const out = {

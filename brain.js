@@ -9,8 +9,7 @@ const STRATEGY = 'playbook-v2';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
-db.prepare("UPDATE trades SET status = 'expired', closed_at = CURRENT_TIMESTAMP WHERE status = 'pending_approval' AND (context IS NULL OR context NOT LIKE ?)")
-  .run(`%${STRATEGY}%`);
+db.ready.then(() => db.run("UPDATE trades SET status = 'expired', closed_at = CURRENT_TIMESTAMP WHERE status = 'pending_approval' AND (context IS NULL OR context NOT LIKE ?)", `%${STRATEGY}%`));
 
 const price = v => v.toFixed(v > 100 ? 2 : 5);
 
@@ -26,28 +25,27 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
 
   if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
 
-  const existing = db.prepare(`SELECT * FROM trades WHERE user_id = ? AND symbol = ? AND direction = ? AND status IN (${ACTIVE.map(() => '?').join(',')})`)
-    .get(uid, symbol, s.direction, ...ACTIVE);
+  const existing = await db.get(`SELECT * FROM trades WHERE user_id = ? AND symbol = ? AND direction = ? AND status IN (${ACTIVE.map(() => '?').join(',')})`, uid, symbol, s.direction, ...ACTIVE);
   if (existing) {
     const message = `I am already tracking a ${s.direction.toLowerCase()} on ${name}.`;
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
   // One trade at a time: while one is approved or live, no new setups.
-  const live = db.prepare("SELECT name, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open') LIMIT 1").get(uid);
+  const live = await db.get("SELECT name, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open') LIMIT 1", uid);
   if (live) {
     const message = `A ${live.direction.toLowerCase()} on ${live.name} is already live. One trade at a time, so I am holding this ${name} setup back.`;
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
   const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
-  const mode = (getActiveMode() || { name: 'pulse' }).name.toLowerCase();
+  const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
 
   const summary = `Sweep of ${s.liquidity.kind} into a ${s.fresh ? 'fresh ' : ''}${s.zoneTf.toUpperCase()} ${s.zoneType === 'supply' ? 'supply' : 'demand'}${s.zoneKind === 'failed' ? ' (failed and flipped)' : ''}, ${s.tags.includes('bos_15m') ? '15m break of structure' : 'no 15m break yet'}, ${s.tags.includes('rejection') ? 'rejection at entry' : 'no clear rejection'}. Strategies: ${['liquidity sweep', 'S/D zone', s.tags.includes('bos_15m') && 'BOS', s.tags.includes('trendline') && 'trendline'].filter(Boolean).join(' + ')}.`;
 
-  db.prepare(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`)
-    .run(uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
+  await db.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
+    uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
       JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
         overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
         summary }));
