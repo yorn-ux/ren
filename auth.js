@@ -121,6 +121,20 @@ async function setPassword(userId, next, keepToken) {
   return { ok: true };
 }
 
+// Deletes a user and everything that belongs to them. The admin cannot be deleted.
+const USER_TABLES = ['sessions', 'facts', 'messages', 'reminders', 'watches', 'trades', 'subscriptions',
+  'invoices', 'usage', 'push_subscriptions', 'user_settings'];
+async function deleteUser(id) {
+  const target = await db.get('SELECT id, role FROM users WHERE id = ?', id);
+  if (!target) return { ok: false, error: 'No such user' };
+  if (target.role === 'admin') return { ok: false, error: 'The admin account cannot be deleted' };
+  await db.transaction(async tx => {
+    for (const t of USER_TABLES) await tx.run(`DELETE FROM ${t} WHERE user_id = ?`, id);
+    await tx.run('DELETE FROM users WHERE id = ?', id);
+  });
+  return { ok: true };
+}
+
 // Express middleware.
 async function attachUser(req, res, next) {
   try { req.user = await userFromRequest(req); next(); } catch (err) { next(err); }
@@ -135,6 +149,6 @@ function requireAdmin(req, res, next) {
 }
 
 module.exports = {
-  MAX_USERS, createUser, login, logout, listUsers, getUser, userCount, changePassword, setPassword,
+  MAX_USERS, createUser, login, logout, listUsers, getUser, userCount, changePassword, setPassword, deleteUser,
   attachUser, requireUser, requireAdmin, setCookie, clearCookie, readCookie, userFromRequest,
 };
