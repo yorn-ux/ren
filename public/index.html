@@ -215,6 +215,7 @@
         <label>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
         <label>Voice <select id="voice"></select></label>
         <label>Brain <span id="brain" style="color:var(--ink)">—</span></label>
+        <label id="keeprow" hidden>Keep-awake <span id="keep" style="color:var(--ink)">—</span></label>
         <div class="row">
           <a class="ghost" href="/terminal" style="text-decoration:none">Open terminal</a>
           <button class="ghost" id="wipe" type="button">Clear chat history</button>
@@ -570,7 +571,13 @@ async function loadSettings() {
   loadAccount();
   renderInstall();
   renderNotif();
-  try { const s = await api('/api/status'); $('brain').textContent = (s.ai?.provider || 'not used yet') + (s.ai?.fallbackReady ? ' · Gemini backup ready' : ' · no Gemini backup'); } catch (e) {}
+  try { const s = await api('/api/status'); $('brain').textContent = (s.ai?.provider || 'not used yet') + (s.ai?.fallbackReady ? ' · Gemini backup ready' : ' · no Gemini backup');
+    if (s.keepaliveOn !== undefined) {
+      const ago = t => t ? Math.max(0, Math.round((Date.now() - t) / 60000)) + ' min ago' : 'never';
+      $('keep').textContent = s.keepaliveOn ? 'timer last called ' + ago(s.keepalive?.lastTickAt) + ' · last scan ' + ago(s.keepalive?.lastScanAt) : 'off (set TICK_KEY to use an outside timer)';
+      $('keeprow').hidden = false;
+    }
+  } catch (e) {}
 }
 
 // ---------- Chat ----------

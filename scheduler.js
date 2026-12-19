@@ -5,15 +5,33 @@ const { cleanupRejectedTrades, cleanupStalePendingTrades } = require('./cleanup'
 const watchlist = require('./watchlist');
 const { listUsers } = require('./auth');
 const { notifyEach } = require('./push');
+const { getMarketStatus } = require('./market_hours');
 
+const SCAN_GAP_MS = 14 * 60 * 1000;
 let scanInProgress = false;
+let lastScanAt = 0;
 
-async function runScan() {
+// Timers, the keep-alive "tick" and manual scans can all ask for a scan. Only one runs per 14 minutes,
+// and nothing runs while both markets are shut, so a sleeping database is not woken for nothing.
+async function runScanIfDue() {
+  if (Date.now() - lastScanAt < SCAN_GAP_MS) return false;
+  await runScan();
+  return true;
+}
+
+// force: a manual scan from the dashboard runs even when markets are closed.
+async function runScan(force = false) {
   if (scanInProgress) {
     console.log('Scan already in progress, skipping this trigger.');
     return;
   }
+  if (!force && !watchlist.some(a => getMarketStatus(a.symbol).open)) {
+    lastScanAt = Date.now();
+    console.log('Markets closed. Skipping this scan.');
+    return;
+  }
   scanInProgress = true;
+  lastScanAt = Date.now();
 
   try {
     console.log(`\n--- Scan started: ${new Date().toLocaleTimeString()} ---`);
@@ -133,11 +151,12 @@ async function runScan() {
 }
 
 function startScheduler() {
-  runScan().catch(err => console.error('Scan error:', err));
-  setInterval(() => runScan().catch(err => console.error('Scan error:', err)), 15 * 60 * 1000);
+  runScanIfDue().catch(err => console.error('Scan error:', err));
+  setInterval(() => runScanIfDue().catch(err => console.error('Scan error:', err)), 15 * 60 * 1000);
   console.log('Scheduler running. Ren will scan every 15 minutes: outcomes → expire stale → pending outcomes → entry alerts → cleanup → new setups.');
 }
 
 const isScanning = () => scanInProgress;
+const lastScan = () => lastScanAt;
 
-module.exports = { runScan, startScheduler, isScanning };
+module.exports = { runScan, runScanIfDue, startScheduler, isScanning, lastScan };
