@@ -486,7 +486,7 @@ async function loadAdmin() {
   try {
     const u = await api('/api/admin/users');
     $('users').innerHTML = '<div class="rows">' + u.users.map(x => '<div><span>' + esc(x.name) + ' (' + esc(x.username) + ')</span><span>' + esc(x.role) + ' · ' + esc(x.plan)
-      + (x.role !== 'admin' ? ' · <button class="link" data-resetpw="' + x.id + '">Reset password</button>' : '') + '</span></div>').join('') + '</div>';
+      + (x.role !== 'admin' ? ' · <button class="link" data-resetpw="' + x.id + '">Reset password</button> · <button class="link" data-deluser="' + x.id + '" data-uname="' + esc(x.username) + '">Delete</button>' : '') + '</span></div>').join('') + '</div>';
     $('userform').hidden = u.users.length >= u.max;
     const inv = await api('/api/admin/invoices');
     $('invoices').innerHTML = inv.length ? '<div class="rows">' + inv.map(i => '<div><span>' + esc(i.name) + ' · ' + esc(i.reference) + ' · ' + money(i.amount) + '</span><span>'
@@ -495,10 +495,13 @@ async function loadAdmin() {
   } catch (e) { console.error(e); }
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-pay],[data-resetpw]'); if (!t) return;
+  const t = e.target.closest('[data-pay],[data-resetpw],[data-deluser]'); if (!t) return;
   try {
     if (t.dataset.pay) await api('/api/admin/invoices/' + t.dataset.id + '/' + t.dataset.pay, 'POST');
-    else { const p = prompt('New temporary password for this user (8+ characters):'); if (!p) return; await api('/api/admin/users/' + t.dataset.resetpw + '/password', 'POST', { password: p }); $('adminmsg').textContent = 'Password changed. Share it with them privately.'; }
+    else if (t.dataset.deluser) {
+      const c = prompt('This permanently deletes ' + t.dataset.uname + ' and all their memory, history, trades and reminders. Type their username to confirm:'); if (!c) return;
+      await api('/api/admin/users/' + t.dataset.deluser, 'DELETE', { confirm: c }); $('adminmsg').textContent = 'User deleted.';
+    } else { const p = prompt('New temporary password for this user (8+ characters):'); if (!p) return; await api('/api/admin/users/' + t.dataset.resetpw + '/password', 'POST', { password: p }); $('adminmsg').textContent = 'Password changed. Share it with them privately.'; }
     loadAdmin(); loadAccount();
   } catch (err) { $('adminmsg').textContent = err.message; }
 });
