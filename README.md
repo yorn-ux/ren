@@ -62,3 +62,21 @@ share passwords or ID numbers. The dashboard only accepts this computer.
 ## Backup brain (optional)
 
 Add `GEMINI_API_KEY` to `.env` (free key from Google AI Studio). If Groq fails or hits its limit, Ren answers with Gemini and switches back when Groq recovers. Web search stays Groq-only. Without a key Ren works exactly as before. Free-tier Gemini content may be used by Google to improve its products.
+
+## Keeping Ren awake on Render's free tier
+
+Render's free web service sleeps after 15 minutes without visitors. Ren has two settings for this:
+
+1. In Render, open your service, then Settings, and set **Health Check Path** to `/health`. This page touches nothing and costs no database time.
+2. In Render, open Environment and add `TICK_KEY` with a long random phrase. Keep it private. Never paste it in chat.
+3. Make a free job at cron-job.org or UptimeRobot that opens `https://YOUR-ADDRESS/tick?key=THE-VALUE` every 5 minutes.
+
+Each call wakes the service and runs whatever is due: the market scan (at most every 14 minutes, and only while a market is open), reminders, the morning message and the news briefing. If Render restarts the service, the next call catches up.
+
+Limits to know about:
+- The free tier is not a guarantee. Render may still restart or pause a free service.
+- A cold start takes about a minute. The first call after a sleep can be slow.
+- Free instance hours are 750 a month per workspace. One always-awake service uses about 720.
+- Neon's free plan gives 100 compute hours a month. Ren skips closed markets and does not poll the database while idle, so it can sleep between jobs.
+
+Admins can see when the timer last called in Settings, under Keep-awake.

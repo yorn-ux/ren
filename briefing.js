@@ -66,16 +66,20 @@ async function buildBriefing(uid, name, now = new Date()) {
   ].join('\n\n');
 }
 
+let announcedDay = null; // set once everyone has been told today
+
 // Once a day, for each user, after 7am Nairobi time.
 async function announceMorning(now = new Date(), send = (uid, title, body) => notifyUser(uid, 'briefing', title, body, '/')) {
   if (nairobiNow(now).getUTCHours() < MORNING_HOUR) return;
   const day = today(now);
+  if (announcedDay === day) return;
   for (const user of await listUsers()) {
     const key = `announced:${user.id}`;
     if ((await db.get('SELECT value FROM state WHERE key = ?', key))?.value === day) continue;
     await db.run('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, day);
     await send(user.id, `Good morning, ${user.name}`, 'Your briefing is ready.');
   }
+  announcedDay = day;
 }
 
 function startMorning() {

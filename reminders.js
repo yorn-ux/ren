@@ -19,6 +19,7 @@ async function addReminder(uid, title, due, hoursBefore = 0, now = new Date()) {
 
   const id = await db.insert('INSERT INTO reminders (user_id, title, due_at, early_at) VALUES (?, ?, ?, ?)', uid, text, when.toISOString(), earlyAt);
 
+  await refreshNext();
   return { saved: true, id, title: text, due: nairobi(when), earlyNotice: earlyAt ? nairobi(earlyAt) : null };
 }
 
@@ -28,11 +29,26 @@ async function listReminders(uid) {
 }
 
 async function completeReminder(uid, id) {
-  return { completed: (await db.run('UPDATE reminders SET done = 1 WHERE id = ? AND user_id = ?', Number(id), uid)).changes > 0 };
+  const completed = (await db.run('UPDATE reminders SET done = 1 WHERE id = ? AND user_id = ?', Number(id), uid)).changes > 0;
+  if (completed) await refreshNext();
+  return { completed };
 }
 
 // Anything that fell due while Ren was off is announced on the next check.
+// When the next notice is due, kept in memory: most minutes nothing is due, and then no query is needed.
+// null means unknown, so the database is checked.
+let nextDueMs = null;
+async function refreshNext() {
+  let next = Infinity;
+  for (const r of await db.all('SELECT due_at, early_at, early_sent FROM reminders WHERE done = 0 AND due_sent = 0')) {
+    next = Math.min(next, Date.parse(r.due_at));
+    if (r.early_at && !r.early_sent) next = Math.min(next, Date.parse(r.early_at));
+  }
+  nextDueMs = next;
+}
+
 async function checkReminders(now = new Date(), send = (uid, title, body) => notifyUser(uid, 'reminders', title, body, '/')) {
+  if (nextDueMs !== null && now.getTime() < nextDueMs) return;
   const time = now.toISOString();
 
   for (const r of await db.all('SELECT * FROM reminders WHERE done = 0 AND due_sent = 0')) {
@@ -44,6 +60,7 @@ async function checkReminders(now = new Date(), send = (uid, title, body) => not
       await db.run('UPDATE reminders SET early_sent = 1 WHERE id = ?', r.id);
     }
   }
+  await refreshNext();
 }
 
 function startReminders() {

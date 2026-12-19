@@ -42,6 +42,9 @@ const PORT = process.env.PORT || 3000;
 // on the internet, set PUBLIC_HOST (Render sets RENDER_EXTERNAL_HOSTNAME for you); then
 // only that exact address is accepted, over HTTPS, and creating the first account needs
 // SETUP_KEY. Checking Host and Origin also stops other websites from calling Ren.
+// For uptime monitors and the host's own health check. It touches nothing, so it cannot wake the database.
+app.get('/health', (req, res) => res.type('text').send('ok'));
+
 const PUBLIC_HOST = (process.env.PUBLIC_HOST || process.env.RENDER_EXTERNAL_HOSTNAME || '').toLowerCase();
 if (PUBLIC_HOST) app.set('trust proxy', 1);
 app.use((req, res, next) => {
@@ -96,6 +99,18 @@ app.post('/api/auth/login', async (req, res) => {
   startSession(res, result.ok ? result : { ...result, status: 401 });
 });
 app.post('/api/auth/logout', async (req, res) => { await auth.logout(req); auth.clearCookie(res); res.json({ success: true }); });
+
+// Keep-alive timer: GET /tick with the secret TICK_KEY (as ?key=... or a Bearer header).
+// Without TICK_KEY the endpoint does not exist.
+app.get('/tick', (req, res) => {
+  const want = process.env.TICK_KEY || '';
+  if (!want) return res.status(404).json({ error: 'Not found' });
+  const given = Buffer.from(String(req.query.key || (req.headers.authorization || '').replace(/^Bearer\s+/i, '')));
+  const key = Buffer.from(want);
+  if (given.length !== key.length || !require('crypto').timingSafeEqual(given, key)) return res.status(401).json({ error: 'Wrong key' });
+  require('./tick').tick();
+  res.status(202).json({ ok: true });
+});
 
 // Everything below needs a signed-in user.
 app.use('/api', auth.requireUser);
@@ -230,7 +245,7 @@ app.delete('/api/memory/:id', async (req, res) => res.json(await memory.forget(r
 
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
 app.get('/api/stats', async (req, res) => res.json(await getPerformanceStats(req.user.id)));
-app.get('/api/status', (req, res) => res.json({ scanning: isScanning(), ai: aiStatus() }));
+app.get('/api/status', (req, res) => res.json({ scanning: isScanning(), ai: aiStatus(), ...(req.user.role === 'admin' ? { keepalive: require('./tick').status(), keepaliveOn: !!process.env.TICK_KEY } : {}) }));
 app.get('/api/market-status/:symbol', (req, res) => res.json(getMarketStatus(req.params.symbol)));
 
 app.get('/api/trades', async (req, res) => {
@@ -257,7 +272,7 @@ app.post('/api/trades/:id/approve', decide(approveTrade));
 app.post('/api/trades/:id/reject', decide(rejectTrade));
 
 app.post('/api/scan', (req, res) => {
-  runScan().catch(err => console.error('Scan error:', err));
+  runScan(true).catch(err => console.error('Scan error:', err));
   res.json({ success: true });
 });
 
@@ -280,6 +295,13 @@ server.on('error', err => {
     ? `Ren is already running. Open http://localhost:${PORT}`
     : `Ren could not start: ${err.message}`);
   process.exit(1);
+});
+
+// Hosts stop Ren with SIGTERM on every restart or deploy: close the database cleanly first.
+process.on('SIGTERM', async () => {
+  console.log('Shutting down...');
+  try { (await ready).close(); await db.close(); } catch (e) {}
+  process.exit(0);
 });
 
 module.exports = app;
