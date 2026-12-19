@@ -1,6 +1,6 @@
 // Deadlines and reminders. Times are entered in Nairobi time and stored in UTC.
 const db = require('./db');
-const { notify } = require('./notify');
+const { notifyUser } = require('./push');
 
 const nairobi = iso => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' });
 
@@ -32,15 +32,15 @@ async function completeReminder(uid, id) {
 }
 
 // Anything that fell due while Ren was off is announced on the next check.
-async function checkReminders(now = new Date(), send = notify) {
+async function checkReminders(now = new Date(), send = (uid, title, body) => notifyUser(uid, 'reminders', title, body, '/')) {
   const time = now.toISOString();
 
   for (const r of await db.all('SELECT * FROM reminders WHERE done = 0 AND due_sent = 0')) {
     if (r.due_at <= time) {
-      send('Ren: due now', `${r.title} (${nairobi(r.due_at)})`);
+      await send(r.user_id, 'Due now', `${r.title} (${nairobi(r.due_at)})`);
       await db.run('UPDATE reminders SET due_sent = 1 WHERE id = ?', r.id);
     } else if (r.early_at && !r.early_sent && r.early_at <= time) {
-      send('Ren: coming up', `${r.title}, due ${nairobi(r.due_at)}`);
+      await send(r.user_id, 'Coming up', `${r.title}, due ${nairobi(r.due_at)}`);
       await db.run('UPDATE reminders SET early_sent = 1 WHERE id = ?', r.id);
     }
   }

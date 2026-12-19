@@ -33,6 +33,7 @@ const reminders = require('./reminders');
 const watches = require('./watches');
 const auth = require('./auth');
 const billing = require('./billing');
+const push = require('./push');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -62,7 +63,11 @@ const page = file => (req, res) => req.user ? res.sendFile(path.join(PUBLIC, fil
 app.get('/login', (req, res) => req.user ? res.redirect('/') : res.sendFile(path.join(PUBLIC, 'login.html')));
 app.get(['/', '/index.html'], page('index.html'));
 app.get(['/terminal', '/terminal.html'], page('terminal.html'));
-app.use(express.static(PUBLIC, { index: false }));
+app.use(express.static(PUBLIC, {
+  index: false,
+  // The service worker and manifest must never be served stale, or updates would not reach installed copies.
+  setHeaders: (res, file) => { if (/sw\.js$|manifest\.webmanifest$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+}));
 
 // Sign in and account setup. The first account created becomes the admin.
 function startSession(res, result) {
@@ -105,6 +110,27 @@ app.get('/api/billing', async (req, res) => res.json({ ...(await billing.status(
 app.post('/api/billing/upgrade', async (req, res) => {
   const r = await billing.requestUpgrade(req.user, req.body?.reference);
   res.status(r.ok ? 200 : 400).json(r);
+});
+
+// Notifications on this user's devices.
+app.get('/api/push/key', async (req, res) => res.json({ publicKey: await push.publicKey() }));
+app.get('/api/push', async (req, res) => res.json({
+  prefs: await push.getPrefs(req.user.id),
+  kinds: push.KINDS,
+  devices: (await push.devices(req.user.id)).map(d => ({ id: d.id, label: d.label, endpoint: d.endpoint, created_at: d.created_at })),
+}));
+app.post('/api/push/subscribe', async (req, res) => {
+  const r = await push.subscribe(req.user.id, req.body?.subscription, req.body?.label);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+app.post('/api/push/unsubscribe', async (req, res) => res.json(await push.unsubscribe(req.user.id, req.body?.endpoint)));
+app.post('/api/push/prefs', async (req, res) => {
+  const ok = await push.setPref(req.user.id, req.body?.kind, !!req.body?.enabled);
+  res.status(ok ? 200 : 400).json({ ok });
+});
+app.post('/api/push/test', async (req, res) => {
+  const r = await push.notifyUser(req.user.id, 'reminders', 'Ren test', 'Notifications are working on this device.', '/');
+  res.json(r);
 });
 
 // Admin: add the second user, reset a password, confirm payments.

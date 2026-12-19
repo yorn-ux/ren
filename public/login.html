@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0f">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ren">
 <title>Ren · Sign in</title>
 <style>
   :root{--bg:#0b0b0f;--panel:#131318;--raise:#1a1a21;--line:rgba(255,255,255,.07);--ink:#f3f3f6;--dim:#8b8b97;--red:#e11d48}
@@ -32,6 +39,7 @@
   <div id="err" role="alert"></div>
   <button id="go">Sign in</button>
 </form>
+<script src="/guard.js"></script>
 <script>
 let setup = false;
 const $ = id => document.getElementById(id);
