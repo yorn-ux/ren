@@ -14,21 +14,21 @@ require('./server');
 
 // The console on this computer acts as the admin (the first account created).
 async function handle(text) {
-  const owner = db.prepare("SELECT id, name, username, role FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get();
+  const owner = await db.get("SELECT id, name, username, role FROM users WHERE role = 'admin' ORDER BY id LIMIT 1");
   if (!owner) return console.log('Create the first account at http://localhost:3000 and then come back here.');
   const uid = owner.id;
 
   if (text.toLowerCase() === 'memory') {
-    const facts = listFacts(uid);
+    const facts = await listFacts(uid);
     if (!facts.length) return console.log('Nothing saved yet.');
     return facts.forEach(x => console.log(`[${x.id}] ${x.content}`));
   }
 
   const erase = text.match(/^forget (\d+)$/i);
-  if (erase) return console.log(forget(uid, erase[1]).forgotten ? 'Forgotten.' : 'No memory with that number.');
+  if (erase) return console.log((await forget(uid, erase[1])).forgotten ? 'Forgotten.' : 'No memory with that number.');
 
   if (text.toLowerCase() === 'pending') {
-    const pending = listPending(uid);
+    const pending = await listPending(uid);
     if (!pending.length) return console.log('No trades pending approval.');
     return pending.forEach(t => console.log(`[${t.id}] ${t.name} ${t.direction} @ ${t.entry} | SL ${t.stop_loss} | TP ${t.take_profit}`));
   }
@@ -36,7 +36,7 @@ async function handle(text) {
   const decision = text.match(/^(approve|reject) (gold|eur(\/usd)?)$/i);
   if (decision) {
     const action = decision[1].toLowerCase() === 'approve' ? approveLatest : rejectLatest;
-    const result = action(uid, decision[2]);
+    const result = await action(uid, decision[2]);
     return console.log(result.success ? `Done: ${result.trade.name} ${result.trade.direction}` : result.message);
   }
 
@@ -60,8 +60,11 @@ function startConsole() {
   ask();
 }
 
-startScheduler();
-startReminders();
-startBriefings();
-startMorning();
-startConsole();
+// Background jobs and the console wait for the database and the web server.
+require('./server').ready.then(() => {
+  startScheduler();
+  startReminders();
+  startBriefings();
+  startMorning();
+  startConsole();
+});

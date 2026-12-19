@@ -77,7 +77,7 @@ async function runScan() {
 
     // 5. Cleanup — rejected trades past retention
     try {
-      const rejectedDeleted = cleanupRejectedTrades();
+      const rejectedDeleted = await cleanupRejectedTrades();
       if (rejectedDeleted > 0) {
         console.log(`Cleaned up ${rejectedDeleted} rejected trade(s) past 24h retention.`);
       }
@@ -101,7 +101,7 @@ async function runScan() {
     // approve. Candles are cached, so extra accounts cost no extra price requests.
     const actionable = [];
 
-    for (const user of listUsers())
+    for (const user of await listUsers())
     for (const asset of watchlist) {
       try {
         const result = await getTradeRecommendation(user.id, asset.symbol, asset.name);
@@ -135,8 +135,8 @@ async function runScan() {
 }
 
 function startScheduler() {
-  runScan();
-  setInterval(runScan, 15 * 60 * 1000);
+  runScan().catch(err => console.error('Scan error:', err));
+  setInterval(() => runScan().catch(err => console.error('Scan error:', err)), 15 * 60 * 1000);
   console.log('Scheduler running. Ren will scan every 15 minutes: outcomes → expire stale → pending outcomes → entry alerts → cleanup → new setups.');
 }
 

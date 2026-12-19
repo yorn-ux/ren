@@ -8,7 +8,7 @@ const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too l
 
 // Checks APPROVED/OPEN trades — these count toward real performance stats
 async function checkOpenTrades() {
-  const openTrades = db.prepare("SELECT * FROM trades WHERE status = 'approved' OR status = 'open'").all();
+  const openTrades = await db.all("SELECT * FROM trades WHERE status = 'approved' OR status = 'open'");
   const results = [];
 
   for (const trade of openTrades) {
@@ -27,8 +27,7 @@ async function checkOpenTrades() {
       }
 
       if (newStatus) {
-        db.prepare("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?")
-          .run(newStatus, trade.id);
+        await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
         results.push({ id: trade.id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
       }
     } catch (err) {
@@ -43,7 +42,7 @@ async function checkOpenTrades() {
 // performance stats. We record what would have happened so nothing silently
 // vanishes without you knowing.
 async function checkPendingOutcomes() {
-  const pending = db.prepare("SELECT * FROM trades WHERE status = 'pending_approval'").all();
+  const pending = await db.all("SELECT * FROM trades WHERE status = 'pending_approval'");
   const results = [];
 
   for (const trade of pending) {
@@ -62,8 +61,7 @@ async function checkPendingOutcomes() {
       }
 
       if (newStatus) {
-        db.prepare("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?")
-          .run(newStatus, trade.id);
+        await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
         results.push({ id: trade.id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
       }
     } catch (err) {
@@ -83,7 +81,7 @@ async function checkPendingOutcomes() {
 // Trades that reached stop or target are left for checkPendingOutcomes, which
 // records them as missed_sl / missed_tp.
 async function expireStalePending() {
-  const pending = db.prepare("SELECT * FROM trades WHERE status = 'pending_approval'").all();
+  const pending = await db.all("SELECT * FROM trades WHERE status = 'pending_approval'");
   const expired = [];
 
   for (const trade of pending) {
@@ -114,9 +112,7 @@ async function expireStalePending() {
       else if (distancePct > MAX_ENTRY_DISTANCE_PCT) reason = 'too_far';
 
       if (reason) {
-        db.prepare(
-          "UPDATE trades SET status = 'expired', closed_at = CURRENT_TIMESTAMP WHERE id = ?"
-        ).run(trade.id);
+        await db.run("UPDATE trades SET status = 'expired', closed_at = CURRENT_TIMESTAMP WHERE id = ?", trade.id);
 
         expired.push({
           id: trade.id,
@@ -142,8 +138,8 @@ async function expireStalePending() {
 // Only counts hit_tp/hit_sl — missed_* and expired are excluded on purpose,
 // since those were never actually taken and shouldn't affect the real,
 // acted-upon track record.
-function getPerformanceStats(uid) {
-  const closed = db.prepare("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'").all(uid);
+async function getPerformanceStats(uid) {
+  const closed = await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'", uid);
 
   const stats = { '1:2': { wins: 0, losses: 0 }, '1:3': { wins: 0, losses: 0 } };
 

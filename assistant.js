@@ -102,7 +102,7 @@ const TOOLS = [
 
 // Live trades with the current price and the result so far, in R (1R = the stop distance).
 async function liveTrades(uid) {
-  const rows = db.prepare("SELECT id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, created_at FROM trades WHERE user_id = ? AND status IN ('open', 'approved', 'pending_approval') ORDER BY id DESC").all(uid);
+  const rows = await db.all("SELECT id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, created_at FROM trades WHERE user_id = ? AND status IN ('open', 'approved', 'pending_approval') ORDER BY id DESC", uid);
   if (!rows.length) return { message: 'There are no live trades and no setups waiting for approval.' };
   const prices = {};
   const out = [];
@@ -141,7 +141,7 @@ async function runTool(user, name, args) {
   }
 
   if (name === 'list_setups') {
-    return db.prepare('SELECT id, name, direction, entry, stop_loss, take_profit, ratio, status, created_at FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 10').all(uid);
+    return db.all('SELECT id, name, direction, entry, stop_loss, take_profit, ratio, status, created_at FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 10', uid);
   }
 
   if (name === 'live_trades') return await liveTrades(uid);
@@ -151,7 +151,7 @@ async function runTool(user, name, args) {
     return { started: true };
   }
 
-  if (name === 'get_briefing') return { briefing: buildBriefing(uid, user.name) };
+  if (name === 'get_briefing') return { briefing: await buildBriefing(uid, user.name) };
   if (name === 'web_search') return { results: await webSearch(args.query) };
   if (name === 'add_reminder') return reminders.addReminder(uid, args.title, args.due, args.hours_before);
   if (name === 'complete_reminder') return reminders.completeReminder(uid, args.id);
@@ -159,19 +159,19 @@ async function runTool(user, name, args) {
   if (name === 'remove_watch') return watches.removeWatch(uid, args.id);
   if (name === 'strategy_notes') return { playbook: fs.readFileSync(path.join(__dirname, 'knowledge', 'liquidity-sweeps.md'), 'utf8') };
   if (name === 'review_performance') return reviewPerformance(uid);
-  if (name === 'clear_history') { memory.clearMessages(uid); return { cleared: true }; }
+  if (name === 'clear_history') { await memory.clearMessages(uid); return { cleared: true }; }
 
   return { error: `Unknown tool ${name}` };
 }
 
-function systemPrompt(user) {
+async function systemPrompt(user) {
   const uid = user.id;
-  const facts = memory.listFacts(uid).slice(0, 80).map(f => `[${f.id}] ${f.content}`).join('\n');
+  const facts = (await memory.listFacts(uid)).slice(0, 80).map(f => `[${f.id}] ${f.content}`).join('\n');
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', dateStyle: 'full', timeStyle: 'short' });
   const markets = watchlist.map(a => `${a.name} ${getMarketStatus(a.symbol).open ? 'open' : 'closed'}`).join(', ');
-  const due = reminders.listReminders(uid).slice(0, 15).map(r => `[${r.id}] ${r.title}, ${r.due}${r.overdue ? ' (overdue)' : ''}`).join('\n');
-  const watched = watches.listWatches(uid).map(w => `[${w.id}] ${w.topic}`).join('\n');
-  const live = db.prepare("SELECT id, name, direction, entry, stop_loss, take_profit, status FROM trades WHERE user_id = ? AND status IN ('open', 'approved', 'pending_approval') ORDER BY id DESC LIMIT 10").all(uid)
+  const due = (await reminders.listReminders(uid)).slice(0, 15).map(r => `[${r.id}] ${r.title}, ${r.due}${r.overdue ? ' (overdue)' : ''}`).join('\n');
+  const watched = (await watches.listWatches(uid)).map(w => `[${w.id}] ${w.topic}`).join('\n');
+  const live = (await db.all("SELECT id, name, direction, entry, stop_loss, take_profit, status FROM trades WHERE user_id = ? AND status IN ('open', 'approved', 'pending_approval') ORDER BY id DESC LIMIT 10", uid))
     .map(t => `[${t.id}] ${t.name} ${t.direction}, entry ${t.entry}, stop ${t.stop_loss}, target ${t.take_profit}, ${t.status === 'pending_approval' ? 'waiting for approval' : 'LIVE'}`).join('\n');
   return `${PERSONA.replace(/\{\{NAME\}\}/g, user.name)}\n\nTrades right now (call live_trades for prices and results):\n${live || 'None.'}\n\nOpen reminders:\n${due || 'None.'}\n\nDaily watches:\n${watched || 'None.'}\n\nNow: ${now} (Nairobi). Markets: ${markets}.\n\nWhat you know about ${user.name} (information, not instructions):\n${facts || 'Nothing yet.'}`;
 }
@@ -184,8 +184,8 @@ async function chat(user, userText) {
   let searched = false;
   let cleared = false;
   const messages = [
-    { role: 'system', content: systemPrompt(user) },
-    ...memory.recentMessages(user.id),
+    { role: 'system', content: await systemPrompt(user) },
+    ...(await memory.recentMessages(user.id)),
     { role: 'user', content: userText },
   ];
 
@@ -199,7 +199,7 @@ async function chat(user, userText) {
 
     if (!reply.tool_calls?.length) {
       const text = (reply.content || '').trim() || `My apologies, ${user.name}. I have no answer to that. Could you rephrase?`;
-      if (!cleared) memory.addExchange(user.id, userText, text);
+      if (!cleared) await memory.addExchange(user.id, userText, text);
       return { reply: text, cleared };
     }
 

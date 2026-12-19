@@ -70,9 +70,9 @@ function startSession(res, result) {
   auth.setCookie(res, result.token);
   res.json({ user: result.user });
 }
-app.get('/api/auth/state', (req, res) => res.json({ needsSetup: auth.userCount() === 0, needsKey: !!PUBLIC_HOST, user: req.user }));
-app.post('/api/auth/setup', (req, res) => {
-  if (auth.userCount() > 0) return res.status(403).json({ error: 'Ren is already set up. Sign in.' });
+app.get('/api/auth/state', async (req, res) => res.json({ needsSetup: (await auth.userCount()) === 0, needsKey: !!PUBLIC_HOST, user: req.user }));
+app.post('/api/auth/setup', async (req, res) => {
+  if ((await auth.userCount()) > 0) return res.status(403).json({ error: 'Ren is already set up. Sign in.' });
   // On a public site, anyone could otherwise claim the admin account first.
   if (PUBLIC_HOST) {
     const key = process.env.SETUP_KEY || '';
@@ -81,59 +81,59 @@ app.post('/api/auth/setup', (req, res) => {
     const want = Buffer.from(key);
     if (given.length !== want.length || !require('crypto').timingSafeEqual(given, want)) return res.status(403).json({ error: 'Wrong setup key' });
   }
-  const made = auth.createUser(req.body || {});
+  const made = await auth.createUser(req.body || {});
   if (!made.ok) return res.status(400).json({ error: made.error });
-  startSession(res, auth.login(req.body.username, req.body.password, req.ip));
+  startSession(res, await auth.login(req.body.username, req.body.password, req.ip));
 });
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body || {};
-  const result = auth.login(username, password, req.ip);
+  const result = await auth.login(username, password, req.ip);
   startSession(res, result.ok ? result : { ...result, status: 401 });
 });
-app.post('/api/auth/logout', (req, res) => { auth.logout(req); auth.clearCookie(res); res.json({ success: true }); });
+app.post('/api/auth/logout', async (req, res) => { await auth.logout(req); auth.clearCookie(res); res.json({ success: true }); });
 
 // Everything below needs a signed-in user.
 app.use('/api', auth.requireUser);
 
-app.get('/api/me', (req, res) => res.json({ user: req.user, billing: billing.status(req.user) }));
-app.post('/api/auth/password', (req, res) => {
-  const r = auth.changePassword(req.user.id, req.body?.current, req.body?.next, auth.readCookie(req));
+app.get('/api/me', async (req, res) => res.json({ user: req.user, billing: await billing.status(req.user) }));
+app.post('/api/auth/password', async (req, res) => {
+  const r = await auth.changePassword(req.user.id, req.body?.current, req.body?.next, auth.readCookie(req));
   res.status(r.ok ? 200 : 400).json(r);
 });
 
-app.get('/api/billing', (req, res) => res.json({ ...billing.status(req.user), invoices: billing.listInvoices(req.user.id) }));
-app.post('/api/billing/upgrade', (req, res) => {
-  const r = billing.requestUpgrade(req.user, req.body?.reference);
+app.get('/api/billing', async (req, res) => res.json({ ...(await billing.status(req.user)), invoices: await billing.listInvoices(req.user.id) }));
+app.post('/api/billing/upgrade', async (req, res) => {
+  const r = await billing.requestUpgrade(req.user, req.body?.reference);
   res.status(r.ok ? 200 : 400).json(r);
 });
 
 // Admin: add the second user, reset a password, confirm payments.
-app.get('/api/admin/users', auth.requireAdmin, (req, res) =>
-  res.json({ max: auth.MAX_USERS, users: auth.listUsers().map(u => ({ ...u, plan: billing.status(u).label })) }));
-app.post('/api/admin/users', auth.requireAdmin, (req, res) => {
-  const r = auth.createUser(req.body || {});
+app.get('/api/admin/users', auth.requireAdmin, async (req, res) =>
+  res.json({ max: auth.MAX_USERS, users: await Promise.all((await auth.listUsers()).map(async u => ({ ...u, plan: (await billing.status(u)).label }))) }));
+app.post('/api/admin/users', auth.requireAdmin, async (req, res) => {
+  const r = await auth.createUser(req.body || {});
   res.status(r.ok ? 200 : 400).json(r);
 });
-app.post('/api/admin/users/:id/password', auth.requireAdmin, (req, res) => {
-  const target = auth.getUser(Number(req.params.id));
+app.post('/api/admin/users/:id/password', auth.requireAdmin, async (req, res) => {
+  const target = await auth.getUser(Number(req.params.id));
   if (!target || target.id === req.user.id) return res.status(400).json({ error: 'Pick the other user. Change your own password in Settings.' });
-  const r = auth.setPassword(target.id, req.body?.password);
+  const r = await auth.setPassword(target.id, req.body?.password);
   res.status(r.ok ? 200 : 400).json(r);
 });
-app.get('/api/admin/invoices', auth.requireAdmin, (req, res) => res.json(billing.listAllInvoices()));
-app.post('/api/admin/invoices/:id/confirm', auth.requireAdmin, (req, res) => {
-  const r = billing.confirmInvoice(Number(req.params.id));
+app.get('/api/admin/invoices', auth.requireAdmin, async (req, res) => res.json(await billing.listAllInvoices()));
+app.post('/api/admin/invoices/:id/confirm', auth.requireAdmin, async (req, res) => {
+  const r = await billing.confirmInvoice(Number(req.params.id));
   res.status(r.ok ? 200 : 400).json(r);
 });
-app.post('/api/admin/invoices/:id/reject', auth.requireAdmin, (req, res) => {
-  const r = billing.rejectInvoice(Number(req.params.id));
+app.post('/api/admin/invoices/:id/reject', auth.requireAdmin, async (req, res) => {
+  const r = await billing.rejectInvoice(Number(req.params.id));
   res.status(r.ok ? 200 : 400).json(r);
 });
 
 app.post('/api/chat', async (req, res) => {
   const message = String(req.body?.message || '').trim().slice(0, 4000);
   if (!message) return res.status(400).json({ error: 'Empty message' });
-  const allowed = billing.useMessage(req.user);
+  const allowed = await billing.useMessage(req.user);
   if (!allowed.ok) {
     return res.status(402).json({ error: `You have used today's ${allowed.limit} free messages. Upgrade to Pro in Settings for unlimited chat.` });
   }
@@ -156,11 +156,11 @@ app.post('/api/transcribe', express.raw({ type: 'audio/*', limit: '10mb' }), asy
   }
 });
 
-app.get('/api/briefing', (req, res) => res.json({ text: buildBriefing(req.user.id, req.user.name) }));
-app.get('/api/reminders', (req, res) => res.json(reminders.listReminders(req.user.id)));
-app.delete('/api/reminders/:id', (req, res) => res.json(reminders.completeReminder(req.user.id, req.params.id)));
-app.get('/api/watches', (req, res) => res.json(watches.listWatches(req.user.id)));
-app.delete('/api/watches/:id', (req, res) => res.json(watches.removeWatch(req.user.id, req.params.id)));
+app.get('/api/briefing', async (req, res) => res.json({ text: await buildBriefing(req.user.id, req.user.name) }));
+app.get('/api/reminders', async (req, res) => res.json(await reminders.listReminders(req.user.id)));
+app.delete('/api/reminders/:id', async (req, res) => res.json(await reminders.completeReminder(req.user.id, req.params.id)));
+app.get('/api/watches', async (req, res) => res.json(await watches.listWatches(req.user.id)));
+app.delete('/api/watches/:id', async (req, res) => res.json(await watches.removeWatch(req.user.id, req.params.id)));
 app.post('/api/speak', async (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 200);
   const voice = ['daniel', 'troy', 'austin'].includes(req.body?.voice) ? req.body.voice : 'daniel';
@@ -173,14 +173,14 @@ app.post('/api/speak', async (req, res) => {
   }
 });
 
-app.get('/api/history', (req, res) => res.json(memory.recentMessages(req.user.id, 40)));
-app.delete('/api/history', (req, res) => { memory.clearMessages(req.user.id); res.json({ success: true }); });
+app.get('/api/history', async (req, res) => res.json(await memory.recentMessages(req.user.id, 40)));
+app.delete('/api/history', async (req, res) => { await memory.clearMessages(req.user.id); res.json({ success: true }); });
 
 app.get('/api/log', auth.requireAdmin, (req, res) => {
   const since = Number(req.query.since) || 0;
   res.json({ lines: logLines.filter(l => l.id > since).slice(-200), last: logId });
 });
-app.get('/api/review', (req, res) => res.json(require('./learning').reviewPerformance(req.user.id)));
+app.get('/api/review', async (req, res) => res.json(await require('./learning').reviewPerformance(req.user.id)));
 // Last 48 hourly closes for a market, with the zone and liquidity of its latest setup if there is one.
 app.get('/api/chart/:symbol', async (req, res) => {
   try {
@@ -189,7 +189,7 @@ app.get('/api/chart/:symbol', async (req, res) => {
     const closes = candles.slice(-48).map(c => c.close);
     const back = candles.length > 25 ? candles[candles.length - 25].close : closes[0];
     const last = candles.at(-1).close;
-    const trade = db.prepare("SELECT context FROM trades WHERE user_id = ? AND symbol = ? AND status IN ('pending_approval', 'approved', 'open') ORDER BY id DESC LIMIT 1").get(req.user.id, symbol);
+    const trade = await db.get("SELECT context FROM trades WHERE user_id = ? AND symbol = ? AND status IN ('pending_approval', 'approved', 'open') ORDER BY id DESC LIMIT 1", req.user.id, symbol);
     let overlay = null;
     try { overlay = JSON.parse(trade?.context || '{}').overlay || null; } catch (e) {}
     res.json({ closes, price: last, changePct: ((last - back) / back) * 100, overlay });
@@ -199,16 +199,16 @@ app.get('/api/chart/:symbol', async (req, res) => {
   }
 });
 
-app.get('/api/memory', (req, res) => res.json(memory.listFacts(req.user.id)));
-app.delete('/api/memory/:id', (req, res) => res.json(memory.forget(req.user.id, req.params.id)));
+app.get('/api/memory', async (req, res) => res.json(await memory.listFacts(req.user.id)));
+app.delete('/api/memory/:id', async (req, res) => res.json(await memory.forget(req.user.id, req.params.id)));
 
 app.get('/api/watchlist', (req, res) => res.json(watchlist));
-app.get('/api/stats', (req, res) => res.json(getPerformanceStats(req.user.id)));
+app.get('/api/stats', async (req, res) => res.json(await getPerformanceStats(req.user.id)));
 app.get('/api/status', (req, res) => res.json({ scanning: isScanning(), ai: aiStatus() }));
 app.get('/api/market-status/:symbol', (req, res) => res.json(getMarketStatus(req.params.symbol)));
 
-app.get('/api/trades', (req, res) => {
-  res.json(db.prepare('SELECT * FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 200').all(req.user.id));
+app.get('/api/trades', async (req, res) => {
+  res.json(await db.all('SELECT * FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 200', req.user.id));
 });
 
 app.post('/api/analyze/:symbol/:name', async (req, res) => {
@@ -222,8 +222,8 @@ app.post('/api/analyze/:symbol/:name', async (req, res) => {
 });
 
 function decide(action) {
-  return (req, res) => {
-    const result = action(req.user.id, Number(req.params.id));
+  return async (req, res) => {
+    const result = await action(req.user.id, Number(req.params.id));
     res.status(result.success ? 200 : 400).json(result);
   };
 }
@@ -237,9 +237,12 @@ app.post('/api/scan', (req, res) => {
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
-['pulse', 'focus', 'grind'].forEach(m => registerMode(m));
-
-const server = app.listen(PORT, PUBLIC_HOST ? '0.0.0.0' : '127.0.0.1');
+// Nothing starts until the database is ready.
+const ready = db.ready.then(async () => {
+  for (const m of ['pulse', 'focus', 'grind']) await registerMode(m);
+  return app.listen(PORT, PUBLIC_HOST ? '0.0.0.0' : '127.0.0.1');
+});
+const server = { on(event, fn) { ready.then(s => s.on(event, fn)); } };
 server.on('listening', () => {
   console.log(`✔ REN dashboard: http://localhost:${PORT}`);
   const missing = ['GROQ_API_KEY', 'TWELVEDATA_API_KEY'].filter(k => !process.env[k]);
@@ -254,3 +257,4 @@ server.on('error', err => {
 });
 
 module.exports = app;
+module.exports.ready = ready;

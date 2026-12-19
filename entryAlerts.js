@@ -7,9 +7,9 @@ const WATCHABLE_STATUSES = ['pending_approval', 'approved', 'open'];
 
 async function checkEntryAlerts() {
   const placeholders = WATCHABLE_STATUSES.map(() => '?').join(',');
-  const trades = db.prepare(
-    `SELECT * FROM trades WHERE status IN (${placeholders}) AND entry_alert_sent = 0`
-  ).all(...WATCHABLE_STATUSES);
+  const trades = await db.all(
+    `SELECT * FROM trades WHERE status IN (${placeholders}) AND entry_alert_sent = 0`, ...WATCHABLE_STATUSES
+  );
 
   const triggered = [];
 
@@ -34,7 +34,7 @@ async function checkEntryAlerts() {
           `Ren — Entry Hit: ${trade.name}`,
           `${trade.direction} entry ${entry} reached (current: ${currentPrice.toFixed(5)}). SL ${trade.stop_loss} / TP ${trade.take_profit}.`
         );
-        db.prepare('UPDATE trades SET entry_alert_sent = 1 WHERE id = ?').run(trade.id);
+        await db.run('UPDATE trades SET entry_alert_sent = 1 WHERE id = ?', trade.id);
         triggered.push({ id: trade.id, name: trade.name, currentPrice });
       }
     } catch (err) {

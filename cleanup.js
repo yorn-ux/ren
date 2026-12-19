@@ -4,13 +4,13 @@ const { isMarketOpenFor } = require('./marketHours');
 
 const REJECTED_RETENTION_HOURS = 24;
 
-function cleanupRejectedTrades() {
+async function cleanupRejectedTrades() {
   const cutoff = new Date(Date.now() - REJECTED_RETENTION_HOURS * 60 * 60 * 1000)
     .toISOString().replace('T', ' ').slice(0, 19);
 
-  const result = db.prepare(
-    `DELETE FROM trades WHERE status = 'rejected' AND closed_at IS NOT NULL AND closed_at < ?`
-  ).run(cutoff);
+  const result = await db.run(
+    `DELETE FROM trades WHERE status = 'rejected' AND closed_at IS NOT NULL AND closed_at < ?`, cutoff
+  );
 
   return result.changes;
 }
@@ -20,7 +20,7 @@ function cleanupRejectedTrades() {
 // filled, nothing resolved) — NOT trades that already hit missed_tp/missed_sl,
 // since those are handled and recorded by checkPendingOutcomes first.
 async function cleanupStalePendingTrades() {
-  const pending = db.prepare(`SELECT * FROM trades WHERE status = 'pending_approval'`).all();
+  const pending = await db.all(`SELECT * FROM trades WHERE status = 'pending_approval'`);
   let deletedCount = 0;
   const deletedNames = [];
 
@@ -41,7 +41,7 @@ async function cleanupStalePendingTrades() {
       }
 
       if (isStale) {
-        db.prepare('DELETE FROM trades WHERE id = ?').run(trade.id);
+        await db.run('DELETE FROM trades WHERE id = ?', trade.id);
         deletedCount++;
         deletedNames.push(trade.name);
       }
