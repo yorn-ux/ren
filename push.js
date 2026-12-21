@@ -10,7 +10,12 @@ const KINDS = {
   outcomes: 'Trade results',
   reminders: 'Reminders',
   briefing: 'Morning briefing',
+  news: 'High-impact news, 30 minutes before',
+  weekend: 'Weekend close reminder',
+  summary: 'Daily summary, evening',
 };
+// Everything is on unless the user turns it off, except these, which start off.
+const DEFAULT_OFF = new Set(['summary']);
 
 // Wrapped so tests can swap it for a fake.
 const transport = { send: (...args) => webpush.sendNotification(...args) };
@@ -58,14 +63,17 @@ function init() {
 const publicKey = () => init();
 
 async function getPrefs(uid) {
-  const off = new Set((await db.all("SELECT key FROM user_settings WHERE user_id = ? AND value = 'off' AND key LIKE 'notify_%'", uid)).map(r => r.key.slice(7)));
-  return Object.fromEntries(Object.keys(KINDS).map(k => [k, !off.has(k)]));
+  const rows = await db.all("SELECT key, value FROM user_settings WHERE user_id = ? AND key LIKE 'notify_%'", uid);
+  const set = Object.fromEntries(rows.map(r => [r.key.slice(7), r.value]));
+  return Object.fromEntries(Object.keys(KINDS).map(k => [k, DEFAULT_OFF.has(k) ? set[k] === 'on' : set[k] !== 'off']));
 }
 
 async function setPref(uid, kind, enabled) {
   if (!KINDS[kind]) return false;
-  if (enabled) await db.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', uid, `notify_${kind}`);
-  else await db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, 'off') ON CONFLICT(user_id, key) DO UPDATE SET value = 'off'", uid, `notify_${kind}`);
+  const key = `notify_${kind}`;
+  const stored = DEFAULT_OFF.has(kind) ? (enabled ? 'on' : null) : (enabled ? null : 'off');
+  if (stored === null) await db.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', uid, key);
+  else await db.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', uid, key, stored);
   return true;
 }
 

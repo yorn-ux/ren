@@ -80,3 +80,13 @@ Limits to know about:
 - Neon's free plan gives 100 compute hours a month. Ren skips closed markets and does not poll the database while idle, so it can sleep between jobs.
 
 Admins can see when the timer last called in Settings, under Keep-awake.
+
+## The pages
+
+Settings, Memory, News, Journal, Trade suggestions and Chat follow the design mockups.
+
+- **Trade suggestions:** a list of setups (Pending, Approved, Closed) and a detail panel with the price line, the zone, the swept liquidity, entry, stop, TP1 and TP2, the 4H bias and what would invalidate the setup. Ren still only suggests; you press Approve.
+- **Journal:** win rate, average reward to risk, trades, net R, an equity curve, recent trades and win rate by strategy for the last 30 days. Ren says plainly when the sample is too small.
+- **News:** the next high-impact USD or EUR event with a countdown, today's calendar (or the whole week), Ren's read and headlines. The calendar comes from a free public weekly feed. Set `CALENDAR_URL` to use a different feed. If the feed is down, the page says so.
+- **Memory:** your saved facts in cards, with search, edit, forget, export and "forget a topic". Ren reads at most 80 facts each time.
+- **Settings:** alert before high-impact news (30 minutes before), Friday weekend-close reminder, optional evening summary, your risk per trade (a rule Ren repeats; Ren never sees your balance), connections status and a motion background. "Manual approval" and "Rollover protection" are built-in rules and cannot be switched off. These alerts reach your phone or computer only after you turn on notifications on that device.

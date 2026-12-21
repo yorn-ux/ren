@@ -34,6 +34,10 @@ const watches = require('./watches');
 const auth = require('./auth');
 const billing = require('./billing');
 const push = require('./push');
+const calendar = require('./calendar');
+const newsread = require('./newsread');
+const prefs = require('./prefs');
+const { journal } = require('./journal');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -281,6 +285,52 @@ app.post('/api/trades/:id/reject', decide(rejectTrade));
 app.post('/api/scan', (req, res) => {
   runScan(true).catch(err => console.error('Scan error:', err));
   res.json({ success: true });
+});
+
+// ---- Pages: news, journal, memory, settings, trade detail ----
+app.get('/api/calendar', async (req, res) => res.json(await calendar.getCalendar()));
+app.get('/api/news-read', async (req, res) => res.json(await newsread.get()));
+app.get('/api/prefs', async (req, res) => res.json(await prefs.getPrefs(req.user.id)));
+app.post('/api/prefs', async (req, res) => {
+  const r = await prefs.setPrefs(req.user.id, req.body || {});
+  res.status(r.ok ? 200 : 400).json(r);
+});
+app.get('/api/journal', async (req, res) => res.json(await journal(req.user.id, Math.min(365, Math.max(1, Number(req.query.days) || 30)))));
+
+// Which connections are set up. Only yes or no, never a key.
+app.get('/api/connections', async (req, res) => {
+  const cal = await calendar.getCalendar();
+  const devices = (await push.devices(req.user.id)).length;
+  res.json([
+    { name: 'Price data (Twelve Data)', status: process.env.TWELVEDATA_API_KEY ? 'connected' : 'missing' },
+    { name: 'AI brain (Groq)', status: process.env.GROQ_API_KEY ? 'connected' : 'missing' },
+    { name: 'AI backup (Gemini)', status: process.env.GEMINI_API_KEY ? 'connected' : 'not set' },
+    { name: 'Economic calendar', status: cal.available ? 'connected' : 'unavailable' },
+    { name: 'Phone and desktop alerts', status: devices ? `on, ${devices} device${devices === 1 ? '' : 's'}` : 'not set' },
+    { name: 'MT5 demo account', status: 'not linked' },
+  ]);
+});
+
+app.put('/api/memory/:id', async (req, res) => {
+  const r = await memory.editFact(req.user.id, req.params.id, req.body?.content);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+app.post('/api/memory/forget-topic', async (req, res) => {
+  const r = await memory.forgetTopic(req.user.id, req.body?.topic, req.body?.confirm === true);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+
+// The last day of 15-minute closes for one of your trades, for the detail chart.
+app.get('/api/trades/:id/chart', async (req, res) => {
+  const t = await db.get('SELECT symbol FROM trades WHERE id = ? AND user_id = ?', Number(req.params.id), req.user.id);
+  if (!t) return res.status(404).json({ error: 'No such trade' });
+  try {
+    const closes = (await getCandles(t.symbol, '15m', 300)).slice(-96).map(c => c.close);
+    res.json({ closes, price: closes.at(-1) });
+  } catch (err) {
+    console.error(`Trade chart error: ${err.message}`);
+    res.status(502).json({ error: 'No chart data right now' });
+  }
 });
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
