@@ -821,7 +821,13 @@ function renderSettingsCards() {
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
     + (sbase.devices ? '' : '<div class="meta" style="margin-top:10px">Alerts reach you only after you turn on notifications for a device, under App and notifications below.</div>');
-  $('s-conn').innerHTML = sbase.conn.map(c => '<div class="kv"><span>' + esc(c.name) + '</span><span class="' + (/^(connected|on)/.test(c.status) ? 'ok' : 'warn') + '">' + esc(c.status.charAt(0).toUpperCase() + c.status.slice(1)) + '</span></div>').join('');
+  $('s-conn').innerHTML = sbase.conn.map(c => {
+    const on = /^(connected|on)/.test(c.status), mt = !!c.kind, linked = c.status === 'linked';
+    const act = c.name.startsWith('Phone and desktop') && !on ? ' <button class="link" data-goalerts="1" type="button">Turn on</button>'
+      : mt ? ' <button class="link" data-mt5="' + c.kind + '" type="button">' + (linked ? 'Edit' : 'Link') + '</button>' + (linked ? ' <button class="link" data-mt5off="' + c.kind + '" type="button">Remove</button>' : '') : '';
+    return '<div class="kv"><span>' + esc(c.name) + (linked ? '<small style="display:block;color:var(--dim);font-size:13px">' + esc(c.detail) + '</small>' : '') + '</span><span class="' + (on || linked ? 'ok' : 'warn') + '">'
+      + esc(c.status.charAt(0).toUpperCase() + c.status.slice(1)) + act + '</span></div>';
+  }).join('') + '<div class="meta" style="margin-top:12px">MT5 accounts are recorded by number and server only. Ren never asks for a password and does not trade or read them yet. You approve every trade.</div>';
   $('s-watch').innerHTML = assets.map(a => '<span class="chip on">' + esc(a.symbol === 'XAU/USD' ? 'Gold' : (SHORT[a.symbol] || a.name)) + '</span>').join('');
   $('motion').textContent = 'Motion background ' + (motionOn ? 'on' : 'off');
   $('motion').classList.toggle('on', motionOn);
@@ -1052,6 +1058,16 @@ document.addEventListener('click', async e => {
   if (!b) return;
   const d = b.dataset;
   if (d.tab) { tab = d.tab; return renderTrades(); }
+  if (d.mt5) {
+    const cur = sbase?.conn.find(c => c.kind === d.mt5)?.account || {};
+    const login = prompt('MT5 ' + d.mt5 + ' account number (digits only). Never type a password:', cur.login || ''); if (!login) return;
+    const server = prompt('Server name, for example Exness-MT5Trial:', cur.server || ''); if (!server) return;
+    const broker = prompt('Broker name (optional):', cur.broker || '') || '';
+    try { await api('/api/mt5/' + d.mt5, 'POST', { login, server, broker }); } catch (err) { alert(err.message); }
+    return loadSettingsCards();
+  }
+  if (d.mt5off) { if (confirm('Remove this MT5 account from Ren?')) { await api('/api/mt5/' + d.mt5off, 'DELETE'); } return loadSettingsCards(); }
+  if (d.goalerts) { $('notif').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (d.sel) { sel = Number(d.sel); return renderTrades(); }
   if (d.ask) return command(d.ask);
   if (d.medit) { editing = Number(d.medit); return renderMemory(); }
