@@ -25,7 +25,7 @@
   button{cursor:pointer}
   a{color:#ff7a95;overflow-wrap:anywhere}
 
-  .app{display:grid;grid-template-columns:300px minmax(0,1fr) 380px;gap:28px;height:100dvh;padding:36px}
+  .app{display:grid;gap:28px;height:100dvh;padding:36px}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:22px}
 
   /* ---------- Sidebar ---------- */
@@ -110,8 +110,6 @@
   #notice{color:#ff7a95;font-size:14px}
 
   /* ---------- Chat ---------- */
-  #chat{display:flex;flex-direction:column;padding:24px;min-height:0}
-  #chat h2{margin-bottom:14px}
   #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;min-height:0;padding-right:2px;scrollbar-width:thin;scrollbar-color:#2a2a33 transparent}
   .msg{max-width:92%;padding:14px 18px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
   .msg.ren{background:var(--raise);align-self:flex-start}
@@ -131,13 +129,112 @@
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+  /* ---------- Pages from the mockups ---------- */
+  .app{grid-template-columns:300px minmax(0,1fr)}
+  body.v-overview .app{grid-template-columns:300px minmax(0,1fr) 380px}
+  #chat{display:none;flex-direction:column;min-height:0;gap:22px}
+  body.v-overview #chat,body.chatview #chat{display:flex}
+  body.chatview #main{display:none}
+  .chathead{display:none;margin-bottom:0}
+  body.chatview .chathead{display:flex}
+  body.chatview .wave{display:flex}
+  .pill:disabled{opacity:.55;cursor:default}
+  #closed{margin-top:12px}
+  .chatbox{flex:1;display:flex;flex-direction:column;min-height:0;padding:24px}
+  .chatbox h2{margin-bottom:14px}
+  body.chatview .chatbox h2{display:none}
+  .quick{display:none;flex-wrap:wrap;gap:10px;margin-top:14px}
+  body.chatview .quick{display:flex}
+  .inputwrap{flex:1;min-width:0;position:relative;display:flex}
+  .inputwrap #input{width:100%}
+  body.chatview .inputwrap #input{padding-right:130px}
+  .wave{display:none;position:absolute;right:16px;top:0;bottom:0;align-items:center;gap:3px;pointer-events:none}
+  .wave i{width:3px;border-radius:2px;background:var(--red);opacity:.55;height:var(--h)}
+  .wave.on i{opacity:1;animation:wv .9s ease-in-out infinite alternate;animation-delay:calc(var(--d)*-1s)}
+  @keyframes wv{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+  .chips{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 15px;color:var(--dim);font-size:14px;white-space:nowrap}
+  .chip:hover{color:var(--ink);border-color:rgba(225,29,72,.45)}
+  .chip.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+  .tg{background:var(--raise);border-radius:8px;padding:3px 11px;font-size:13px;color:var(--dim);display:inline-block}
+  .tgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .g3{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
+  .stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+  .sect{margin-top:8px}
+  .sw{position:relative;width:46px;height:27px;flex:none;display:inline-block}
+  .sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1}
+  .sw i{position:absolute;inset:0;border-radius:999px;background:#2a2a33;transition:background .15s}
+  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s}
+  .sw input:checked+i{background:var(--red)}
+  .sw input:checked+i::after{transform:translateX(19px)}
+  .sw input:disabled{cursor:default}.sw input:disabled+i{opacity:.75}
+  .sw input:focus-visible+i{outline:2px solid #ff7a95;outline-offset:2px}
+  .srow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .srow:last-child{border-bottom:0}
+  .srow b{display:block;font-weight:500;font-size:17px}
+  .srow small{color:var(--dim);font-size:14px;display:block}
+  .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:16px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-weight:700}
+  .kv select{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:5px 10px}
+  .ok{color:var(--green)}.warn{color:var(--amber)}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+  .stats .card{padding:20px 24px}
+  .stats b{display:block;font-size:40px;font-weight:700;letter-spacing:-.01em;margin-top:6px;line-height:1.1}
+  .jgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}
+  .bar{margin-top:14px}.bar div{display:flex;justify-content:space-between;font-size:15px}
+  .bar span{display:block;height:7px;border-radius:5px;background:var(--raise);margin-top:6px;overflow:hidden}
+  .bar span i{display:block;height:100%;background:var(--red);border-radius:5px}
+  .bar small{color:var(--dim)}
+  .tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:22px;align-items:start}
+  .tlist{display:flex;flex-direction:column;gap:16px}
+  .tcard{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 22px;cursor:pointer;text-align:left;display:block;width:100%}
+  .tcard.sel{border-color:rgba(225,29,72,.55);box-shadow:0 0 0 1px rgba(225,29,72,.25) inset}
+  .tcard .tr{font-size:22px;align-items:center}
+  .tcard p{color:var(--dim);font-size:15px;margin-top:6px}
+  .tcard .tr .nm{color:var(--ink)}
+  .grade{font-size:14px;font-weight:700;border-radius:999px;padding:3px 13px;color:#fff;background:var(--red)}
+  .grade.b{background:var(--green);color:#06210f}
+  .tdetail{padding:24px 28px;min-height:520px;display:flex;flex-direction:column}
+  .tdetail .tchart{width:100%;height:auto;display:block;margin:14px 0 8px}
+  .kv .r{color:var(--red)}.kv .g{color:var(--green)}.kv .warn{color:var(--amber)}
+  .tdetail .tchart text{font-size:11px;fill:var(--dim)}
+  .dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 30px;margin-top:auto}
+  .dgrid .kv{font-size:17px}
+  .nextcard{border-color:rgba(225,29,72,.4);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+  .nextcard h2{color:#ff4d6d}
+  .nextcard h3{font-size:28px;font-weight:700;margin:6px 0 4px;line-height:1.2}
+  .count{font-size:54px;font-weight:700;color:var(--red);font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1}
+  .g2n{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:22px;align-items:start}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:baseline}
+  .dot.high{background:var(--red)}.dot.medium{background:var(--amber)}.dot.low{background:#7a7a86}
+  tr.past td{opacity:.45}
+  .legend{display:flex;gap:18px;color:var(--dim);font-size:14px;margin-top:14px}
+  .hl{padding:12px 0;border-top:1px solid var(--line);font-size:16px}.hl:first-of-type{border-top:0}
+  .mrow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px}
+  .mrow:last-child{border-bottom:0}
+  .mrow span.t{overflow-wrap:anywhere;min-width:0}
+  .mrow .acts{display:flex;gap:12px;flex:none}
+  .mrow .link{font-size:14px}
+  .mrow input{flex:1;min-width:0}
+  .health b{font-size:48px;font-weight:700;line-height:1}
+  .health small{font-size:16px;color:var(--dim);margin-left:6px}
+  body.motion::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+    background:radial-gradient(38% 34% at 28% 32%,rgba(225,29,72,.11),transparent 70%),radial-gradient(34% 30% at 76% 72%,rgba(225,29,72,.09),transparent 70%);animation:drift 26s ease-in-out infinite alternate}
+  @keyframes drift{to{transform:translate3d(7%,5%,0) scale(1.1)}}
+  .equity{width:100%;height:230px;display:block}
+  .equity text{font-size:11px;fill:var(--dim)}
+
   /* ---------- Smaller screens ---------- */
   @media(max-width:1280px){
-    .app{grid-template-columns:260px minmax(0,1fr);padding:24px;gap:22px}
-    #chat{display:none}
-    body.chatview #main{display:none}
+    .app,body.v-overview .app{grid-template-columns:260px minmax(0,1fr);padding:24px;gap:22px}
+    body.v-overview #chat{display:none}
     body.chatview #chat{display:flex}
     h1{font-size:30px}
+    .g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .jgrid,.tgrid,.g2n{grid-template-columns:minmax(0,1fr)}
   }
   @media(max-width:860px){
     body{overflow:auto}
@@ -159,7 +256,15 @@
     .price b{font-size:38px}
     .sug{grid-template-columns:1fr;gap:12px}
     .sug h3{font-size:24px}
-    #chat{flex:1;min-height:0;padding:16px;border-radius:18px}
+    #chat{flex:1;min-height:0}
+    .chatbox{padding:16px;border-radius:18px}
+    .g2,.g3{grid-template-columns:1fr}
+    .stats{gap:12px}.stats b{font-size:30px}
+    .count{font-size:40px}.nextcard h3{font-size:22px}
+    .tdetail{padding:18px}
+    .dgrid{grid-template-columns:1fr}
+    .wave,body.chatview .wave{display:none}
+    body.chatview .inputwrap #input{padding-right:16px}
     .msg{font-size:15px}
     .list{grid-template-columns:1fr}
   }
@@ -186,33 +291,73 @@
     </div>
 
     <div class="view" data-view="trades" hidden>
-      <div class="top"><div><h1>Trade suggestions</h1><div class="sub">Ren suggests. You decide.</div></div>
-        <button class="ghost" id="scan">Scan now</button></div>
-      <div class="tabs" id="tabs"></div>
-      <div class="list" id="setups"></div>
+      <div class="top"><div><h1>Trade suggestions</h1><div class="sub">Ren suggests. You approve. Ren never executes on its own.</div></div>
+        <div class="chips" id="tabs"></div></div>
+      <div class="tgrid"><div class="tlist" id="setups"></div><div class="card tdetail" id="detail"></div></div>
+      <div><button class="link" id="scan" type="button">Scan now</button></div>
     </div>
 
     <div class="view" data-view="journal" hidden>
-      <div class="top"><div><h1>Journal</h1><div class="sub">What Ren has learned from its own trades</div></div></div>
-      <div class="tiles" id="tiles"></div>
-      <div class="card"><h2>Findings</h2><ul class="plain" id="findings"></ul></div>
-      <div class="card"><h2>Closed trades</h2><div class="scroll" id="closed"></div></div>
+      <div class="top"><div><h1>Journal</h1><div class="sub">Every suggestion tracked. Judge strategies after 30 to 50 trades, not before.</div></div><span class="chip">Last 30 days</span></div>
+      <div class="stats" id="tiles"></div>
+      <div class="jgrid">
+        <div class="stack">
+          <div class="card"><h2>Equity curve (R)</h2><div id="equity"></div></div>
+          <div class="card"><h2>Recent trades</h2><div class="scroll" id="closed"></div></div>
+        </div>
+        <div class="card"><h2>Win rate by strategy</h2><div id="bystrat"></div><h2 style="margin-top:26px">Ren's review</h2><p id="review" style="margin-top:10px;font-size:16px"></p></div>
+      </div>
     </div>
 
     <div class="view" data-view="news" hidden>
-      <div class="top"><div><h1>News</h1><div class="sub">Daily watches Ren keeps for you</div></div></div>
+      <div class="top"><div><h1>News</h1><div class="sub">Times in Nairobi. Ren warns you before high-impact events.</div></div><button class="chip" id="weektoggle" type="button">This week</button></div>
+      <div class="card nextcard" id="nextev"></div>
+      <div class="g2n">
+        <div class="card"><h2 id="caltitle">Economic calendar · today</h2><div class="scroll" id="cal" style="margin-top:12px"></div>
+          <div class="legend"><span><i class="dot high"></i>High</span><span><i class="dot medium"></i>Medium</span><span><i class="dot low"></i>Low</span></div></div>
+        <div class="stack">
+          <div class="card"><h2>Ren's read</h2><p id="read" style="margin-top:10px;font-size:16px"></p></div>
+          <div class="card"><h2>Headlines</h2><div id="heads" style="margin-top:8px"></div></div>
+        </div>
+      </div>
+      <h2 class="sect">Your daily watches</h2>
       <div class="list" id="news"></div>
     </div>
 
     <div class="view" data-view="memory" hidden>
-      <div class="top"><div><h1>Memory</h1><div class="sub">What Ren has saved about you</div></div></div>
-      <div class="card"><ul class="plain" id="facts"></ul></div>
+      <div class="top"><div><h1>Memory</h1><div class="sub">What Ren knows about you. You can edit or forget anything.</div></div>
+        <input class="field" id="msearch" type="search" placeholder="Search memory…" aria-label="Search memory" style="max-width:300px;flex:0 1 300px"></div>
+      <div class="g2">
+        <div class="card"><h2>Trading rules</h2><div id="m-rules"></div></div>
+        <div class="card"><h2>Watchlist</h2><div id="m-watch"></div></div>
+      </div>
+      <div class="g3">
+        <div class="card"><h2 id="m-about-h">About you</h2><div id="m-about"></div></div>
+        <div class="card"><h2>Projects</h2><div id="m-proj"></div></div>
+        <div class="card health"><h2>Memory health</h2><div id="m-health" style="margin-top:12px"></div></div>
+      </div>
     </div>
 
     <div class="view" data-view="settings" hidden>
-      <div class="top"><div><h1>Settings</h1><div class="sub">Voice, brain and tools</div></div></div>
+      <div class="top"><div><h1>Settings</h1><div class="sub">Ren stays in suggest-only mode. These controls shape how it works.</div></div>
+        <button class="pill" id="savebtn" type="button" disabled>Save changes</button></div>
+      <div class="g2">
+        <div class="stack">
+          <div class="card"><h2>Trading</h2><div id="s-trading" style="margin-top:8px"></div></div>
+          <div class="card"><h2>Watchlist</h2><div class="chips" id="s-watch" style="margin-top:14px"></div>
+            <h2 style="margin-top:24px">Timeframes</h2><div class="chips" style="margin-top:14px"><span class="chip on">15m</span><span class="chip on">1H</span><span class="chip on">4H</span></div>
+            <div class="meta" style="margin-top:14px">The watchlist and timeframes are fixed by your rules.</div></div>
+        </div>
+        <div class="stack">
+          <div class="card"><h2>Assistant</h2><div id="s-assistant" style="margin-top:8px"></div></div>
+          <div class="card"><h2>Connections</h2><div id="s-conn" style="margin-top:8px"></div>
+            <h2 style="margin-top:26px">Theme</h2><div class="chips" style="margin-top:14px"><span class="chip on">Dark red</span><button class="chip" id="motion" type="button">Motion background on</button></div></div>
+        </div>
+      </div>
+      <div class="meta" id="savemsg"></div>
+      <h2 class="sect">System and account</h2>
       <div class="card set">
-        <label>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
+        <label hidden>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
         <label>Voice <select id="voice"></select></label>
         <label>Brain <span id="brain" style="color:var(--ink)">—</span></label>
         <label id="keeprow" hidden>Keep-awake <span id="keep" style="color:var(--ink)">—</span></label>
@@ -264,17 +409,27 @@
     </div>
   </main>
 
-  <aside id="chat" class="panel">
-    <h2>Chat · Ren</h2>
-    <div id="log" aria-live="polite"></div>
-    <form class="compose" id="form" autocomplete="off">
-      <textarea id="input" rows="1" placeholder="Talk to Ren..." aria-label="Message to Ren" enterkeyhint="send"></textarea>
-      <button type="button" id="mic" aria-label="Hold to talk to Ren">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-        <span class="sr" id="miclabel">Hold to talk</span>
-      </button>
-      <button type="submit" id="send" hidden>Send</button>
-    </form>
+  <aside id="chat">
+    <div class="top chathead"><div><h1>Chat with Ren</h1><div class="sub">Calm, formal, and honest. Ren will tell you when you are wrong.</div></div>
+      <div class="chips"><button class="chip" type="button" data-ask="How is Gold looking right now?">Gold</button><button class="chip" type="button" data-ask="How is EURUSD looking right now?">EURUSD</button><button class="chip on" id="voicechip" type="button">Voice on</button></div></div>
+    <div class="panel chatbox">
+      <h2>Chat · Ren</h2>
+      <div id="log" aria-live="polite"></div>
+      <div class="quick" id="quick">
+        <button class="chip" type="button" data-ask="Explain the setup you are watching for me right now. Where could it be wrong?">Explain this setup</button>
+        <button class="chip" type="button" data-ask="Why have you not suggested a Gold trade right now?">Why not gold?</button>
+        <button class="chip" type="button" data-ask="Review my last 5 closed trades. What do they show?">Review my last 5 trades</button>
+        <button class="chip" type="button" data-ask="What is the next high-impact news event for Gold and EURUSD?">Next news</button>
+      </div>
+      <form class="compose" id="form" autocomplete="off">
+        <div class="inputwrap"><textarea id="input" rows="1" placeholder="Talk to Ren..." aria-label="Message to Ren" enterkeyhint="send"></textarea><div class="wave" id="wave" aria-hidden="true"><i style="--h:6px;--d:0.00"></i><i style="--h:12px;--d:0.07"></i><i style="--h:20px;--d:0.14"></i><i style="--h:10px;--d:0.21"></i><i style="--h:26px;--d:0.28"></i><i style="--h:14px;--d:0.35"></i><i style="--h:30px;--d:0.42"></i><i style="--h:18px;--d:0.49"></i><i style="--h:8px;--d:0.56"></i><i style="--h:24px;--d:0.63"></i><i style="--h:32px;--d:0.70"></i><i style="--h:16px;--d:0.77"></i><i style="--h:22px;--d:0.84"></i><i style="--h:10px;--d:0.91"></i><i style="--h:28px;--d:0.98"></i><i style="--h:12px;--d:1.05"></i><i style="--h:20px;--d:1.12"></i><i style="--h:6px;--d:1.19"></i><i style="--h:14px;--d:1.26"></i><i style="--h:24px;--d:1.33"></i><i style="--h:10px;--d:1.40"></i><i style="--h:18px;--d:1.47"></i></div></div>
+        <button type="button" id="mic" aria-label="Hold to talk to Ren">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span class="sr" id="miclabel">Hold to talk</span>
+        </button>
+        <button type="submit" id="send" hidden>Send</button>
+      </form>
+    </div>
   </aside>
 </div>
 
@@ -286,7 +441,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
 
 const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings']];
-const TABS = { Pending: ['pending_approval'], Live: ['open', 'approved'], History: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
+const TABS = { Pending: ['pending_approval'], Approved: ['open', 'approved'], Closed: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
 const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD' };
 
 let view = 'overview', tab = 'Pending', assets = [], open = {}, charts = {}, trades = [], tasks = [], watches = [];
@@ -310,11 +465,15 @@ function renderMenu() {
     '<button data-go="' + k + '" class="' + (k === view ? 'on' : '') + '">' + label + (k === 'trades' && pending ? '<i>' + pending + '</i>' : '') + '</button>').join('');
 }
 function go(next) {
+  document.body.classList.remove('v-' + view);
   view = next;
+  document.body.classList.add('v-' + next);
   document.body.classList.toggle('chatview', next === 'chat');
   document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.dataset.view !== (next === 'chat' ? 'overview' : next));
   renderMenu();
   if (next === 'chat') { if (wide()) $('input').focus(); scrollLog(); }
+  if (next === 'trades') renderTrades();
+  if (next === 'news') loadNews();
   if (next === 'journal') loadJournal();
   if (next === 'memory') loadMemory();
   if (next === 'settings') loadSettings();
@@ -324,7 +483,6 @@ function go(next) {
 const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'memory', 'settings'].find(v => v === location.hash.slice(1));
 addEventListener('hashchange', () => { const v = hashView(); if (v) go(v); });
 $('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
-addEventListener('resize', () => { if (view === 'chat' && wide()) go('overview'); });
 
 // ---------- Formatting ----------
 const decimals = sym => (sym === 'XAU/USD' ? 1 : 5);
@@ -414,36 +572,187 @@ function renderOverview() {
 }
 
 // ---------- Trades ----------
+const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection' };
+const chipsOf = t => [...new Set((ctx(t).tags || []).map(x => TAGCHIP[x]).filter(Boolean))];
+const round1 = n => Math.round(n * 10) / 10;
+const resultOf = t => (t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
+const symOf = t => SHORT[t.symbol] || t.name;
+let sel = null, prefsState = { riskPct: 0.5 };
+const tradeCharts = {};
+
+function statusText(t) {
+  const c = ctx(t);
+  if (t.status === 'pending_approval') {
+    const m = (c.missing || []).join(' ');
+    if (/rejection/.test(m)) return 'waiting for 15m rejection';
+    if (/break of structure/.test(m)) return 'waiting for 15m break of structure';
+    return 'waiting for your approval';
+  }
+  const r = resultOf(t);
+  return r !== null ? 'closed ' + (r > 0 ? '+' : '') + r + 'R' : String(t.status).replace(/_/g, ' ');
+}
+
+function tradeCard(t) {
+  const c = ctx(t);
+  return '<button type="button" class="tcard' + (t.id === sel ? ' sel' : '') + '" data-sel="' + t.id + '"><div class="tr"><span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span> <span class="nm">' + esc(symOf(t)) + '</span></span>'
+    + (c.grade ? '<span class="grade' + (c.grade === 'A+' ? '' : ' b') + '">' + esc(c.grade) + '</span>' : '') + '</div>'
+    + '<p>' + (c.confidence ? 'Confidence ' + c.confidence + '% · ' : '') + 'RR 1:' + round1(rr(t)) + ' · ' + esc(statusText(t)) + '</p>'
+    + '<div class="tgs">' + chipsOf(t).map(x => '<span class="tg">' + esc(x) + '</span>').join('') + '</div></button>';
+}
+
+function fetchTradeChart(t) {
+  const k = tradeCharts[t.id];
+  if (k && (k.busy || Date.now() - k.at < 60000)) return;
+  tradeCharts[t.id] = { ...(k || {}), busy: true, at: k ? k.at : 0 };
+  api('/api/trades/' + t.id + '/chart').then(d => { tradeCharts[t.id] = { at: Date.now(), closes: d.closes }; })
+    .catch(() => { tradeCharts[t.id] = { at: Date.now(), closes: null }; })
+    .finally(() => { if (sel === t.id && view === 'trades') renderDetail(); });
+}
+
+// The price line with this trade's zone, swept liquidity, entry, stop and targets.
+function tradeChartSvg(t, c) {
+  const W = 800, H = 340, pad = 18, k = tradeCharts[t.id];
+  const closes = k?.closes || [];
+  const sign = t.direction === 'BUY' ? 1 : -1, risk = Math.abs(t.entry - t.stop_loss);
+  const tp1 = t.entry + sign * risk, tp2 = t.entry + sign * risk * 2, o = c.overlay;
+  const vals = [...closes, t.entry, t.stop_loss, tp2];
+  if (o) vals.push(o.high, o.low, o.liquidity);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const y = v => pad + (1 - (v - lo) / span) * (H - 2 * pad);
+  const lv = n => fmtLevel(n, t.symbol);
+  let g = '';
+  const labels = [];
+  const line = (v, color, dash, text, tcolor) => {
+    g += '<line x1="0" x2="' + W + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="' + color + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' stroke-width="1.5"/>';
+    labels.push({ y: y(v) - 5, text, color: tcolor || color });
+  };
+  if (o) {
+    const supply = o.type === 'supply', col = supply ? '225,29,72' : '34,197,94';
+    g += '<rect x="0" y="' + y(o.high).toFixed(1) + '" width="' + W + '" height="' + Math.max(8, y(o.low) - y(o.high)).toFixed(1) + '" fill="rgba(' + col + ',.16)"/>';
+    labels.push({ y: y(o.high) + 15, text: o.tf.toUpperCase() + (supply ? ' SUPPLY ' : ' DEMAND ') + lv(o.low) + ' to ' + lv(o.high), color: 'rgb(' + col + ')' });
+    line(o.liquidity, '#f59e0b', '6 5', o.liquidityKind + ' (swept)', '#f59e0b');
+  }
+  line(t.stop_loss, 'rgba(225,29,72,.6)', '3 4', 'STOP ' + lv(t.stop_loss), '#ff7a95');
+  line(tp1, 'rgba(34,197,94,.6)', '3 4', 'TP1 ' + lv(tp1), '#22c55e');
+  line(tp2, 'rgba(34,197,94,.6)', '3 4', 'TP2 ' + lv(tp2), '#22c55e');
+  line(t.entry, '#e11d48', '', 'ENTRY ' + lv(t.entry) + ((c.tags || []).includes('bos_15m') ? ' · BOS (15m)' : ''), '#ff4d6d');
+  // Keep labels from sitting on top of each other.
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
+  const text = labels.map(l => '<text x="10" y="' + l.y.toFixed(1) + '" style="fill:' + l.color + '">' + esc(l.text) + '</text>').join('');
+  const pts = closes.length > 1 ? '<polyline fill="none" stroke="#f3f3f6" stroke-width="2" stroke-linejoin="round" points="'
+    + closes.map((v, i) => ((i / (closes.length - 1)) * W).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '"/>' : '';
+  const note = !closes.length ? '<text x="' + W / 2 + '" y="' + (H - 6) + '" text-anchor="middle">' + (k && !k.busy ? 'No price line right now' : 'Loading price…') + '</text>' : '';
+  return '<svg class="tchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(symOf(t)) + ' setup chart">' + g + pts + text + note + '</svg>';
+}
+
+function renderDetail() {
+  const t = trades.find(x => x.id === sel), box = $('detail');
+  if (!t) { box.innerHTML = '<h2>Selected</h2><p class="empty">Pick a setup on the left to see its levels and chart.</p>'; return; }
+  fetchTradeChart(t);
+  const c = ctx(t), sign = t.direction === 'BUY' ? 1 : -1, risk = Math.abs(t.entry - t.stop_loss);
+  const lv = n => fmtLevel(n, t.symbol);
+  const bias = c.bias ? c.bias.split(':')[0] : (t.direction === 'BUY' ? 'Uptrend' : 'Downtrend');
+  const pend = t.status === 'pending_approval';
+  box.innerHTML = '<h2>Selected · ' + esc(t.direction) + ' ' + esc(symOf(t)) + (c.grade ? ' · ' + esc(c.grade) : '') + '</h2>'
+    + tradeChartSvg(t, c)
+    + '<div class="dgrid"><div><div class="kv">Entry <b>' + lv(t.entry) + '</b></div><div class="kv">Stop <b class="r">' + lv(t.stop_loss) + '</b></div>'
+    + '<div class="kv">TP1 / TP2 <b class="g">' + lv(t.entry + sign * risk) + ' / ' + lv(t.entry + sign * risk * 2) + '</b></div></div>'
+    + '<div><div class="kv">Bias (4H) <b>' + esc(bias) + '</b></div><div class="kv">Invalid if <b class="warn">' + esc(c.invalidIf || 'A close beyond ' + lv(t.stop_loss)) + '</b></div>'
+    + '<div class="kv">Risk per trade <b>' + prefsState.riskPct + '% of account</b></div></div></div>'
+    + (pend ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="ghost" data-act="reject" data-id="' + t.id + '">Reject</button><button class="ghost" data-why="' + t.id + '">Ask Ren why</button></div>'
+      : '<div class="actions"><span class="meta">' + esc(statusText(t)) + '</span><button class="ghost" data-why="' + t.id + '">Ask Ren about it</button></div>');
+}
+
 function renderTrades() {
   $('tabs').innerHTML = Object.keys(TABS).map(k =>
-    '<button data-tab="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + k + ' ' + trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
+    '<button type="button" data-tab="' + k + '" class="chip' + (k === tab ? ' on' : '') + '">' + k + ' ' + trades.filter(t => TABS[k].includes(t.status)).length + '</button>').join('');
   const list = trades.filter(t => TABS[tab].includes(t.status)).slice(0, 30);
-  $('setups').innerHTML = list.length ? list.map(t => {
-    const c = ctx(t);
-    return '<div class="card"><div class="tr"><span>' + esc(SHORT[t.symbol] || t.name) + (c.grade ? ' · ' + esc(c.grade) : '') + '</span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span></div>'
-      + '<div class="levels"><div><small>Entry</small>' + fmtLevel(t.entry, t.symbol) + '</div><div><small>Stop</small>' + fmtLevel(t.stop_loss, t.symbol) + '</div><div><small>Target</small>' + fmtLevel(t.take_profit, t.symbol) + '</div></div>'
-      + (t.status === 'pending_approval'
-        ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="link" data-act="reject" data-id="' + t.id + '">Reject</button><button class="link" data-why="' + t.id + '">Ask Ren why</button></div>'
-        : '<span class="meta">' + esc(String(t.status).replace(/_/g, ' ')) + '</span>') + '</div>';
-  }).join('') : '<div class="empty">No ' + tab.toLowerCase() + ' setups.</div>';
+  if (!list.some(t => t.id === sel)) sel = list[0] ? list[0].id : null;
+  $('setups').innerHTML = list.length ? list.map(tradeCard).join('') : '<div class="empty">No ' + tab.toLowerCase() + ' setups.</div>';
+  renderDetail();
 }
 
-// ---------- Journal, news, memory, settings ----------
+// ---------- Journal ----------
+const dayName = at => at ? new Date(String(at).replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'short' }) : '';
+function equitySvg(eq) {
+  if (eq.length < 2) return '<p class="empty">The curve appears after your first closed trades.</p>';
+  const pts = [0, ...eq], W = 800, H = 230, pad = 16;
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const y = v => pad + (1 - (v - lo) / span) * (H - 2 * pad), x = i => (i / (pts.length - 1)) * W;
+  const line = pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  return '<svg class="equity" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Equity curve in R"><defs><linearGradient id="eqg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e11d48" stop-opacity=".45"/><stop offset="1" stop-color="#e11d48" stop-opacity="0"/></linearGradient></defs>'
+    + '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 4"/>'
+    + '<polygon fill="url(#eqg)" points="0,' + H + ' ' + line + ' ' + W + ',' + H + '"/>'
+    + '<polyline fill="none" stroke="#ff4d6d" stroke-width="2.2" stroke-linejoin="round" points="' + line + '"/>'
+    + '<text x="6" y="' + (y(0) - 5).toFixed(1) + '">0R</text><text x="' + (W - 6) + '" y="' + (y(pts.at(-1)) - 8).toFixed(1) + '" text-anchor="end">' + (pts.at(-1) > 0 ? '+' : '') + pts.at(-1) + 'R</text></svg>';
+}
 async function loadJournal() {
-  try {
-    review = await api('/api/review');
-    const o = review.overall;
-    $('tiles').innerHTML = o ? [['Closed', review.closedTrades], ['Win rate', o.winRate + '%'], ['Average', o.averageR + 'R'], ['Taken / rejected', review.yourDecisions.approvedAndTaken + ' / ' + review.yourDecisions.rejected]]
-      .map(([k, v]) => '<div class="card"><h2>' + k + '</h2><b>' + esc(v) + '</b></div>').join('')
-      : '<div class="card"><h2>Closed</h2><b>0</b></div>';
-    $('findings').innerHTML = (review.findings || [review.message]).map(f => '<li>' + esc(f) + '</li>').join('') + '<li class="meta">' + esc(review.note || '') + '</li>';
-  } catch (e) { problem('I could not load the journal.', e); }
-  const done = trades.filter(t => ['hit_tp', 'hit_sl'].includes(t.status)).slice(0, 25);
-  $('closed').innerHTML = done.length ? '<table><thead><tr><th>Market</th><th>Side</th><th>Result</th><th>R</th></tr></thead><tbody>' + done.map(t =>
-    '<tr><td>' + esc(SHORT[t.symbol] || t.name) + '</td><td>' + esc(t.direction) + '</td><td class="' + (t.status === 'hit_tp' ? 'up' : 'down') + '">' + (t.status === 'hit_tp' ? 'Target hit' : 'Stopped') + '</td><td>' + (t.status === 'hit_tp' ? '+' + (Math.round(rr(t) * 10) / 10) : '-1') + '</td></tr>').join('') + '</tbody></table>'
-    : '<p class="empty">No closed trades yet.</p>';
+  let j;
+  try { j = await api('/api/journal?days=30'); } catch (e) { return problem('I could not load the journal.', e); }
+  const net = j.netR;
+  $('tiles').innerHTML = [['Win rate', j.winRate === null ? '—' : j.winRate + '%', ''], ['Avg RR', j.avgRR === null ? '—' : '1 : ' + j.avgRR, ''], ['Trades', j.total, ''],
+    ['Net', (net > 0 ? '+' : '') + net + 'R', net > 0 ? 'up' : net < 0 ? 'down' : '']]
+    .map(([k, v, cl]) => '<div class="card"><h2>' + k + '</h2><b class="' + cl + '">' + esc(v) + '</b></div>').join('');
+  $('equity').innerHTML = equitySvg(j.equity);
+  $('closed').innerHTML = j.recent.length ? '<table><thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>Strategies</th><th>Result</th></tr></thead><tbody>' + j.recent.map(t =>
+    '<tr><td>' + esc(dayName(t.at)) + '</td><td>' + esc(SHORT[t.symbol] || t.name) + '</td><td class="' + (t.direction === 'BUY' ? 'up' : 'down') + '">' + esc(t.direction) + '</td><td>'
+    + t.chips.map(x => '<span class="tg" style="margin-right:6px">' + esc(x) + '</span>').join('') + '</td><td class="' + (t.r > 0 ? 'up' : t.r < 0 ? 'down' : '') + '">' + (t.r > 0 ? '+' : '') + t.r.toFixed(1) + 'R</td></tr>').join('') + '</tbody></table>'
+    : '<p class="empty">No closed trades in the last 30 days.</p>';
+  $('bystrat').innerHTML = j.byStrategy.length ? j.byStrategy.map(g =>
+    '<div class="bar"><div><span style="all:unset">' + esc(g.name) + ' <small>· ' + g.total + ' trade' + (g.total === 1 ? '' : 's') + '</small></span><span style="all:unset;color:var(--dim)">' + g.winRate + '%</span></div><span><i style="width:' + g.winRate + '%"></i></span></div>').join('')
+    : '<p class="empty">Win rates appear after trades close.</p>';
+  $('review').textContent = j.review;
 }
 
+// ---------- News: calendar, read, headlines, watches ----------
+let cal = null, calWeek = false, readData = null;
+const hm = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' });
+const dayKey = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+const nextHigh = () => (cal?.events || []).find(e => e.impact === 'high' && e.ts >= Date.now() - 60000);
+
+function renderNext() {
+  const box = $('nextev'), e = nextHigh();
+  if (!cal || !cal.available) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>Calendar unavailable</h3><div class="meta">Ren could not reach the economic calendar and will try again soon. Check high-impact news yourself meanwhile.</div></div>'; return; }
+  if (!e) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>None this week</h3><div class="meta">No more high-impact USD or EUR events are listed this week.</div></div>'; return; }
+  const day = new Date(e.ts).toLocaleDateString('en-US', { timeZone: 'Africa/Nairobi', weekday: 'long' });
+  box.innerHTML = '<div><h2>Next high-impact event</h2><h3>' + esc(e.currency + ' ' + e.title) + ' · ' + esc(day) + ' ' + esc(hm(e.ts)) + '</h3>'
+    + '<div class="meta" style="font-size:15px">Ren advice: no pending orders 30 minutes before. Close or reduce open trades.</div></div><div class="count" id="count" aria-label="Time until the event"></div>';
+  tickCount();
+}
+function tickCount() {
+  const el = $('count'), e = nextHigh();
+  if (!el) return;
+  if (!e) return renderNext();
+  const s = Math.max(0, Math.floor((e.ts - Date.now()) / 1000)), d = Math.floor(s / 86400), p = n => String(n).padStart(2, '0');
+  el.textContent = (d ? d + 'd ' : '') + p(Math.floor(s % 86400 / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+}
+setInterval(() => { if (view === 'news') tickCount(); }, 1000);
+
+function renderCal() {
+  $('caltitle').textContent = 'Economic calendar · ' + (calWeek ? 'this week' : 'today');
+  $('weektoggle').textContent = calWeek ? 'Today' : 'This week';
+  $('weektoggle').classList.toggle('on', calWeek);
+  if (!cal || !cal.available) { $('cal').innerHTML = '<p class="empty">The calendar feed is not reachable right now.</p>'; return renderNext(); }
+  const today = dayKey(Date.now()), tomorrow = dayKey(Date.now() + 86400000);
+  const list = cal.events.filter(e => calWeek || ([today, tomorrow].includes(dayKey(e.ts)) && e.impact !== 'low'));
+  $('cal').innerHTML = list.length ? '<table><thead><tr><th>Time</th><th></th><th>Event</th><th>Forecast</th><th>Previous</th></tr></thead><tbody>' + list.map(e => {
+    const k = dayKey(e.ts);
+    const when = calWeek ? new Date(e.ts).toLocaleDateString('en-US', { timeZone: 'Africa/Nairobi', weekday: 'short' }) + ' ' + hm(e.ts) : k === tomorrow ? 'Tomorrow ' + hm(e.ts) : hm(e.ts);
+    return '<tr class="' + (e.ts < Date.now() ? 'past' : '') + '"><td style="white-space:nowrap">' + esc(when) + '</td><td>' + esc(e.currency) + '</td><td><i class="dot ' + e.impact + '"></i>' + esc(e.title)
+      + '</td><td style="color:var(--dim)">' + esc(e.forecast || '-') + '</td><td style="color:var(--dim)">' + esc(e.previous || '-') + '</td></tr>';
+  }).join('') + '</tbody></table>' : '<p class="empty">No USD or EUR events in this view.</p>';
+  renderNext();
+}
+function renderRead() {
+  $('read').textContent = readData?.read || (cal?.available ? 'Ren is reading the day. This appears in a moment.' : 'Ren\'s read appears when the calendar is available.');
+  $('heads').innerHTML = readData?.headlines?.length ? readData.headlines.map(h => '<div class="hl"><a href="' + esc(h.url) + '" target="_blank" rel="noopener noreferrer">' + esc(h.title) + '</a></div>').join('') : '<p class="empty">No headlines right now.</p>';
+}
+async function loadNews() {
+  try { cal = await api('/api/calendar'); } catch (e) { cal = { available: false, events: [] }; }
+  renderCal(); renderRead();
+  api('/api/news-read').then(r => { readData = r; renderRead(); }).catch(() => {});
+}
 function renderNews() {
   $('news').innerHTML = watches.length ? watches.map(w =>
     '<div class="card"><div class="tr"><span>' + esc(w.topic) + '</span></div><span class="meta">' + esc(w.last_day ? 'updated ' + w.last_day : 'first briefing pending') + '</span>'
@@ -452,12 +761,110 @@ function renderNews() {
     : '<div class="empty">Nothing watched yet. Tell Ren: "Every morning, check for developer jobs in Kenya."</div>';
 }
 
+// ---------- Memory ----------
+const BUILTIN_RULES = ['Only liquidity sweeps, S/D zones, BOS and trendlines', 'Entry only at 15m zones, small stops', 'Minimum 1:2 risk to reward', 'Buy in uptrends, sell in downtrends'];
+const BUILTIN_WATCH = ['Gold', 'EURUSD', 'Timeframes: 15m, 1H, 4H'];
+let editing = null;
+function classify(text) {
+  if (/broker|watchlist|exness|fxpro|mt5|ctrader|account size/i.test(text)) return 'watch';
+  if (/project|building|built|\bapp\b|\bbot\b|repo|github|klip|website|startup|business|client|tutor|freelanc|^ren:/i.test(text)) return 'projects';
+  if (/trad|liquidity|sweep|zone|stop loss|entry|risk|reward|\bbos\b|structure|trendline|\bbuy\b|\bsell\b|gold|eurusd|forex|\blot\b|pip|chart|timeframe|strateg/i.test(text)) return 'trading';
+  return 'about';
+}
+const mrow = f => editing === f.id
+  ? '<div class="mrow"><input class="field" id="medit" value="' + esc(f.content) + '" maxlength="300" aria-label="Edit this fact"><span class="acts"><button class="link" data-msave="' + f.id + '">save</button><button class="link" data-mcancel="1">cancel</button></span></div>'
+  : '<div class="mrow"><span class="t">' + esc(f.content) + '</span><span class="acts"><button class="link" data-medit="' + f.id + '">edit</button><button class="link" data-forget="' + f.id + '">forget</button></span></div>';
+function renderMemory() {
+  const q = $('msearch').value.trim().toLowerCase(), has = x => !q || x.toLowerCase().includes(q);
+  const by = { trading: [], watch: [], projects: [], about: [] };
+  facts.filter(f => has(f.content)).forEach(f => by[classify(f.content)].push(f));
+  const built = list => list.filter(has).map(x => '<div class="mrow"><span class="t">' + esc(x) + '</span><span class="acts meta">built in</span></div>').join('');
+  const none = '<p class="empty">Nothing saved here yet.</p>';
+  $('m-rules').innerHTML = built(BUILTIN_RULES) + by.trading.map(mrow).join('');
+  $('m-watch').innerHTML = built(BUILTIN_WATCH) + by.watch.map(mrow).join('');
+  $('m-about').innerHTML = by.about.map(mrow).join('') || none;
+  $('m-proj').innerHTML = by.projects.map(mrow).join('') || none;
+  $('m-about-h').textContent = 'About ' + (window.REN_NAME || 'you');
+  const newest = facts.reduce((m, f) => (f.created_at > m ? f.created_at : m), '');
+  const days = newest ? Math.floor((Date.now() - new Date(newest.replace(' ', 'T') + 'Z')) / 86400000) : null;
+  const used = Math.min(100, Math.round(facts.length / 80 * 100));
+  $('m-health').innerHTML = '<b>' + facts.length + '</b><small>facts</small><div class="meta" style="margin-top:8px;font-size:15px">' + (days === null ? 'Nothing saved yet' : 'Last updated ' + (days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago')) + '</div>'
+    + '<div class="bar"><span><i style="width:' + used + '%"></i></span></div><div class="meta" style="margin:8px 0 14px;font-size:15px">' + Math.min(facts.length, 80) + ' of 80 facts, the most Ren reads each time</div>'
+    + '<div class="chips"><button class="chip" id="mexport" type="button">Export memory</button><button class="chip" id="mtopic" type="button">Forget a topic</button></div>';
+  if (editing !== null && $('medit')) { $('medit').focus(); }
+}
 async function loadMemory() {
   try { facts = await api('/api/memory'); } catch (e) { return problem('I could not load memory.', e); }
-  $('facts').innerHTML = facts.length ? facts.map(f =>
-    '<li><span style="overflow-wrap:anywhere">' + esc(f.content) + '</span><button class="link" data-forget="' + f.id + '">Forget</button></li>').join('')
-    : '<li class="meta">Ren has not saved anything yet.</li>';
+  renderMemory();
 }
+$('msearch').oninput = renderMemory;
+
+// ---------- Settings ----------
+let sbase = null, draft = {}, motionOn = true;
+try { motionOn = localStorage.getItem('ren-motion') !== '0'; } catch (e) {}
+const baseOf = k => (k.startsWith('n:') ? sbase.push[k.slice(2)] : sbase.prefs[k]);
+const curOf = k => (k in draft ? draft[k] : baseOf(k));
+function toggleRow(key, title, hint, locked) {
+  return '<div class="srow"><div><b>' + title + '</b><small>' + hint + '</small></div><span class="sw"><input type="checkbox" data-s="' + key + '" aria-label="' + esc(title) + '"'
+    + ((locked || curOf(key)) ? ' checked' : '') + (locked ? ' disabled' : '') + '><i></i></span></div>';
+}
+function renderSettingsCards() {
+  if (!sbase) return;
+  const name = esc(window.REN_NAME || 'you'), voiceOn = $('mute').getAttribute('aria-pressed') === 'true';
+  $('s-trading').innerHTML = toggleRow('manual', 'Manual approval required', 'Ren never executes without your approval', true)
+    + toggleRow('n:news', 'Alert before high-impact news', '30 minutes before the event')
+    + toggleRow('rollover', 'Rollover protection', 'No new setups from 12:45 to 2:00 AM', true)
+    + toggleRow('n:weekend', 'Weekend close reminder', 'Friday before 1 AM Saturday')
+    + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5, 1, 2].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
+    + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>';
+  $('s-assistant').innerHTML = '<div class="srow"><div><b>Voice replies</b><small>Ren speaks answers aloud</small></div><span class="sw"><input type="checkbox" data-voice="1" aria-label="Voice replies"' + (voiceOn ? ' checked' : '') + '><i></i></span></div>'
+    + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
+    + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
+    + (sbase.devices ? '' : '<div class="meta" style="margin-top:10px">Alerts reach you only after you turn on notifications for a device, under App and notifications below.</div>');
+  $('s-conn').innerHTML = sbase.conn.map(c => '<div class="kv"><span>' + esc(c.name) + '</span><span class="' + (/^(connected|on)/.test(c.status) ? 'ok' : 'warn') + '">' + esc(c.status.charAt(0).toUpperCase() + c.status.slice(1)) + '</span></div>').join('');
+  $('s-watch').innerHTML = assets.map(a => '<span class="chip on">' + esc(a.symbol === 'XAU/USD' ? 'Gold' : (SHORT[a.symbol] || a.name)) + '</span>').join('');
+  $('motion').textContent = 'Motion background ' + (motionOn ? 'on' : 'off');
+  $('motion').classList.toggle('on', motionOn);
+  $('savebtn').disabled = !Object.keys(draft).length;
+}
+async function loadSettingsCards() {
+  try {
+    const [p, pr, conn] = await Promise.all([api('/api/push'), api('/api/prefs'), api('/api/connections')]);
+    sbase = { push: p.prefs, prefs: pr, devices: p.devices.length, conn };
+    prefsState = pr; draft = {};
+    renderSettingsCards();
+  } catch (e) { console.error(e); }
+}
+document.addEventListener('change', e => {
+  const el = e.target, key = el.dataset?.s;
+  if (el.dataset?.voice) return $('mute').click();
+  if (!key || !sbase) return;
+  const v = key === 'riskPct' ? Number(el.value) : el.checked;
+  if (v === baseOf(key)) delete draft[key]; else draft[key] = v;
+  $('savebtn').disabled = !Object.keys(draft).length;
+  $('savemsg').textContent = '';
+});
+$('savebtn').onclick = async () => {
+  const b = $('savebtn');
+  b.disabled = true;
+  try {
+    const own = {};
+    for (const [k, v] of Object.entries(draft)) {
+      if (k.startsWith('n:')) await api('/api/push/prefs', 'POST', { kind: k.slice(2), enabled: v });
+      else own[k] = v;
+    }
+    if (Object.keys(own).length) await api('/api/prefs', 'POST', own);
+    await loadSettingsCards();
+    $('savemsg').textContent = 'Saved.';
+  } catch (err) { $('savemsg').textContent = err.message; b.disabled = false; }
+};
+$('motion').onclick = () => {
+  motionOn = !motionOn;
+  document.body.classList.toggle('motion', motionOn);
+  try { localStorage.setItem('ren-motion', motionOn ? '1' : '0'); } catch (e) {}
+  renderSettingsCards();
+};
+document.body.classList.toggle('motion', motionOn);
 
 const money = n => 'KSh ' + Number(n).toLocaleString('en-KE');
 const fmtDay = iso => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -567,10 +974,11 @@ async function renderNotif() {
   };
   if ($('pushoff')) $('pushoff').onclick = async () => { await dropDevice(); renderNotif(); };
   if ($('pushtest')) $('pushtest').onclick = async () => { const r = await api('/api/push/test', 'POST'); msg(r.sent ? 'Sent. It should appear in a moment.' : 'Nothing was sent. Check that notifications are on for this device.'); };
-  box.querySelectorAll('[data-kind]').forEach(c => c.onchange = () => api('/api/push/prefs', 'POST', { kind: c.dataset.kind, enabled: c.checked }).catch(e => msg(e.message)));
+  box.querySelectorAll('[data-kind]').forEach(c => c.onchange = () => api('/api/push/prefs', 'POST', { kind: c.dataset.kind, enabled: c.checked }).then(loadSettingsCards).catch(e => msg(e.message)));
 }
 
 async function loadSettings() {
+  loadSettingsCards();
   loadAccount();
   renderInstall();
   renderNotif();
@@ -644,6 +1052,31 @@ document.addEventListener('click', async e => {
   if (!b) return;
   const d = b.dataset;
   if (d.tab) { tab = d.tab; return renderTrades(); }
+  if (d.sel) { sel = Number(d.sel); return renderTrades(); }
+  if (d.ask) return command(d.ask);
+  if (d.medit) { editing = Number(d.medit); return renderMemory(); }
+  if (d.mcancel) { editing = null; return renderMemory(); }
+  if (d.msave) {
+    try { await api('/api/memory/' + d.msave, 'PUT', { content: $('medit').value }); editing = null; } catch (err) { problem(err.message, err); }
+    return loadMemory();
+  }
+  if (b.id === 'weektoggle') { calWeek = !calWeek; return renderCal(); }
+  if (b.id === 'voicechip') return $('mute').click();
+  if (b.id === 'mexport') {
+    const blob = new Blob([JSON.stringify(facts.map(f => ({ fact: f.content, saved: f.created_at })), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ren-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return;
+  }
+  if (b.id === 'mtopic') {
+    const word = prompt('Forget every saved fact that mentions:'); if (!word) return;
+    try {
+      const r = await api('/api/memory/forget-topic', 'POST', { topic: word });
+      if (!r.count) return alert('Nothing saved mentions that.');
+      if (!confirm('Forget ' + r.count + ' fact' + (r.count === 1 ? '' : 's') + '?\n\n' + r.preview.join('\n'))) return;
+      await api('/api/memory/forget-topic', 'POST', { topic: word, confirm: true });
+    } catch (err) { problem(err.message, err); }
+    return loadMemory();
+  }
   if (d.why) {
     const t = trades.find(x => x.id === Number(d.why));
     go('chat');
@@ -673,8 +1106,18 @@ async function morning() {
   } catch (e) { console.error(e); }
 }
 
+const syncVoice = () => {
+  const on = $('mute').getAttribute('aria-pressed') === 'true';
+  $('voicechip').textContent = on ? 'Voice on' : 'Voice off';
+  $('voicechip').classList.toggle('on', on);
+  const sw = document.querySelector('[data-voice]'); if (sw) sw.checked = on;
+};
+new MutationObserver(syncVoice).observe($('mute'), { attributes: true, childList: true, characterData: true, subtree: true });
+new MutationObserver(() => $('wave').classList.toggle('on', $('mic').classList.contains('live'))).observe($('mic'), { attributes: true, attributeFilter: ['class'] });
+
 (async () => {
   await window.renReady;
+  api('/api/prefs').then(p => { prefsState = p; }).catch(() => {});
   go(hashView() || 'overview');
   try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
   try { (await api('/api/history')).forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ren')); } catch (e) { console.error(e); }

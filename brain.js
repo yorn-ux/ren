@@ -47,6 +47,8 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
     uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
       JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
+        bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
+        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.direction === 'SELL' ? s.zoneHigh : s.zoneLow)}`,
         overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
         summary }));
 
@@ -61,7 +63,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     `Strategies used: [${s.strategiesUsed.join(', ')}]`,
     `Tags: ${s.tags.join(', ')}`,
     `${missing} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
-    `What would invalidate: a close back beyond ${price(s.stopLoss)}, or a 4H close through the zone's far edge. Check the news calendar yourself; I have no news feed for this.`,
+    `What would invalidate: a close back beyond ${price(s.stopLoss)}, or a 4H close through the zone's far edge. Check the News page for high-impact events.`,
     `Feed: Twelve Data candles (Binance for crypto).`,
     'Awaiting your approval.',
   ].join('\n');

@@ -5,6 +5,7 @@ const { runScanIfDue, lastScan } = require('./scheduler');
 const { checkReminders } = require('./reminders');
 const { announceMorning } = require('./briefing');
 const { runBriefing } = require('./watches');
+const { runJobs } = require('./jobs');
 
 let lastTickAt = 0;
 
@@ -16,6 +17,7 @@ function tick() {
   run('reminders', () => checkReminders());
   run('morning briefing', () => announceMorning());
   run('news', () => runBriefing());
+  run('timed alerts', () => runJobs());
 }
 
 const status = () => ({ lastTickAt: lastTickAt || null, lastScanAt: lastScan() || null });

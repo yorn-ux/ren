@@ -6,6 +6,7 @@ const { listFacts, forget } = require('./memory');
 const { startReminders } = require('./reminders');
 const { startBriefings } = require('./watches');
 const { startMorning } = require('./briefing');
+const { startJobs } = require('./jobs');
 const { listPending, approveLatest, rejectLatest } = require('./approvals');
 const db = require('./db');
 
@@ -66,5 +67,6 @@ require('./server').ready.then(() => {
   startReminders();
   startBriefings();
   startMorning();
+  startJobs();
   startConsole();
 });
