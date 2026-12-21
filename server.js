@@ -37,6 +37,7 @@ const push = require('./push');
 const calendar = require('./calendar');
 const newsread = require('./newsread');
 const prefs = require('./prefs');
+const mt5 = require('./mt5');
 const { journal } = require('./journal');
 
 const app = express();
@@ -307,10 +308,21 @@ app.get('/api/connections', async (req, res) => {
     { name: 'AI backup (Gemini)', status: process.env.GEMINI_API_KEY ? 'connected' : 'not set' },
     { name: 'Economic calendar', status: cal.available ? 'connected' : 'unavailable' },
     { name: 'Phone and desktop alerts', status: devices ? `on, ${devices} device${devices === 1 ? '' : 's'}` : 'not set' },
-    { name: 'MT5 demo account', status: 'not linked' },
+    ...(await Promise.all(['demo', 'real'].map(async kind => {
+      const a = await mt5.get(req.user.id, kind);
+      return { name: `MT5 ${kind} account`, kind, status: a ? 'linked' : 'not linked', detail: a ? `${a.login} · ${a.server}${a.broker ? ' · ' + a.broker : ''}` : '', account: a };
+    }))),
   ]);
 });
 
+app.post('/api/mt5/:kind', async (req, res) => {
+  const r = await mt5.set(req.user.id, req.params.kind, req.body);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+app.delete('/api/mt5/:kind', async (req, res) => {
+  const r = await mt5.remove(req.user.id, req.params.kind);
+  res.status(r.ok ? 200 : 400).json(r);
+});
 app.put('/api/memory/:id', async (req, res) => {
   const r = await memory.editFact(req.user.id, req.params.id, req.body?.content);
   res.status(r.ok ? 200 : 400).json(r);
