@@ -719,7 +719,7 @@ const nextHigh = () => (cal?.events || []).find(e => e.impact === 'high' && e.ts
 
 function renderNext() {
   const box = $('nextev'), e = nextHigh();
-  if (!cal || !cal.available) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>Calendar unavailable</h3><div class="meta">Ren could not reach the economic calendar and will try again soon. Check high-impact news yourself meanwhile.</div></div>'; return; }
+  if (!cal || !cal.available) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>Calendar unavailable</h3><div class="meta">Ren could not reach the economic calendar and will try again soon. Check high-impact news yourself meanwhile.' + (cal && cal.error ? '<br>Reason: ' + esc(cal.error) : '') + '</div></div>'; return; }
   if (!e) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>None this week</h3><div class="meta">No more high-impact USD or EUR events are listed this week.</div></div>'; return; }
   const day = new Date(e.ts).toLocaleDateString('en-US', { timeZone: 'Africa/Nairobi', weekday: 'long' });
   box.innerHTML = '<div><h2>Next high-impact event</h2><h3>' + esc(e.currency + ' ' + e.title) + ' · ' + esc(day) + ' ' + esc(hm(e.ts)) + '</h3>'
@@ -739,7 +739,7 @@ function renderCal() {
   $('caltitle').textContent = 'Economic calendar · ' + (calWeek ? 'this week' : 'today');
   $('weektoggle').textContent = calWeek ? 'Today' : 'This week';
   $('weektoggle').classList.toggle('on', calWeek);
-  if (!cal || !cal.available) { $('cal').innerHTML = '<p class="empty">The calendar feed is not reachable right now.</p>'; return renderNext(); }
+  if (!cal || !cal.available) { $('cal').innerHTML = '<p class="empty">The calendar feed is not reachable right now.' + (cal && cal.error ? ' (' + esc(cal.error) + ')' : '') + '</p>'; return renderNext(); }
   const today = dayKey(Date.now()), tomorrow = dayKey(Date.now() + 86400000);
   const list = cal.events.filter(e => calWeek || ([today, tomorrow].includes(dayKey(e.ts)) && e.impact !== 'low'));
   $('cal').innerHTML = list.length ? '<table><thead><tr><th>Time</th><th></th><th>Event</th><th>Forecast</th><th>Previous</th></tr></thead><tbody>' + list.map(e => {
