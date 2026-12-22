@@ -173,6 +173,26 @@ app.delete('/api/admin/users/:id', auth.requireAdmin, async (req, res) => {
   const r = await auth.deleteUser(target.id);
   res.status(r.ok ? 200 : 400).json(r);
 });
+const adminTools = require('./admin');
+app.get('/api/admin/overview', auth.requireAdmin, async (req, res) => res.json(await adminTools.overview()));
+// Plan, sign-out: for the other user only; the admin has no plan and signs out in Settings.
+const otherUser = async (req, res) => {
+  const target = await auth.getUser(Number(req.params.id));
+  if (!target || target.id === req.user.id) { res.status(400).json({ error: 'Pick the other user.' }); return null; }
+  return target;
+};
+app.post('/api/admin/users/:id/pro', auth.requireAdmin, async (req, res) => {
+  const t = await otherUser(req, res); if (!t) return;
+  const r = await adminTools.grantPro(t.id, req.body?.days); res.status(r.ok ? 200 : 400).json(r);
+});
+app.delete('/api/admin/users/:id/pro', auth.requireAdmin, async (req, res) => {
+  const t = await otherUser(req, res); if (!t) return;
+  res.json(await adminTools.revokePro(t.id));
+});
+app.post('/api/admin/users/:id/signout', auth.requireAdmin, async (req, res) => {
+  const t = await otherUser(req, res); if (!t) return;
+  res.json(await adminTools.signOutEverywhere(t.id));
+});
 app.get('/api/admin/invoices', auth.requireAdmin, async (req, res) => res.json(await billing.listAllInvoices()));
 app.post('/api/admin/invoices/:id/confirm', auth.requireAdmin, async (req, res) => {
   const r = await billing.confirmInvoice(Number(req.params.id));

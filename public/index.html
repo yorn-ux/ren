@@ -393,19 +393,21 @@
         <div id="plan"></div>
       </div>
 
-      <div class="card set" id="admin" style="margin-top:16px" hidden>
-        <h2>Admin</h2>
-        <div id="users"></div>
-        <form id="userform" class="row" autocomplete="off" hidden>
+    </div>
+
+    <div class="view" data-view="admin" hidden>
+      <div class="top"><div><h1>Admin</h1><div class="sub">Manage who can use Ren. Only admins can open this page.</div></div><span class="chip" id="adminchip"></span></div>
+      <div class="stats" id="admintiles"></div>
+      <div class="card"><h2>Users</h2><div id="adminusers" style="margin-top:12px"></div>
+        <form id="userform" class="row" autocomplete="off" hidden style="margin-top:16px">
           <input class="field" id="nuname" placeholder="Name" maxlength="40" required>
           <input class="field" id="nuuser" placeholder="Username" autocapitalize="none" required>
           <input class="field" id="nupass" type="password" placeholder="Temporary password (8+)" autocomplete="new-password" required minlength="8">
           <button class="ghost" type="submit">Add user</button>
         </form>
-        <h2 style="margin-top:18px">Payments to confirm</h2>
-        <div id="invoices"></div>
-        <div class="meta" id="adminmsg"></div>
       </div>
+      <div class="card" style="margin-top:16px"><h2>Payments</h2><div id="invoices" style="margin-top:12px"></div></div>
+      <div class="meta" id="adminmsg" style="margin-top:12px"></div>
     </div>
   </main>
 
@@ -441,7 +443,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // Escape first, then turn web addresses into links.
 const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
 
-const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings']];
+const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings'], ['admin', 'Admin']];
+let isAdmin = false;
 const TABS = { Pending: ['pending_approval'], Approved: ['open', 'approved'], Closed: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
 const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD' };
 
@@ -462,10 +465,11 @@ function problem(what, e) { console.error(what, e); $('notice').textContent = wh
 const wide = () => matchMedia('(min-width: 1281px)').matches;
 function renderMenu() {
   const pending = trades.filter(t => t.status === 'pending_approval').length;
-  $('menu').innerHTML = VIEWS.map(([k, label]) =>
+  $('menu').innerHTML = VIEWS.filter(v => v[0] !== 'admin' || isAdmin).map(([k, label]) =>
     '<button data-go="' + k + '" class="' + (k === view ? 'on' : '') + '">' + label + (k === 'trades' && pending ? '<i>' + pending + '</i>' : '') + '</button>').join('');
 }
 function go(next) {
+  if (next === 'admin' && !isAdmin) next = 'overview';
   document.body.classList.remove('v-' + view);
   view = next;
   document.body.classList.add('v-' + next);
@@ -478,10 +482,11 @@ function go(next) {
   if (next === 'journal') loadJournal();
   if (next === 'memory') loadMemory();
   if (next === 'settings') loadSettings();
+  if (next === 'admin') loadAdmin();
   $('main').scrollTop = 0;
 }
 // Tapping a notification opens Ren at /#trades and so on, whether or not it was already open.
-const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'memory', 'settings'].find(v => v === location.hash.slice(1));
+const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'memory', 'settings', 'admin'].find(v => v === location.hash.slice(1));
 addEventListener('hashchange', () => { const v = hashView(); if (v) go(v); });
 $('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
 
@@ -901,30 +906,46 @@ async function loadAccount() {
     e.preventDefault();
     try { await api('/api/billing/upgrade', 'POST', { reference: $('payref').value }); loadAccount(); } catch (err) { $('plan').insertAdjacentHTML('beforeend', '<p class="meta">' + esc(err.message) + '</p>'); }
   };
-  if (me?.role === 'admin') loadAdmin();
 }
+const ago = iso => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(String(iso).replace(' ', 'T') + (/[Z+]/.test(String(iso)) ? '' : 'Z')).getTime()) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
 async function loadAdmin() {
-  $('admin').hidden = false;
+  if (!isAdmin) return;
   try {
-    const u = await api('/api/admin/users');
-    $('users').innerHTML = '<div class="rows">' + u.users.map(x => '<div><span>' + esc(x.name) + ' (' + esc(x.username) + ')</span><span>' + esc(x.role) + ' · ' + esc(x.plan)
-      + (x.role !== 'admin' ? ' · <button class="link" data-resetpw="' + x.id + '">Reset password</button> · <button class="link" data-deluser="' + x.id + '" data-uname="' + esc(x.username) + '">Delete</button>' : '') + '</span></div>').join('') + '</div>';
-    $('userform').hidden = u.users.length >= u.max;
-    const inv = await api('/api/admin/invoices');
+    const [o, inv] = await Promise.all([api('/api/admin/overview'), api('/api/admin/invoices')]);
+    const pending = inv.filter(i => i.status === 'pending').length;
+    $('adminchip').textContent = o.users.length + ' of ' + o.max + ' users';
+    $('admintiles').innerHTML = [['Users', o.users.length + ' / ' + o.max], ['Pro users', o.users.filter(u => u.plan === 'Pro' && u.role !== 'admin').length], ['Payments waiting', pending], ['Live trades', o.users.reduce((a, u) => a + u.openTrades, 0)]]
+      .map(t => '<div class="card"><h2>' + t[0] + '</h2><b>' + esc(t[1]) + '</b></div>').join('');
+    $('adminusers').innerHTML = o.users.map(u => '<div class="card" style="margin-bottom:12px"><div class="rows">'
+      + '<div><span><b>' + esc(u.name) + '</b> <span class="meta">@' + esc(u.username) + ' · ' + esc(u.role) + '</span></span><span>' + esc(u.role === 'admin' ? 'Admin, no limits' : u.plan + (u.periodEnd ? ' until ' + fmtDay(u.periodEnd) : '')) + '</span></div>'
+      + '<div><span>Last message</span><span>' + esc(ago(u.lastActive)) + '</span></div>'
+      + '<div><span>Messages · memories · trades</span><span>' + u.messages + ' · ' + u.memories + ' · ' + u.trades + ' (' + u.openTrades + ' live)</span></div>'
+      + '<div><span>Signed in on · alert devices</span><span>' + u.signedIn + ' · ' + u.devices + '</span></div>'
+      + (u.role !== 'admin' ? '<div><span>Today</span><span>' + u.usedToday + (u.dailyLimit ? ' of ' + u.dailyLimit : '') + ' messages</span></div>' : '') + '</div>'
+      + (u.role !== 'admin' ? '<div class="actions" style="margin-top:12px;flex-wrap:wrap"><button class="ghost" data-act="grant" data-id="' + u.id + '" data-uname="' + esc(u.username) + '">Give Pro days</button>'
+        + (u.plan === 'Pro' ? '<button class="ghost" data-act="revoke" data-id="' + u.id + '">Back to Free</button>' : '')
+        + '<button class="ghost" data-act="signout" data-id="' + u.id + '">Sign out everywhere</button>'
+        + '<button class="ghost" data-act="resetpw" data-id="' + u.id + '">Reset password</button>'
+        + '<button class="ghost" data-act="deluser" data-id="' + u.id + '" data-uname="' + esc(u.username) + '">Delete</button></div>' : '') + '</div>').join('');
+    $('userform').hidden = o.users.length >= o.max;
     $('invoices').innerHTML = inv.length ? '<div class="rows">' + inv.map(i => '<div><span>' + esc(i.name) + ' · ' + esc(i.reference) + ' · ' + money(i.amount) + '</span><span>'
-      + (i.status === 'pending' ? '<button class="link" data-pay="confirm" data-id="' + i.id + '">Confirm</button> · <button class="link" data-pay="reject" data-id="' + i.id + '">Reject</button>' : esc(i.status)) + '</span></div>').join('') + '</div>'
+      + (i.status === 'pending' ? '<button class="link" data-act="confirm" data-id="' + i.id + '">Confirm</button> · <button class="link" data-act="reject" data-id="' + i.id + '">Reject</button>' : esc(i.status)) + '</span></div>').join('') + '</div>'
       : '<div class="meta">No payments yet. Confirm one only after you see it in your own M-Pesa statement.</div>';
-  } catch (e) { console.error(e); }
+  } catch (e) { $('adminmsg').textContent = e.message; }
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-pay],[data-resetpw],[data-deluser]'); if (!t) return;
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const id = t.dataset.id, msg = m => { $('adminmsg').textContent = m; };
   try {
-    if (t.dataset.pay) await api('/api/admin/invoices/' + t.dataset.id + '/' + t.dataset.pay, 'POST');
-    else if (t.dataset.deluser) {
-      const c = prompt('This permanently deletes ' + t.dataset.uname + ' and all their memory, history, trades and reminders. Type their username to confirm:'); if (!c) return;
-      await api('/api/admin/users/' + t.dataset.deluser, 'DELETE', { confirm: c }); $('adminmsg').textContent = 'User deleted.';
-    } else { const p = prompt('New temporary password for this user (8+ characters):'); if (!p) return; await api('/api/admin/users/' + t.dataset.resetpw + '/password', 'POST', { password: p }); $('adminmsg').textContent = 'Password changed. Share it with them privately.'; }
-    loadAdmin(); loadAccount();
+    switch (t.dataset.act) {
+      case 'confirm': case 'reject': await api('/api/admin/invoices/' + id + '/' + t.dataset.act, 'POST'); msg(t.dataset.act === 'confirm' ? 'Payment confirmed.' : 'Payment rejected.'); break;
+      case 'grant': { const d = prompt('Give ' + t.dataset.uname + ' Pro for how many days (1 to 365)? Do this only after you have seen their payment.', '30'); if (!d) return; await api('/api/admin/users/' + id + '/pro', 'POST', { days: Number(d) }); msg('Pro added.'); break; }
+      case 'revoke': if (!confirm('Move this user back to the Free plan now?')) return; await api('/api/admin/users/' + id + '/pro', 'DELETE'); msg('Back on Free.'); break;
+      case 'signout': if (!confirm('Sign this user out of every device?')) return; await api('/api/admin/users/' + id + '/signout', 'POST'); msg('Signed out everywhere.'); break;
+      case 'resetpw': { const p = prompt('New temporary password for this user (8+ characters):'); if (!p) return; await api('/api/admin/users/' + id + '/password', 'POST', { password: p }); msg('Password changed. Share it with them privately.'); break; }
+      case 'deluser': { const c = prompt('This permanently deletes ' + t.dataset.uname + ' and all their memory, history, trades and reminders. Type their username to confirm:'); if (!c) return; await api('/api/admin/users/' + id, 'DELETE', { confirm: c }); msg('User deleted.'); break; }
+    }
+    loadAdmin();
   } catch (err) { $('adminmsg').textContent = err.message; }
 });
 $('signout').onclick = async () => { await dropDevice(); await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/login'; };
@@ -1141,7 +1162,8 @@ new MutationObserver(syncVoice).observe($('mute'), { attributes: true, childList
 new MutationObserver(() => $('wave').classList.toggle('on', $('mic').classList.contains('live'))).observe($('mic'), { attributes: true, attributeFilter: ['class'] });
 
 (async () => {
-  await window.renReady;
+  isAdmin = (await window.renReady)?.user?.role === 'admin';
+  renderMenu();
   api('/api/prefs').then(p => { prefsState = p; }).catch(() => {});
   go(hashView() || 'overview');
   try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
