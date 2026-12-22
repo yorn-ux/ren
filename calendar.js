@@ -1,7 +1,7 @@
 // The economic calendar: high-impact USD and EUR events, which move Gold and EURUSD.
 // The feed is a public weekly JSON list. It is fetched at most once an hour, kept in memory,
 // and if the feed fails the last good copy is used. Nothing here needs a key.
-const FEED = process.env.CALENDAR_URL || 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
+const FEEDS = [process.env.CALENDAR_URL, 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', 'https://cdn-nfs.faireconomy.media/ff_calendar_thisweek.json'].filter(Boolean);
 const CURRENCIES = new Set(['USD', 'EUR']);
 const TTL_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
@@ -27,15 +27,25 @@ function parse(rows) {
 }
 
 async function refresh() {
-  try {
-    const res = await fetch(FEED, { headers: { 'User-Agent': 'Mozilla/5.0 Ren' }, signal: AbortSignal.timeout(10000) });
-    if (!res.ok) throw new Error(`The calendar feed answered ${res.status}`);
-    events = parse(await res.json());
-    fetchedAt = Date.now(); failedAt = 0; lastError = '';
-  } catch (err) {
-    failedAt = Date.now(); lastError = err.message;
-    console.log(`Calendar: ${err.message}`);
+  const errors = [];
+  for (const url of FEEDS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Ren)', Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+        if (!res.ok) throw new Error(`answered ${res.status}`);
+        const parsed = parse(await res.json());
+        if (!parsed.length) throw new Error('returned no USD or EUR events');
+        events = parsed; fetchedAt = Date.now(); failedAt = 0; lastError = '';
+        return;
+      } catch (err) {
+        errors.push(`${new URL(url).hostname} ${err.message}`);
+        if (/answered 4\d\d/.test(err.message)) break; // a refusal will not change on a second try
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
   }
+  failedAt = Date.now(); lastError = errors.slice(-2).join('; ');
+  console.log(`Calendar: ${lastError}`);
 }
 
 // Fresh enough? Use memory. Otherwise fetch, but never hammer a feed that just failed.
@@ -50,7 +60,7 @@ async function load() {
 async function getCalendar(nowMs = Date.now()) {
   await load();
   const upcoming = events.find(e => e.impact === 'high' && e.ts >= nowMs - 60000) || null;
-  return { available: fetchedAt > 0, error: fetchedAt ? '' : lastError, updatedAt: fetchedAt || null, events, next: upcoming };
+  return { available: fetchedAt > 0, error: lastError, updatedAt: fetchedAt || null, events, next: upcoming };
 }
 
 // High-impact events starting within the next 30 minutes.

@@ -1,6 +1,7 @@
 // "Ren's read" and the headlines on the News page. Both are written by the AI from the day's
 // calendar and a web search, shared by every user and kept for three hours so the free AI quota is not burned.
 const { callGroq } = require('./groq');
+const { webSearch } = require('./search');
 const calendar = require('./calendar');
 
 const TTL_MS = 3 * 60 * 60 * 1000;
@@ -36,11 +37,14 @@ async function refresh() {
   try {
     const { events } = await calendar.getCalendar();
     const [read, headlines] = await Promise.all([writeRead(events).catch(() => ''), findHeadlines().catch(() => [])]);
-    cache = { at: Date.now(), read, headlines };
-    failedAt = 0;
+    cache = { at: headlines.length || read ? Date.now() : 0, read: read || cache.read, headlines: headlines.length ? headlines : cache.headlines };
+    // Nothing came back: keep what we had and try again in 15 minutes instead of waiting three hours.
+    failedAt = headlines.length || read ? 0 : Date.now();
   } catch (err) {
     failedAt = Date.now();
     console.log(`News read: ${err.message}`);
+    // The calendar is down but headlines do not need it.
+    try { const h = await findHeadlines(); if (h.length) cache = { ...cache, at: Date.now(), headlines: h }; } catch (e) { console.log(`News headlines: ${e.message}`); }
   }
 }
 
