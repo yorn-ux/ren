@@ -1,13 +1,10 @@
-// Ren's strategy, following Yorn's liquidity-sweep playbook (knowledge/liquidity-sweeps.md):
-//   4h   bias       the latest break of structure sets the direction
-//   1h/4h zone      a supply or demand zone, fresh or tested once, intact or failed-and-flipped,
-//                   that agrees with the bias
-//   15m  sweep      a wick through liquidity (equal highs/lows or a swing) into the zone that
-//                   closes back inside, never a breakout
-//   15m  confirm    a break of structure and/or a rejection candle; entry on the retest
-// Stop beyond the sweep wick or the zone's far edge (whichever is farther), skipped when too wide.
-// Target the next opposing liquidity, at least 1:2. Graded A+ or B; anything less is no trade.
-// Only closed candles confirm anything. Every number comes from rules, never from an AI.
+// Ren's strategy (playbook-v3, knowledge/liquidity-sweeps.md), sequence:
+//   4h   context   structure (HH/HL, LH/LL or ranging), premium/discount, supply/demand zones
+//   1h   event     liquidity sweep at a meaningful level, displacement, break of structure (continuation)
+//                  or change of character (reversal), order block, fair value gap
+//   15m  entry     price retraces into the order block, then a 15m BOS or rejection confirms
+// Stop beyond the sweep or the order block, target the next opposing liquidity (1:2 or better).
+// Graded A+ or B; reversals are flagged unproven. Only closed candles count. No AI decides anything.
 const { getCandles, calcATR } = require('./indicators');
 
 const SETTINGS = {
@@ -21,6 +18,10 @@ const SETTINGS = {
   maxRiskAtr1h: 1.5,   // the stop may be at most this many 1h ATRs away ("keep it small")
   minRR: 2,            // reject anything lower than 1:2
   rejectionWick: 0.5,  // a rejection candle's wick is at least this share of its range
+  swingHtf: 2,         // swing width on 1h and 4h
+  h1SweepRecent: 24,   // the 1h sweep must be within the last N closed 1h candles
+  displacementBody: 1.5, // displacement body vs typical 1h body
+  displacementRange: 1.2, // displacement range vs 1h ATR
   maxPriorTests: 1,    // a zone tested more than this many times is skipped
 };
 
@@ -150,6 +151,83 @@ function wickShare(c, direction) {
   return (isBuy(direction) ? Math.min(c.open, c.close) - c.low : c.high - Math.max(c.open, c.close)) / range;
 }
 
+// ---- playbook-v3 -------------------------------------------------------------------------
+// H4 context -> H1 liquidity event -> H1 displacement + structure shift -> M15 retrace -> entry.
+
+const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const body = c => Math.abs(c.close - c.open);
+const fmt = v => v.toFixed(v > 100 ? 2 : 5);
+
+// HH+HL = bullish, LH+LL = bearish, anything else = ranging. Dealing range = last swing high to last swing low.
+function h4Context(closed4, price) {
+  const sw = findSwings(closed4, SETTINGS.swingHtf);
+  const [h1, h2] = sw.highs.slice(-2).reverse(), [l1, l2] = sw.lows.slice(-2).reverse();
+  if (!h2 || !l2) return null;
+  const bullish = h1.price > h2.price && l1.price > l2.price;
+  const bearish = h1.price < h2.price && l1.price < l2.price;
+  const structure = bullish ? 'bullish' : bearish ? 'bearish' : 'ranging';
+  const mid = (h1.price + l1.price) / 2;
+  const location = price > mid ? 'premium' : 'discount';
+  return { structure, swings: sw, rangeHigh: h1.price, rangeLow: l1.price, mid, location };
+}
+
+// The last candle before the displacement that closed against it.
+function findOB(c, k, direction) {
+  for (let i = k - 1; i >= Math.max(0, k - 5); i--) {
+    if (isBuy(direction) ? c[i].close < c[i].open : c[i].close > c[i].open) return { index: i, high: c[i].high, low: c[i].low };
+  }
+  return null;
+}
+
+function findFVG(c, k, direction) {
+  for (const m of [k, k - 1, k + 1]) {
+    if (m < 1 || m + 1 >= c.length) continue;
+    if (isBuy(direction) && c[m + 1].low > c[m - 1].high) return { low: c[m - 1].high, high: c[m + 1].low };
+    if (!isBuy(direction) && c[m + 1].high < c[m - 1].low) return { low: c[m + 1].high, high: c[m - 1].low };
+  }
+  return null;
+}
+
+// The H1 story for one direction: sweep, displacement, structure shift, OB, FVG.
+function h1Story(closed1, ctx, h4Zones, atr1, direction) {
+  const sign = isBuy(direction) ? 1 : -1;
+  const sw = findSwings(closed1, SETTINGS.swingHtf);
+  const levels = liquidityLevels(sw, direction, atr1, SETTINGS.swingHtf);
+  const last = closed1.length - 1;
+  for (let j = last - 1; j >= Math.max(0, last - SETTINGS.h1SweepRecent); j--) {
+    const c = closed1[j];
+    const hits = levels.filter(l => l.index + SETTINGS.swingHtf < j && (isBuy(direction) ? c.low < l.price && c.close > l.price : c.high > l.price && c.close < l.price));
+    for (const level of hits) {
+      // Breakout, not a sweep: a later close back beyond the level.
+      if (closed1.slice(j + 1).some(x => (isBuy(direction) ? x.close < level.price : x.close > level.price))) continue;
+      // Meaningful: equal highs/lows, or at an H4 swing, or into an H4 zone of the right type.
+      const h4Swing = (isBuy(direction) ? ctx.swings.lows : ctx.swings.highs).some(s => Math.abs(s.price - level.price) <= atr1 * 0.75);
+      const zone = h4Zones.find(z => z.type === (isBuy(direction) ? 'demand' : 'supply') && level.price <= z.high + atr1 && level.price >= z.low - atr1);
+      if (!(level.equal || h4Swing || zone)) continue;
+      const bodies = closed1.slice(Math.max(0, j - 20), j).map(body);
+      const typical = median(bodies);
+      let k = -1;
+      for (let i = j; i <= Math.min(last, j + 4); i++) {
+        const d = closed1[i];
+        const wayUp = isBuy(direction) ? d.close > d.open : d.close < d.open;
+        if (wayUp && body(d) >= typical * SETTINGS.displacementBody && d.high - d.low >= atr1 * SETTINGS.displacementRange) { k = i; break; }
+      }
+      if (k < 0) continue;
+      // Structure shift: a close beyond the last opposing swing before the sweep.
+      const opp = (isBuy(direction) ? sw.highs : sw.lows).filter(s => s.index < j).at(-1);
+      if (!opp) continue;
+      const shiftAt = closed1.findIndex((x, i) => i >= j && i <= Math.min(last, k + 3) && (isBuy(direction) ? x.close > opp.price : x.close < opp.price));
+      if (shiftAt < 0) continue;
+      const ob = findOB(closed1, k, direction);
+      if (!ob) continue;
+      // The order block fails when a later 1h close goes through its far side.
+      if (closed1.slice(k + 1).some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) continue;
+      return { sweepIndex: j, level, equal: level.equal, h4Zone: zone || null, displacement: k, shiftAt, shiftLevel: opp.price, ob, fvg: findFVG(closed1, k, direction), sweepExtreme: isBuy(direction) ? c.low : c.high, sign };
+    }
+  }
+  return null;
+}
+
 function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
   const closed15 = trim(m15), closed1 = trim(h1), closed4 = trim(h4);
   const price = m15.at(-1).close;
@@ -163,131 +241,135 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
   const clock = blockedByClock(now);
   if (clock) return none(clock);
 
-  // Bias (4h)
-  const bias = findBOS(closed4, findSwings(closed4), SETTINGS.swing, SETTINGS.htfBosRecent);
-  if (!bias) return none('The 4h chart shows no recent break of structure.');
-  const direction = bias.direction;
-  checks.bias = true;
-  const word = direction.toLowerCase(), sign = isBuy(direction) ? 1 : -1;
+  // 1. H4 context: structure, location, zones.
+  const ctx = h4Context(closed4, price);
+  if (!ctx) return none('The 4h chart does not show enough swings to read the structure yet.');
+  const h4Zones = distinctZones(findZones(closed4)).filter(z => { const s = zoneState(closed4, z, 4); return s && !s.failed && s.priorTests <= SETTINGS.maxPriorTests; });
+  checks.bias = ctx.structure !== 'ranging';
+  checks.zone = h4Zones.length > 0;
+  const trendDir = ctx.structure === 'bullish' ? 'BUY' : ctx.structure === 'bearish' ? 'SELL' : null;
 
-  // Zones (1h and 4h) that agree with the bias; 4h zones are preferred.
-  const candidates = [];
-  for (const [tf, candles, recent] of [['4h', closed4, 4], ['1h', closed1, 6]]) {
-    for (const zone of distinctZones(findZones(candles))) {
-      const state = zoneState(candles, zone, recent);
-      if (state && state.direction === direction && state.priorTests <= SETTINGS.maxPriorTests) candidates.push({ tf, zone, ...state });
+  // Candidate directions: with the trend (continuation) and against it or from a range (reversal).
+  const options = [];
+  for (const direction of ['BUY', 'SELL']) {
+    const category = direction === trendDir ? 'continuation' : 'reversal';
+    const goodSide = isBuy(direction) ? ctx.location === 'discount' : ctx.location === 'premium';
+    options.push({ direction, category, goodSide });
+  }
+  let sawLocationBlock = false, sawStory = false;
+  for (const o of options) {
+    const sign = isBuy(o.direction) ? 1 : -1;
+    if (!o.goodSide) { sawLocationBlock = true; continue; }
+    const story = h1Story(closed1, ctx, h4Zones, atr1, o.direction);
+    if (!story) continue;
+    sawStory = true;
+    // A reversal must sit at an H4 zone. A reversal against a clear trend has no extra rule beyond that.
+    if (o.category === 'reversal' && !story.h4Zone) continue;
+    checks.sweep = true;
+
+    // 3. M15: retrace into the OB/FVG, then confirmation.
+    const area = { high: story.ob.high, low: story.ob.low };
+    const startH = Math.max(0, closed15.length - ((closed1.length - 1 - story.displacement) * 4 + 3));
+    let tap = -1, visitEnd = -1;
+    for (let i = closed15.length - 1; i >= startH; i--) {
+      if (overlaps(closed15[i], area)) { if (visitEnd < 0) visitEnd = i; tap = i; } else if (visitEnd >= 0) break;
     }
-  }
-  candidates.sort((a, b) => (a.tf === b.tf ? 0 : a.tf === '4h' ? -1 : 1) || a.priorTests - b.priorTests || b.zone.formed - a.zone.formed);
+    if (tap < 0) continue; // price has not come back yet (the latest visit into the block is the one that counts)
+    // Closes through the far side of the OB after the tap: the block failed.
+    if (closed15.slice(tap).some(c => (isBuy(o.direction) ? c.close < area.low : c.close > area.high))) continue;
 
-  const swings15 = findSwings(closed15);
-  const swings1 = findSwings(closed1);
-  const lastClose1 = closed1.at(-1).close;
-  const near = atr * SETTINGS.liquidityNearZoneAtr;
+    const swings15 = findSwings(closed15);
+    const structure = liquidityLevels(swings15, isBuy(o.direction) ? 'SELL' : 'BUY', atr, SETTINGS.swing, tap + 1).at(-1);
+    const bosIndex = structure ? closed15.findIndex((c, i) => i > tap && (isBuy(o.direction) ? c.close > structure.price : c.close < structure.price)) : -1;
+    const bos = bosIndex > -1;
+    const rejection = closed15.slice(tap, visitEnd + 4).some(c => wickShare(c, o.direction) >= SETTINGS.rejectionWick && (isBuy(o.direction) ? c.close > (c.high + c.low) / 2 : c.close < (c.high + c.low) / 2));
+    if (!bos && !rejection) continue; // touching the zone is not enough
+    checks.confirm = true;
 
-  // Sweep (15m): a wick through liquidity into the zone that closes back inside.
-  let found = null;
-  for (const cand of candidates) {
-    const { zone } = cand;
-    const levels = liquidityLevels(swings15, direction, atr);
-    for (let i = closed15.length - 1; i >= Math.max(0, closed15.length - SETTINGS.sweepRecent) && !found; i--) {
-      const c = closed15[i];
-      const hits = levels.filter(l => l.index + SETTINGS.swing < i
-        && (isBuy(direction) ? c.low < l.price && c.close > l.price : c.high > l.price && c.close < l.price)
-        && (isBuy(direction) ? l.price <= zone.high + near * 0.25 && l.price >= zone.low - near : l.price >= zone.low - near * 0.25 && l.price <= zone.high + near)
-        && (isBuy(direction) ? c.low <= zone.high : c.high >= zone.low));
-      if (!hits.length) continue;
-      const level = hits.find(h => h.equal) || hits[0];
-      // A close back beyond the level afterwards, on 15m or 1h, makes it a breakout, not a sweep.
-      const later = closed15.slice(i + 1);
-      const broke = later.some(x => (isBuy(direction) ? x.close < level.price : x.close > level.price))
-        || (isBuy(direction) ? lastClose1 < level.price : lastClose1 > level.price);
-      if (!broke) found = { cand, index: i, level };
+    const entry = bos ? structure.price : (isBuy(o.direction) ? area.high : area.low);
+    if (Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) { sawStory = 'far'; continue; }
+    const buffer = atr1 * SETTINGS.stopBufferAtr;
+    const extreme = isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high);
+    const stopLoss = extreme - sign * buffer;
+    const risk = sign * (entry - stopLoss);
+    if (risk <= 0 || sign * (price - stopLoss) <= 0) continue;
+    if (sign * (price - entry) >= risk) continue;
+
+    // 4. Target: nearest opposing liquidity on 15m/1h/4h, or an unbroken opposing zone.
+    const ahead = [];
+    for (const [candles, swings] of [[closed1, findSwings(closed1, SETTINGS.swingHtf)], [closed4, ctx.swings]]) {
+      for (const sw of (isBuy(o.direction) ? swings.highs : swings.lows)) {
+        if (sign * (sw.price - entry) > 0 && !candles.slice(sw.index + 1).some(c => (isBuy(o.direction) ? c.close > sw.price : c.close < sw.price))) ahead.push(sw.price);
+      }
     }
-    if (found) break;
-  }
-  checks.zone = candidates.length > 0;
-  if (!candidates.length) return none(`The 4h points to a ${word}, but I see no valid supply or demand zone on the 1h or 4h to trade from.`, direction);
-  if (!found) return none(`The 4h points to a ${word} and a zone exists, but I am waiting for a 15m liquidity sweep into it that closes back inside.`, direction);
-  checks.sweep = true;
-
-  const { cand, index: s, level } = found;
-  const zone = cand.zone;
-  const sweepCandle = closed15[s];
-
-  // Confirmation (15m): a BOS against the sweep after it, and/or a rejection candle.
-  const structure = liquidityLevels(swings15, isBuy(direction) ? 'SELL' : 'BUY', atr, SETTINGS.swing, s).at(-1);
-  const bosIndex = structure ? closed15.findIndex((c, i) => i > s && (isBuy(direction) ? c.close > structure.price : c.close < structure.price)) : -1;
-  const bos = bosIndex > -1;
-  const rejection = wickShare(sweepCandle, direction) >= SETTINGS.rejectionWick && (isBuy(direction) ? sweepCandle.close > (sweepCandle.high + sweepCandle.low) / 2 : sweepCandle.close < (sweepCandle.high + sweepCandle.low) / 2);
-  if (!bos && !rejection) return none('The sweep happened, but I am waiting for a 15m break of structure or a clear rejection candle.', direction);
-  checks.confirm = true;
-
-  // Entry on the retest of the BOS level, or at the zone edge.
-  const edge = isBuy(direction) ? zone.high : zone.low;
-  const entry = bos ? structure.price : edge;
-  if (sign * (price - entry) < -atr * 0.1 && bos) return none('Price slipped back through the break of structure level, so I am skipping it.', direction);
-  if (Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) return none('Price has already moved too far from the entry.', direction);
-
-  // Stop beyond the sweep wick or the zone's far edge, whichever is farther.
-  const buffer = atr * SETTINGS.stopBufferAtr;
-  const farEdge = isBuy(direction) ? zone.low : zone.high;
-  const extreme = isBuy(direction) ? Math.min(sweepCandle.low, farEdge) : Math.max(sweepCandle.high, farEdge);
-  const stopLoss = extreme - sign * buffer;
-  const risk = sign * (entry - stopLoss);
-  if (risk <= 0) return none('The zone is no longer valid.', direction);
-  if (risk > atr1 * SETTINGS.maxRiskAtr1h) return none(`The stop would be too wide (${(risk / atr1).toFixed(1)} ATR on the 1h), so I am skipping it.`, direction);
-  if (sign * (price - stopLoss) <= 0) return none('Price has already gone through the stop.', direction);
-  if (sign * (price - entry) >= risk) return none('Price has already run past the entry.', direction);
-
-  // Target: the next opposing liquidity (swing or equal highs/lows, or an unbroken opposing zone).
-  const ahead = [];
-  for (const [candles, swings] of [[closed15, swings15], [closed1, swings1]]) {
-    for (const sw of (isBuy(direction) ? swings.highs : swings.lows)) {
-      if (sign * (sw.price - entry) > 0 && !candles.slice(sw.index + 1).some(c => (isBuy(direction) ? c.close > sw.price : c.close < sw.price))) ahead.push(sw.price);
+    for (const z of findZones(closed1)) {
+      if (z.type !== (isBuy(o.direction) ? 'supply' : 'demand')) continue;
+      if (closed1.slice(z.formed + 1).some(c => (isBuy(o.direction) ? c.close > z.high : c.close < z.low))) continue;
+      const e = isBuy(o.direction) ? z.low : z.high;
+      if (sign * (e - entry) > 0) ahead.push(e);
     }
+    const nearest = ahead.length ? Math.min(...ahead.map(p => Math.abs(p - entry))) : Infinity;
+    const room = nearest / risk;
+    if (room < SETTINGS.minRR) { sawStory = 'rr'; continue; }
+    checks.rr = true;
+    const ratio = room >= 3 ? '1:3' : '1:2';
+
+    // Grade: A+ has everything; B is missing one thing; more is no trade.
+    const missing = [
+      !story.fvg && 'no fair value gap with the order block',
+      !bos && 'no 15m break of structure (rejection only)',
+      o.category === 'continuation' && !story.h4Zone && 'no 4h zone at the sweep',
+      o.category === 'reversal' && 'reversal against the 4h structure (unproven, needs backtesting)',
+    ].filter(Boolean);
+    if (missing.length > 1) { sawStory = 'missing:' + missing.join(' and '); continue; }
+    const grade = missing.length ? 'B' : 'A+';
+
+    const checklist = [
+      ['4h structure and location read', true],
+      [`${o.direction === 'BUY' ? 'Buying in discount' : 'Selling in premium'} of the 4h range`, true],
+      ['1h liquidity sweep at a meaningful level', true],
+      ['1h displacement candle', true],
+      [o.category === 'continuation' ? '1h break of structure' : '1h change of character', true],
+      ['Order block identified', true],
+      ['Fair value gap with the move', !!story.fvg],
+      ['15m retrace into the zone', true],
+      ['15m confirmation (BOS or rejection)', true],
+      ['Stop beyond structural invalidation', true],
+      ['Target at opposing liquidity, 1:2 or better', true],
+    ];
+    const tags = [
+      'h1_sweep', isBuy(o.direction) ? 'liq_sweep_ssl' : 'liq_sweep_bsl', 'displacement', o.category === 'continuation' ? 'bos_h1' : 'choch', 'ob',
+      story.fvg && 'fvg', story.h4Zone && 'h4_zone', bos && 'bos_15m', rejection && 'rejection', o.category, grade === 'A+' && 'a_plus',
+    ].filter(Boolean);
+    const zoneType = isBuy(o.direction) ? 'demand' : 'supply';
+    const high = Math.max(area.high, story.fvg ? story.fvg.high : -Infinity), low = Math.min(area.low, story.fvg ? story.fvg.low : Infinity);
+    const target = n => entry + sign * risk * n;
+    const unproven = o.category === 'reversal';
+    return {
+      hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : 55, missing, checklist,
+      entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
+      zoneKind: 'respected', zoneType, zoneTf: '1h', zoneHigh: high, zoneLow: low, fresh: true,
+      liquidity: { price: story.level.price, kind: story.equal ? (isBuy(o.direction) ? 'equal lows' : 'equal highs') : (isBuy(o.direction) ? 'swing low' : 'swing high'), minutesAgo: (closed1.length - story.sweepIndex) * 60 },
+      confirmation: bos ? `15m break of structure at ${fmt(structure.price)}` : 'rejection candle at the order block',
+      biasText: `4h ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})${o.category === 'reversal' ? ', trading a reversal' : ''}`,
+      tags,
+      strategiesUsed: ['H1 liquidity sweep', 'H1 displacement', o.category === 'continuation' ? 'H1 break of structure' : 'H1 change of character', `Order block (1h)`, story.fvg && 'Fair value gap', story.h4Zone && 'H4 supply/demand zone', bos && 'Break of structure (15m)', rejection && 'Rejection candle (15m)'].filter(Boolean),
+      invalidAt: isBuy(o.direction) ? area.low : area.high,
+    };
   }
-  for (const z of findZones(closed15)) {
-    if (z.type !== (isBuy(direction) ? 'supply' : 'demand')) continue;
-    if (closed15.slice(z.formed + 1).some(c => (isBuy(direction) ? c.close > z.high : c.close < z.low))) continue;
-    const e = isBuy(direction) ? z.low : z.high;
-    if (sign * (e - entry) > 0) ahead.push(e);
+
+  if (typeof sawStory === 'string') {
+    if (sawStory === 'far') return none('A setup formed, but price has already moved too far from the entry.');
+    if (sawStory === 'wide') return none('A setup formed, but the stop would be too wide, so I am skipping it.');
+    if (sawStory === 'rr') return none('A setup formed, but the next liquidity is below the 1:2 minimum.');
+    if (sawStory.startsWith('missing:')) return none(`Too much is missing: ${sawStory.slice(8)}.`);
   }
-  const nearest = ahead.length ? Math.min(...ahead.map(p => Math.abs(p - entry))) : Infinity;
-  const room = nearest / risk;
-  if (room < SETTINGS.minRR) return none(`The next liquidity is only ${room.toFixed(1)}R away, below the 1:2 minimum.`, direction);
-  checks.rr = true;
-  const ratio = room >= 3 ? '1:3' : '1:2';
-  const target1R = entry + sign * risk, target2R = entry + sign * risk * 2, target3R = entry + sign * risk * 3;
-
-  // Grade: A+ has everything; B is missing one thing; more than that is no trade.
-  const missing = [
-    cand.priorTests > 0 && 'the zone has been tested before (not fresh)',
-    !bos && 'no 15m break of structure',
-    !rejection && 'no clear rejection candle',
-  ].filter(Boolean);
-  if (missing.length > 1) return none(`Too much is missing: ${missing.join(' and ')}.`, direction);
-  const grade = missing.length ? 'B' : 'A+';
-
-  const trendline = findTrendline(closed1, swings1, direction);
-  const tags = [
-    isBuy(direction) ? 'liq_sweep_ssl' : 'liq_sweep_bsl',
-    cand.failed ? 'sd_zone_failed' : cand.priorTests === 0 ? 'sd_zone_fresh' : 'sd_zone_tested',
-    bos && 'bos_15m', trendline && 'trendline', rejection && 'rejection', grade === 'A+' && 'a_plus',
-  ].filter(Boolean);
-
-  const zoneName = `${cand.zone.type === 'demand' ? 'Demand' : 'Supply'} zone ${cand.failed ? 'failed and flipped' : 'respected'} (${cand.tf})`;
-  return {
-    hasSetup: true, price, checks, direction, grade, confidence: grade === 'A+' ? 80 : 55, missing,
-    entry, stopLoss, target1R, target2R, target3R, ratio,
-    zoneKind: cand.failed ? 'failed' : 'respected', zoneType: cand.zone.type, zoneTf: cand.tf,
-    zoneHigh: zone.high, zoneLow: zone.low, fresh: cand.priorTests === 0,
-    liquidity: { price: level.price, kind: level.equal ? (isBuy(direction) ? 'equal lows' : 'equal highs') : (isBuy(direction) ? 'swing low' : 'swing high'), minutesAgo: (closed15.length - s) * 15 },
-    confirmation: bos ? `15m break of structure at ${structure.price.toFixed(structure.price > 100 ? 2 : 5)}` : 'rejection candle',
-    biasText: `${bias.direction === 'BUY' ? 'Uptrend' : 'Downtrend'}: 4h break of structure at ${bias.level.toFixed(bias.level > 100 ? 2 : 5)}`,
-    tags,
-    strategiesUsed: ['Liquidity sweep (15m)', zoneName, bos && 'Break of structure (15m)', trendline && 'Trendline (1h)', rejection && 'Rejection candle (15m)'].filter(Boolean),
-  };
+  if (!checks.sweep) {
+    if (!sawStory && sawLocationBlock && !trendDir) return none(`The 4h is ranging and I see no 1h sweep with displacement at a 4h zone. Waiting.`);
+    return none(`4h is ${ctx.structure}, price is in ${ctx.location}. I am waiting for a 1h liquidity sweep with displacement and a structure shift at a meaningful level.`, trendDir);
+  }
+  if (!checks.confirm) return none('The 1h setup is there, but price has not retraced into the order block with a 15m confirmation yet.', trendDir);
+  return none('The setup does not pass the checks yet.', trendDir);
 }
 
 async function evaluateStrategies(symbol, name = symbol) {

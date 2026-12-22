@@ -418,6 +418,7 @@
       <div class="quick" id="quick">
         <button class="chip" type="button" data-ask="Explain the setup you are watching for me right now. Where could it be wrong?">Explain this setup</button>
         <button class="chip" type="button" data-ask="Why have you not suggested a Gold trade right now?">Why not gold?</button>
+        <button class="chip" type="button" data-ask="Quiz me on my trading playbook. Give me one chart scenario in words with four multiple-choice answers, wait for my answer, mark it, and make each question harder.">Quiz me</button>
         <button class="chip" type="button" data-ask="Review my last 5 closed trades. What do they show?">Review my last 5 trades</button>
         <button class="chip" type="button" data-ask="What is the next high-impact news event for Gold and EURUSD?">Next news</button>
       </div>
@@ -572,7 +573,7 @@ function renderOverview() {
 }
 
 // ---------- Trades ----------
-const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection' };
+const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal' };
 const chipsOf = t => [...new Set((ctx(t).tags || []).map(x => TAGCHIP[x]).filter(Boolean))];
 const round1 = n => Math.round(n * 10) / 10;
 const resultOf = t => (t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
@@ -583,9 +584,6 @@ const tradeCharts = {};
 function statusText(t) {
   const c = ctx(t);
   if (t.status === 'pending_approval') {
-    const m = (c.missing || []).join(' ');
-    if (/rejection/.test(m)) return 'waiting for 15m rejection';
-    if (/break of structure/.test(m)) return 'waiting for 15m break of structure';
     return 'waiting for your approval';
   }
   const r = resultOf(t);
@@ -652,7 +650,7 @@ function renderDetail() {
   fetchTradeChart(t);
   const c = ctx(t), sign = t.direction === 'BUY' ? 1 : -1, risk = Math.abs(t.entry - t.stop_loss);
   const lv = n => fmtLevel(n, t.symbol);
-  const bias = c.bias ? c.bias.split(':')[0] : (t.direction === 'BUY' ? 'Uptrend' : 'Downtrend');
+  const bias = c.bias ? c.bias : (t.direction === 'BUY' ? 'Uptrend' : 'Downtrend');
   const pend = t.status === 'pending_approval';
   box.innerHTML = '<h2>Selected · ' + esc(t.direction) + ' ' + esc(symOf(t)) + (c.grade ? ' · ' + esc(c.grade) : '') + '</h2>'
     + tradeChartSvg(t, c)
@@ -661,7 +659,15 @@ function renderDetail() {
     + '<div><div class="kv">Bias (4H) <b>' + esc(bias) + '</b></div><div class="kv">Invalid if <b class="warn">' + esc(c.invalidIf || 'A close beyond ' + lv(t.stop_loss)) + '</b></div>'
     + '<div class="kv">Risk per trade <b>' + prefsState.riskPct + '% of account</b></div></div></div>'
     + (pend ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="ghost" data-act="reject" data-id="' + t.id + '">Reject</button><button class="ghost" data-why="' + t.id + '">Ask Ren why</button></div>'
-      : '<div class="actions"><span class="meta">' + esc(statusText(t)) + '</span><button class="ghost" data-why="' + t.id + '">Ask Ren about it</button></div>');
+      : '<div class="actions"><span class="meta">' + esc(statusText(t)) + '</span><button class="ghost" data-why="' + t.id + '">Ask Ren about it</button></div>')
+    + checklistHtml(c);
+}
+function checklistHtml(c) {
+  if (!c.checklist || !c.checklist.length) return '';
+  return '<div class="kv" style="display:block;margin-top:14px"><b>' + (c.category ? esc(c.category.charAt(0).toUpperCase() + c.category.slice(1)) + ' setup · ' : '') + 'Pre-trade checklist</b>'
+    + c.checklist.map(i => '<div class="meta" style="margin-top:4px"><span class="' + (i[1] ? 'ok' : 'warn') + '">' + (i[1] ? '✓' : '✗') + '</span> ' + esc(i[0]) + '</div>').join('')
+    + (c.unproven ? '<div class="meta warn" style="margin-top:8px">Reversals are unproven until they are backtested. Treat this one with extra care.</div>' : '')
+    + (c.missing && c.missing.length ? '<div class="meta" style="margin-top:8px">Missing: ' + esc(c.missing.join('; ')) + '</div>' : '') + '</div>';
 }
 
 function renderTrades() {
@@ -816,7 +822,10 @@ function renderSettingsCards() {
     + toggleRow('rollover', 'Rollover protection', 'No new setups from 12:45 to 2:00 AM', true)
     + toggleRow('n:weekend', 'Weekend close reminder', 'Friday before 1 AM Saturday')
     + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5, 1, 2].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
-    + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>';
+    + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>'
+    + (sbase.rules ? '<div class="kv">Setups per day, at most <b>' + sbase.rules.rules.maxSuggestionsPerDay + '</b> <span class="meta">(' + sbase.rules.today.suggestedToday + ' today)</span></div>'
+      + '<div class="kv">Daily loss limit <b>' + sbase.rules.rules.dailyLossR + 'R</b> <span class="meta">(' + sbase.rules.today.todaysR + 'R today)</span></div>'
+      + '<div class="kv">Pause after losses in a row <b>' + sbase.rules.rules.consecutiveLosses + '</b>' + (sbase.rules.today.paused ? ' <span class="warn">paused now</span>' : '') + '</div>' : '');
   $('s-assistant').innerHTML = '<div class="srow"><div><b>Voice replies</b><small>Ren speaks answers aloud</small></div><span class="sw"><input type="checkbox" data-voice="1" aria-label="Voice replies"' + (voiceOn ? ' checked' : '') + '><i></i></span></div>'
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
@@ -835,8 +844,8 @@ function renderSettingsCards() {
 }
 async function loadSettingsCards() {
   try {
-    const [p, pr, conn] = await Promise.all([api('/api/push'), api('/api/prefs'), api('/api/connections')]);
-    sbase = { push: p.prefs, prefs: pr, devices: p.devices.length, conn };
+    const [p, pr, conn, rl] = await Promise.all([api('/api/push'), api('/api/prefs'), api('/api/connections'), api('/api/rules')]);
+    sbase = { push: p.prefs, prefs: pr, devices: p.devices.length, conn, rules: rl };
     prefsState = pr; draft = {};
     renderSettingsCards();
   } catch (e) { console.error(e); }
