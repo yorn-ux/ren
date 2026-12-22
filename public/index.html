@@ -330,7 +330,7 @@
           <div class="card"><h2>Equity curve (R)</h2><div id="equity"></div></div>
           <div class="card"><h2>Recent trades</h2><div class="scroll" id="closed"></div></div>
         </div>
-        <div class="card"><h2>Win rate by strategy</h2><div id="bystrat"></div><h2 style="margin-top:26px">Ren's review</h2><p id="review" style="margin-top:10px;font-size:16px"></p></div>
+        <div class="card"><h2>Win rate by strategy</h2><div id="bystrat"></div><h2 style="margin-top:26px">By category, pair and grade</h2><div id="bybreak"></div><h2 style="margin-top:26px">Ren's review</h2><p id="review" style="margin-top:10px;font-size:16px"></p></div>
       </div>
     </div>
 
@@ -738,6 +738,9 @@ async function loadJournal() {
   $('bystrat').innerHTML = j.byStrategy.length ? j.byStrategy.map(g =>
     '<div class="bar"><div><span style="all:unset">' + esc(g.name) + ' <small>· ' + g.total + ' trade' + (g.total === 1 ? '' : 's') + '</small></span><span style="all:unset;color:var(--dim)">' + g.winRate + '%</span></div><span><i style="width:' + g.winRate + '%"></i></span></div>').join('')
     : '<p class="empty">Win rates appear after trades close.</p>';
+  $('bybreak').innerHTML = (j.breakdown || []).length ? '<table><thead><tr><th>Category</th><th>Pair</th><th>Grade</th><th>Trades</th><th>Win %</th><th>Net R</th></tr></thead><tbody>' + j.breakdown.map(b =>
+    '<tr><td>' + esc(b.category) + '</td><td>' + esc(SHORT[b.pair] || b.pair) + '</td><td>' + esc(b.grade) + '</td><td>' + b.total + (b.smallSample ? ' <small title="Too few trades to judge">·small</small>' : '') + '</td><td>' + b.winRate + '%</td><td class="' + (b.netR > 0 ? 'up' : b.netR < 0 ? 'down' : '') + '">' + (b.netR > 0 ? '+' : '') + b.netR + 'R</td></tr>').join('') + '</tbody></table>'
+    : '<p class="empty">Separate results appear after trades close.</p>';
   $('review').textContent = j.review;
 }
 

@@ -46,6 +46,19 @@ async function journal(uid, days = 30) {
     return { name, total: list.length, winRate: list.length ? Math.round((w / list.length) * 100) : null };
   }).filter(g => g.total > 0);
 
+  // Separate results per category, pair and grade, so one category's record is never mixed into another's.
+  const catOf = c => c.category || (['momentum', 'reversal', 'continuation'].find(x => (c.tags || []).includes(x))) || 'earlier rules';
+  const bucket = new Map();
+  for (const t of rows) {
+    for (const key of [[catOf(t.c), 'all pairs', 'all grades'], [catOf(t.c), t.symbol, 'all grades'], [catOf(t.c), t.symbol, t.c.grade || 'n/a']]) {
+      const k = key.join('|');
+      if (!bucket.has(k)) bucket.set(k, { category: key[0], pair: key[1], grade: key[2], total: 0, wins: 0, netR: 0 });
+      const b = bucket.get(k); b.total++; if (t.status === 'hit_tp') b.wins++; b.netR += t.r;
+    }
+  }
+  const breakdown = [...bucket.values()].map(b => ({ ...b, netR: round1(b.netR), avgR: round1(b.netR / b.total), winRate: Math.round((b.wins / b.total) * 100), smallSample: b.total < MIN_SAMPLE }))
+    .sort((x, y) => x.category.localeCompare(y.category) || x.pair.localeCompare(y.pair) || x.grade.localeCompare(y.grade));
+
   const a = byStrategy.find(g => g.name.startsWith('A+')), b = byStrategy.find(g => g.name.startsWith('B'));
   let review;
   if (!total) review = 'No closed trades in this window yet. Judge strategies after 30 to 50 trades, not before.';
@@ -56,7 +69,7 @@ async function journal(uid, days = 30) {
   return {
     days, total, wins, winRate: total ? Math.round((wins / total) * 100) : null,
     avgRR: total ? round1(rows.reduce((x, t) => x + plannedR(t), 0) / total) : null,
-    netR: round1(net), equity, byStrategy, review,
+    netR: round1(net), equity, byStrategy, breakdown, review,
     recent: rows.slice(-8).reverse().map(t => ({ id: t.id, at: t.closed_at || t.created_at, name: t.name, symbol: t.symbol, direction: t.direction, chips: chips(t.c), r: t.r })),
   };
 }

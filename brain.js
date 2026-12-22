@@ -65,7 +65,9 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
       JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
         bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
-        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (the order block)`,
+        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (${momentum ? 'the structural origin of the move' : 'the order block'})`,
+        pair: symbol, opportunityId: s.opportunityId, target: s.target, netRR: s.netRR, costs: s.costs, score: s.score, scoreParts: s.scoreParts,
+        signals: s.signals, otherSignals: (s.signals && s.signals.others) || [], obBoundary: s.obBoundary,
         overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
         summary }));
 
@@ -77,6 +79,8 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     `Order block${s.tags.includes('fvg') ? ' and fair value gap' : ''}: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
     `15m trigger: ${s.confirmation}`,
     `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,
+    `Target: ${s.target ? `${price(s.target.price)} (${s.target.source})` : 'none'} | Net reward to risk after estimated costs: ${s.netRR != null ? s.netRR : 'n/a'}${momentum && s.score != null ? ` | Momentum score ${s.score}/100` : ''}`,
+    s.signals && s.signals.others && s.signals.others.length ? `Also qualified (recorded, not traded twice): ${s.signals.others.map(o => `${o.category} ${o.grade}`).join(', ')}. Sweep present: ${s.signals.sweep ? 'yes' : 'no'}.` : `Sweep present: ${s.signals && s.signals.sweep ? 'yes' : 'no'}.`,
     `Strategies used: [${s.strategiesUsed.join(', ')}]`,
     `Tags: ${s.tags.join(', ')}`,
     `${missing}${s.unproven ? ` This is a ${s.category}: unproven, needs its own backtesting before you trust it.` : ''} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,

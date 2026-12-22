@@ -164,7 +164,22 @@ async function getPerformanceStats(uid) {
   return summary;
 }
 
+// Results kept apart by category (continuation, reversal, momentum), so one category's record never hides another's.
+async function getPerformanceByCategory(uid) {
+  const closed = await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?", uid, '%"strategy":"playbook-v%');
+  const out = {};
+  for (const t of closed) {
+    let c = {}; try { c = JSON.parse(t.context || '{}'); } catch (e) {}
+    const key = c.category || 'earlier rules';
+    const row = out[key] || (out[key] = { wins: 0, losses: 0, total: 0 });
+    row.total++; if (t.status === 'hit_tp') row.wins++; else row.losses++;
+  }
+  for (const row of Object.values(out)) row.winRate = ((row.wins / row.total) * 100).toFixed(1) + '%';
+  return out;
+}
+
 module.exports = {
+  getPerformanceByCategory,
   checkOpenTrades,
   checkPendingOutcomes,
   expireStalePending,
