@@ -1,0 +1,70 @@
+# Ren backtester
+
+Replays Ren's rule engine (`strategies.js`) over historical candles, one 15-minute bar at a time, and reports how each
+setup category would have done. **It contains no market data and no results.** Any numbers you see come from the candles
+you supply. Nothing here shows the rules are profitable; it only lets you test them.
+
+## 1. Supply the data
+
+You need 15-minute candles for each pair (XAU/USD and EUR/USD), ideally 1 to 2 years. The 1h and 4h candles are built from
+them, so you do not supply those. Format: a CSV with a header and these columns (any order, upper or lower case):
+
+```
+time,open,high,low,close
+2025-01-06T00:00:00Z,2058.31,2059.02,2057.88,2058.74
+```
+
+- `time` is the candle **open** time in **UTC**. ISO text, `2025.01.06 00:00`, or epoch seconds/milliseconds all work.
+  Broker exports in server time (often UTC+2/+3) must be converted to UTC, otherwise the 4h candles will not match yours.
+- Prices should be **bid** prices (what MT5 exports). The backtester adds the spread itself when buying.
+- Comma, semicolon or tab separated. MT5 "Export bars" files work (columns `<DATE> <TIME> <OPEN> ...`: merge date and time
+  into one `time` column first, or use the fetch helper).
+
+Ways to get data without a PC:
+1. **Twelve Data** (you already have a key): `TWELVEDATA_API_KEY=... node backtest/fetch.js XAU/USD 2025-01-01 2025-12-31 data/XAUUSD_M15.csv`.
+   Free plans limit calls and history; the helper pages and waits. It has not been run against the live service by the
+   builders (no network in the build environment), so try a short range first.
+2. MT5 on your phone cannot export history; use MT5 on any PC (Tools, History Center, Export) or a broker/other provider that offers CSV.
+3. **Running it without a PC:** the repo works in GitHub Codespaces (github.com, your repo, Code, Codespaces). Run `npm install`,
+   put the CSV files in `data/`, and run the command below in its terminal. A phone browser can drive Codespaces.
+
+For a pure harness check (not market data, results meaningless): `node backtest/synth.js data/fake.csv XAU 90 3`.
+
+## 2. Run it
+
+```
+node backtest/run.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD --m15 data/EURUSD_M15.csv --symbol EUR/USD
+```
+
+Options: `--config my.json` (override any value in `strategyConfig.js`, e.g. `{"momentum":{"stopMode":"ob"}}`),
+`--from 2025-03-01 --to 2025-12-31` (evaluation window; earlier candles are still used as history), `--out dir`
+(default `backtest/out/`), `--pending-bars 8`, `--max-hold 192`, `--warmup 1600`, `--no-guards`.
+Output: `report.md` (read this), `report.json`, `trades.csv` (every trade, to check by hand).
+
+To compare two settings, run twice with different `--config` and `--out`, on the **same data**. To avoid fooling yourself,
+choose settings on one period and confirm on a later period you did not tune on.
+
+## 3. What the replay does (and does not)
+
+- At each closed 15m bar the engine sees only candles up to that bar. The unfinished 1h/4h candle is passed as the "forming"
+  candle, which the engine ignores. `backtest/test.js` checks that engine output at every bar is identical with and without later data.
+- A setup found at a bar's close becomes a limit order that can fill from the **next** bar only, and lapses after `--pending-bars` bars
+  or if the stop level trades first. One order or position at a time; the same opportunity is never taken twice.
+- BUY fills at the ask (bid + spread) plus slippage; SELL at the bid minus slippage. Stops use the worse side of the spread plus slippage; targets fill at the price.
+- If stop and target are both touched in one candle, the **stop is assumed first** (there is no lower-timeframe data to know better). A target touched in the same candle as the fill is ignored.
+- Single take profit (TP2, or TP3 for a 1:3 setup, exactly as the live app sets it). The live advice to take partials and move to breakeven is not simulated.
+- Net R = (price result - commission) / planned risk. Costs come from `strategyConfig.js` `costs` and are **placeholders**: put your broker's real numbers there.
+- The live guards (3 setups/day, -2R day, pause after 3 losses) are applied unless `--no-guards`.
+- **Not applied:** the news filter (needs the calendar at that time) and the rollover/Friday clock filter. Results are therefore a little optimistic on those.
+
+## 4. Reading the report
+
+- **Trades / Win rate / Avg R**: Avg R is the expectancy per trade in units of the planned risk (after costs). A win rate alone means nothing: 40% wins at 2R is profitable, 60% at 0.5R is not.
+- **Profit factor**: gross wins divided by gross losses. Below 1 loses money; above 1 only matters with enough trades.
+- **Max drawdown (R)** and **longest losing streak**: what the worst stretch felt like. Compare them with what you could stomach.
+- ⚠ **fewer than 30 trades**: noise. Even 30 is thin; 100 or more per group is a better basis. Do not pick a winner among many small groups (with enough groups, one always looks good by luck).
+- **By grade / direction / regime**: trend regime = 4h efficiency over 12 candles (>=0.45 strong, >=0.25 weak, else ranging); volatility regime = 1h ATR against its last 500 values (top quarter high, bottom quarter low). Both use only data available at signal time.
+- **Momentum: sweep present or not**: shows whether momentum trades that also had a sweep behave differently.
+- **Why candidates were rejected**: how often each gate removed a candidate, counted per 15m bar, so the same idea is counted many times. Use it to see which gate does the work, not as a trade count.
+- Engine setups seen vs traded: the difference is orders not filled, duplicates, guards and trades in progress (`skipped` in the report).
+- Costs, data quality (broker vs Twelve Data prices) and the single test period all change the answer. Treat a good result as "worth watching live with small risk", not as proof.
