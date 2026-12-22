@@ -22,6 +22,11 @@ const SETTINGS = {
   h1SweepRecent: 24,   // the 1h sweep must be within the last N closed 1h candles
   displacementBody: 1.5, // displacement body vs typical 1h body
   displacementRange: 1.2, // displacement range vs 1h ATR
+  momentumH4Atr: 2,    // 4h net move over 6 candles, in 4h ATR, for 'strong momentum'
+  opposingZoneAtr: 1.5, // no opposing 4h zone within this many 4h ATR ahead
+  momentumRecent: 14,  // the impulse must be within the last N closed 1h candles
+  maxLegAtr: 10,       // an impulse leg longer than this (1h ATR) is extended: do not chase
+  minEfficiency: 0.2,  // trend efficiency of the last 20 1h closes; below it is chop
   maxPriorTests: 1,    // a zone tested more than this many times is skipped
 };
 
@@ -228,10 +233,61 @@ function h1Story(closed1, ctx, h4Zones, atr1, direction) {
   return null;
 }
 
+// Continuation without a sweep: a clear 4H trend with momentum, a 1H impulse that breaks structure and leaves
+// an order block/FVG, then a controlled pullback. No sweep is required. [unproven: test separately]
+function momentumStory(closed1, closed4, ctx, h4Zones, atr1, atr4, direction) {
+  const sign = isBuy(direction) ? 1 : -1;
+  const wantStructure = isBuy(direction) ? 'bullish' : 'bearish';
+  if (ctx.structure !== wantStructure || !atr4) return null;
+  // H4 momentum: net move over the last 6 closed 4h candles of at least 2 H4 ATR, in the trend direction.
+  if (closed4.length < 8 || sign * (closed4.at(-1).close - closed4.at(-7).close) < SETTINGS.momentumH4Atr * atr4) return null;
+  const price = closed1.at(-1).close;
+  // No major opposing 4h zone immediately ahead.
+  if (h4Zones.some(z => z.type === (isBuy(direction) ? 'supply' : 'demand') && sign * ((isBuy(direction) ? z.low : z.high) - price) > -atr4 * 0.25 && sign * ((isBuy(direction) ? z.low : z.high) - price) < atr4 * SETTINGS.opposingZoneAtr)) return null;
+  const sw = findSwings(closed1, SETTINGS.swingHtf);
+  const last = closed1.length - 1;
+  for (let k = last - 2; k >= Math.max(21, last - SETTINGS.momentumRecent); k--) {
+    const d = closed1[k];
+    const typical = median(closed1.slice(k - 20, k).map(body));
+    const impulse = (isBuy(direction) ? d.close > d.open : d.close < d.open) && body(d) >= typical * SETTINGS.displacementBody && d.high - d.low >= atr1 * SETTINGS.displacementRange;
+    if (!impulse) continue;
+    // Break of meaningful structure: a close beyond the last opposing swing before the impulse.
+    const opp = (isBuy(direction) ? sw.highs : sw.lows).filter(x => x.index + SETTINGS.swingHtf < k).at(-1);
+    if (!opp || closed1.slice(k - 6, k).some(x => (isBuy(direction) ? x.close > opp.price : x.close < opp.price))) continue; // the break must be this impulse
+    if (!(isBuy(direction) ? d.close > opp.price : d.close < opp.price) && !closed1.slice(k + 1, k + 3).some(x => (isBuy(direction) ? x.close > opp.price : x.close < opp.price))) continue;
+    const after = closed1.slice(k + 1);
+    if (after.length < 2) continue; // wait for the pullback to show
+    const ob = findOB(closed1, k, direction);
+    if (!ob) continue;
+    if (after.some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) continue;
+    // Impulse leg and the pullback from its extreme.
+    const origin = isBuy(direction) ? Math.min(...closed1.slice(k - 6, k + 1).map(x => x.low)) : Math.max(...closed1.slice(k - 6, k + 1).map(x => x.high));
+    const extreme = isBuy(direction) ? Math.max(...closed1.slice(k).map(x => x.high)) : Math.min(...closed1.slice(k).map(x => x.low));
+    const leg = sign * (extreme - origin);
+    if (leg <= 0 || leg > atr1 * SETTINGS.maxLegAtr) continue; // extended: do not chase
+    const extremeAt = closed1.findIndex((x, i) => i >= k && (isBuy(direction) ? x.high === extreme : x.low === extreme));
+    const pb = closed1.slice(extremeAt + 1);
+    if (pb.length < 2) continue; // the pullback has not started
+    const pullbackEnd = isBuy(direction) ? Math.min(...pb.map(x => x.low)) : Math.max(...pb.map(x => x.high));
+    const depth = sign * (extreme - pullbackEnd) / leg;
+    if (depth > 0.79) continue; // too deep: the structure is damaged
+    // An opposing displacement during the pullback means it is not a controlled retracement.
+    if (closed1.slice(extremeAt + 1).some(x => (isBuy(direction) ? x.close < x.open : x.close > x.open) && body(x) >= typical * SETTINGS.displacementBody && x.high - x.low >= atr1 * SETTINGS.displacementRange)) continue;
+    // Healthy trend, not chop: efficiency of the 20 closes up to and including the impulse.
+    const win = closed1.slice(k - 19, k + 1);
+    const path = win.slice(1).reduce((a, x, i) => a + Math.abs(x.close - win[i].close), 0);
+    if (!path || Math.abs(win.at(-1).close - win[0].close) / path < SETTINGS.minEfficiency) continue;
+    return { type: 'momentum', sweepIndex: k, level: { price: opp.price, equal: false }, equal: false, h4Zone: null, displacement: k, shiftAt: k, shiftLevel: opp.price, ob, fvg: findFVG(closed1, k, direction),
+      sweepExtreme: isBuy(direction) ? Math.min(ob.low, pullbackEnd) : Math.max(ob.high, pullbackEnd), sign, depth, shallow: depth < 0.3 };
+  }
+  return null;
+}
+
+
 function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
   const closed15 = trim(m15), closed1 = trim(h1), closed4 = trim(h4);
   const price = m15.at(-1).close;
-  const atr = calcATR(closed15, 14), atr1 = calcATR(closed1, 14);
+  const atr = calcATR(closed15, 14), atr1 = calcATR(closed1, 14), atr4 = calcATR(closed4, 14);
   const checks = { bias: false, zone: false, sweep: false, confirm: false, rr: false };
   if (closed15.length < 60 || closed1.length < 40 || closed4.length < 30 || !atr || !atr1) {
     return { hasSetup: false, price, checks, message: `${name}: not enough price history yet.` };
@@ -257,11 +313,14 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
     options.push({ direction, category, goodSide });
   }
   let sawLocationBlock = false, sawStory = false;
+  const candidates = [];
   for (const o of options) {
+    if (o.goodSide) { const st = h1Story(closed1, ctx, h4Zones, atr1, o.direction); if (st) candidates.push([o, st]); } else sawLocationBlock = true;
+    // Continuation without a sweep is its own category; it does not need the discount/premium rule.
+    if (o.category === 'continuation') { const st = momentumStory(closed1, closed4, ctx, h4Zones, atr1, atr4, o.direction); if (st) candidates.push([{ ...o, category: 'momentum' }, st]); }
+  }
+  for (const [o, story] of candidates) {
     const sign = isBuy(o.direction) ? 1 : -1;
-    if (!o.goodSide) { sawLocationBlock = true; continue; }
-    const story = h1Story(closed1, ctx, h4Zones, atr1, o.direction);
-    if (!story) continue;
     sawStory = true;
     // A reversal must sit at an H4 zone. A reversal against a clear trend has no extra rule beyond that.
     if (o.category === 'reversal' && !story.h4Zone) continue;
@@ -324,12 +383,14 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
     if (missing.length > 1) { sawStory = 'missing:' + missing.join(' and '); continue; }
     const grade = missing.length ? 'B' : 'A+';
 
+    if (o.category === 'momentum' && story.shallow && !bos) { sawStory = 'shallow'; continue; } // a shallow pullback needs a structural confirmation
+
     const checklist = [
       ['4h structure and location read', true],
-      [`${o.direction === 'BUY' ? 'Buying in discount' : 'Selling in premium'} of the 4h range`, true],
-      ['1h liquidity sweep at a meaningful level', true],
+      o.category === 'momentum' ? ['4h trend with momentum and no opposing 4h zone close ahead', true] : [`${o.direction === 'BUY' ? 'Buying in discount' : 'Selling in premium'} of the 4h range`, true],
+      o.category === 'momentum' ? ['Impulse not extended, pullback controlled (not chasing)', true] : ['1h liquidity sweep at a meaningful level', true],
       ['1h displacement candle', true],
-      [o.category === 'continuation' ? '1h break of structure' : '1h change of character', true],
+      [o.category === 'reversal' ? '1h change of character' : '1h break of structure', true],
       ['Order block identified', true],
       ['Fair value gap with the move', !!story.fvg],
       ['15m retrace into the zone', true],
@@ -338,22 +399,22 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
       ['Target at opposing liquidity, 1:2 or better', true],
     ];
     const tags = [
-      'h1_sweep', isBuy(o.direction) ? 'liq_sweep_ssl' : 'liq_sweep_bsl', 'displacement', o.category === 'continuation' ? 'bos_h1' : 'choch', 'ob',
+      ...(o.category === 'momentum' ? ['no_sweep'] : ['h1_sweep', isBuy(o.direction) ? 'liq_sweep_ssl' : 'liq_sweep_bsl']), 'displacement', o.category === 'reversal' ? 'choch' : 'bos_h1', 'ob',
       story.fvg && 'fvg', story.h4Zone && 'h4_zone', bos && 'bos_15m', rejection && 'rejection', o.category, grade === 'A+' && 'a_plus',
     ].filter(Boolean);
     const zoneType = isBuy(o.direction) ? 'demand' : 'supply';
     const high = Math.max(area.high, story.fvg ? story.fvg.high : -Infinity), low = Math.min(area.low, story.fvg ? story.fvg.low : Infinity);
     const target = n => entry + sign * risk * n;
-    const unproven = o.category === 'reversal';
+    const unproven = o.category !== 'continuation';
     return {
       hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : 55, missing, checklist,
       entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
       zoneKind: 'respected', zoneType, zoneTf: '1h', zoneHigh: high, zoneLow: low, fresh: true,
-      liquidity: { price: story.level.price, kind: story.equal ? (isBuy(o.direction) ? 'equal lows' : 'equal highs') : (isBuy(o.direction) ? 'swing low' : 'swing high'), minutesAgo: (closed1.length - story.sweepIndex) * 60 },
+      liquidity: { price: story.level.price, kind: o.category === 'momentum' ? 'no sweep: impulse broke 1h structure' : story.equal ? (isBuy(o.direction) ? 'equal lows' : 'equal highs') : (isBuy(o.direction) ? 'swing low' : 'swing high'), minutesAgo: (closed1.length - story.sweepIndex) * 60 },
       confirmation: bos ? `15m break of structure at ${fmt(structure.price)}` : 'rejection candle at the order block',
-      biasText: `4h ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})${o.category === 'reversal' ? ', trading a reversal' : ''}`,
+      biasText: `4h ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})${o.category === 'reversal' ? ', trading a reversal' : o.category === 'momentum' ? ', momentum continuation without a sweep' : ''}`,
       tags,
-      strategiesUsed: ['H1 liquidity sweep', 'H1 displacement', o.category === 'continuation' ? 'H1 break of structure' : 'H1 change of character', `Order block (1h)`, story.fvg && 'Fair value gap', story.h4Zone && 'H4 supply/demand zone', bos && 'Break of structure (15m)', rejection && 'Rejection candle (15m)'].filter(Boolean),
+      strategiesUsed: [o.category === 'momentum' ? 'Momentum continuation (no sweep)' : 'H1 liquidity sweep', 'H1 displacement', o.category === 'reversal' ? 'H1 change of character' : 'H1 break of structure', `Order block (1h)`, story.fvg && 'Fair value gap', story.h4Zone && 'H4 supply/demand zone', bos && 'Break of structure (15m)', rejection && 'Rejection candle (15m)'].filter(Boolean),
       invalidAt: isBuy(o.direction) ? area.low : area.high,
     };
   }
@@ -361,12 +422,13 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date()) {
   if (typeof sawStory === 'string') {
     if (sawStory === 'far') return none('A setup formed, but price has already moved too far from the entry.');
     if (sawStory === 'wide') return none('A setup formed, but the stop would be too wide, so I am skipping it.');
+    if (sawStory === 'shallow') return none('A momentum pullback formed but it is shallow and has no 15m break of structure yet, so I am not forcing it.');
     if (sawStory === 'rr') return none('A setup formed, but the next liquidity is below the 1:2 minimum.');
     if (sawStory.startsWith('missing:')) return none(`Too much is missing: ${sawStory.slice(8)}.`);
   }
   if (!checks.sweep) {
     if (!sawStory && sawLocationBlock && !trendDir) return none(`The 4h is ranging and I see no 1h sweep with displacement at a 4h zone. Waiting.`);
-    return none(`4h is ${ctx.structure}, price is in ${ctx.location}. I am waiting for a 1h liquidity sweep with displacement and a structure shift at a meaningful level.`, trendDir);
+    return none(`4h is ${ctx.structure}, price is in ${ctx.location}. I am waiting for either a 1h liquidity sweep with displacement and a structure shift, or (in a strong trend) a clean 1h impulse that breaks structure followed by a controlled pullback.`, trendDir);
   }
   if (!checks.confirm) return none('The 1h setup is there, but price has not retraced into the order block with a 15m confirmation yet.', trendDir);
   return none('The setup does not pass the checks yet.', trendDir);

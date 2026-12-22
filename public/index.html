@@ -603,7 +603,7 @@ function renderOverview() {
 }
 
 // ---------- Trades ----------
-const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal' };
+const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal', momentum: 'momentum', no_sweep: 'no sweep' };
 const chipsOf = t => [...new Set((ctx(t).tags || []).map(x => TAGCHIP[x]).filter(Boolean))];
 const round1 = n => Math.round(n * 10) / 10;
 const resultOf = t => (t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
@@ -696,7 +696,7 @@ function checklistHtml(c) {
   if (!c.checklist || !c.checklist.length) return '';
   return '<div class="kv" style="display:block;margin-top:14px"><b>' + (c.category ? esc(c.category.charAt(0).toUpperCase() + c.category.slice(1)) + ' setup · ' : '') + 'Pre-trade checklist</b>'
     + c.checklist.map(i => '<div class="meta" style="margin-top:4px"><span class="' + (i[1] ? 'ok' : 'warn') + '">' + (i[1] ? '✓' : '✗') + '</span> ' + esc(i[0]) + '</div>').join('')
-    + (c.unproven ? '<div class="meta warn" style="margin-top:8px">Reversals are unproven until they are backtested. Treat this one with extra care.</div>' : '')
+    + (c.unproven ? '<div class="meta warn" style="margin-top:8px">This setup type is unproven until it is backtested on its own. Treat it with extra care.</div>' : '')
     + (c.missing && c.missing.length ? '<div class="meta" style="margin-top:8px">Missing: ' + esc(c.missing.join('; ')) + '</div>' : '') + '</div>';
 }
 
