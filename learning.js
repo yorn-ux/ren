@@ -3,7 +3,7 @@
 // by itself: the rules are Yorn's, and small samples prove nothing.
 const db = require('./db');
 
-const MARKER = 'playbook-v2';
+const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
 
 function parse(trade) {
@@ -16,7 +16,9 @@ function parse(trade) {
   const kind = /failed/i.test(zoneText) ? 'failed' : /respected/i.test(zoneText) ? 'respected' : 'unknown';
   const hour = new Date(trade.created_at.replace(' ', 'T') + 'Z').getUTCHours();
   const session = hour < 7 ? 'Asia' : hour < 12 ? 'London' : hour < 21 ? 'New York' : 'late';
-  return { zone: `${zone} zone ${kind}`, session, grade };
+  let category = 'earlier rules';
+  try { const t = JSON.parse(trade.context || '{}').tags || []; category = t.includes('reversal') ? 'reversal' : t.includes('continuation') ? 'continuation' : category; } catch (e) {}
+  return { zone: `${zone} zone ${kind}`, session, grade, category };
 }
 
 // Win = reward for the ratio, loss = -1R.
@@ -62,11 +64,12 @@ async function reviewPerformance(uid) {
   out.bySession = group(closed, t => t.session);
   out.byRatio = group(closed, t => t.ratio);
   out.byGrade = group(closed, t => t.grade);
+  out.byCategory = group(closed, t => t.category);
 
   // A finding is only reported where a group is big enough and clearly differs from the rest.
   out.findings = [];
   if (out.enoughToLearnFrom) {
-    for (const [label, groups] of [['market', out.byMarket], ['direction', out.byDirection], ['zone type', out.byZone], ['session', out.bySession], ['grade', out.byGrade]]) {
+    for (const [label, groups] of [['market', out.byMarket], ['direction', out.byDirection], ['zone type', out.byZone], ['session', out.bySession], ['grade', out.byGrade], ['category', out.byCategory]]) {
       for (const g of groups) {
         if (g.total >= MIN_SAMPLE && Math.abs(g.averageR - out.overall.averageR) >= 0.5) {
           out.findings.push(`${g.name} (${label}): ${g.total} trades, ${g.winRate}% wins, ${g.averageR}R average, against ${out.overall.averageR}R overall.`);

@@ -4,8 +4,10 @@ const db = require('./db');
 const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
+const { dueSoon } = require('./calendar');
+const { checkRiskGuards } = require('./guards');
 
-const STRATEGY = 'playbook-v2';
+const STRATEGY = 'playbook-v3';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -19,9 +21,21 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     return { hasSetup: false, marketClosed: true, message, text: message };
   }
 
+  // News filter: no new setups in the 30 minutes before a high-impact USD or EUR event.
+  try {
+    const soon = await dueSoon();
+    if (soon.length) {
+      const message = `No new setups now: ${soon[0].title || 'a high-impact event'} is due within 30 minutes. I wait until it has passed.`;
+      return { hasSetup: false, message, text: message };
+    }
+  } catch (e) { /* calendar unavailable: the Settings page and the News page say so; do not block */ }
+
+  const blocked = await checkRiskGuards(uid);
+  if (blocked) return { hasSetup: false, riskBlocked: true, message: blocked, text: blocked };
+
   const s = await evaluateStrategies(symbol, name);
   const tick = ok => (ok ? 'yes' : 'no');
-  console.log(`${name}: 4h bias ${tick(s.checks.bias)} | 1h/4h zone ${tick(s.checks.zone)} | 15m sweep ${tick(s.checks.sweep)} | confirmation ${tick(s.checks.confirm)} | 1:2 room ${tick(s.checks.rr)}`);
+  console.log(`${name}: 4h trend ${tick(s.checks.bias)} | 4h zone ${tick(s.checks.zone)} | 1h sweep+displacement+shift ${tick(s.checks.sweep)} | 15m confirmation ${tick(s.checks.confirm)} | 1:2 room ${tick(s.checks.rr)}`);
 
   if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
 
@@ -41,30 +55,31 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
   const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
 
-  const summary = `Sweep of ${s.liquidity.kind} into a ${s.fresh ? 'fresh ' : ''}${s.zoneTf.toUpperCase()} ${s.zoneType === 'supply' ? 'supply' : 'demand'}${s.zoneKind === 'failed' ? ' (failed and flipped)' : ''}, ${s.tags.includes('bos_15m') ? '15m break of structure' : 'no 15m break yet'}, ${s.tags.includes('rejection') ? 'rejection at entry' : 'no clear rejection'}. Strategies: ${['liquidity sweep', 'S/D zone', s.tags.includes('bos_15m') && 'BOS', s.tags.includes('trendline') && 'trendline'].filter(Boolean).join(' + ')}.`;
+  const summary = `${s.category === 'reversal' ? 'Reversal' : 'Continuation'}: 1h sweep of ${s.liquidity.kind}, displacement, ${s.category === 'reversal' ? 'change of character' : 'break of structure'}, order block${s.tags.includes('fvg') ? ' with a fair value gap' : ''}${s.tags.includes('h4_zone') ? ' at a 4h zone' : ''}; 15m ${s.tags.includes('bos_15m') ? 'break of structure' : 'rejection'} on the retrace.${s.unproven ? ' Reversals are unproven until backtested.' : ''}`;
 
   await db.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
     uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
-      JSON.stringify({ strategy: STRATEGY, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
+      JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
         bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
-        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.direction === 'SELL' ? s.zoneHigh : s.zoneLow)}`,
+        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (the order block)`,
         overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
         summary }));
 
   const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.` : 'Nothing missing.';
   const text = [
-    `Pair: ${name}   Direction: ${s.direction}   Confidence: ${s.confidence}% (${s.grade} rule-of-thumb, not a probability)   Grade: ${s.grade}`,
-    `Bias (4H): ${s.biasText}`,
-    `Zone (${s.zoneTf}): ${price(s.zoneLow)}-${price(s.zoneHigh)}, ${s.fresh ? 'fresh' : 'tested once'}, ${s.zoneKind}`,
-    `Liquidity swept: ${price(s.liquidity.price)}, ${s.liquidity.kind}, about ${s.liquidity.minutesAgo} minutes ago`,
-    `Confirmation (15m): ${s.confirmation}`,
+    `Pair: ${name}   Direction: ${s.direction}   Type: ${s.category}   Confidence: ${s.confidence}% (rule-of-thumb, not a probability)   Grade: ${s.grade}`,
+    `4H context: ${s.biasText}`,
+    `1H event: swept ${price(s.liquidity.price)} (${s.liquidity.kind}) about ${Math.round(s.liquidity.minutesAgo / 60)}h ago, then displacement and ${s.category === 'reversal' ? 'a change of character' : 'a break of structure'}`,
+    `Order block${s.tags.includes('fvg') ? ' and fair value gap' : ''}: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
+    `15m trigger: ${s.confirmation}`,
     `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,
     `Strategies used: [${s.strategiesUsed.join(', ')}]`,
     `Tags: ${s.tags.join(', ')}`,
-    `${missing} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
-    `What would invalidate: a close back beyond ${price(s.stopLoss)}, or a 4H close through the zone's far edge. Check the News page for high-impact events.`,
-    `Feed: Twelve Data candles (Binance for crypto).`,
+    `${missing}${s.unproven ? ' This is a reversal: unproven, needs backtesting before you trust it.' : ''} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
+    `Position size: use the risk % you chose and your broker's real contract specs for this pair; I never assume them and never see your balance.`,
+    `What would invalidate: a 1H close beyond ${price(s.invalidAt)}, or a close back beyond ${price(s.stopLoss)}. Check the News page for high-impact events.`,
+    `Feed: Twelve Data candles.`,
     'Awaiting your approval.',
   ].join('\n');
 

@@ -140,7 +140,7 @@ async function expireStalePending() {
 // since those were never actually taken and shouldn't affect the real,
 // acted-upon track record.
 async function getPerformanceStats(uid) {
-  const closed = await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE '%playbook-v2%'", uid);
+  const closed = await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?", uid, '%"strategy":"playbook-v%');
 
   const stats = { '1:2': { wins: 0, losses: 0 }, '1:3': { wins: 0, losses: 0 } };
 

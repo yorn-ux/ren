@@ -291,6 +291,7 @@ app.post('/api/scan', (req, res) => {
 // ---- Pages: news, journal, memory, settings, trade detail ----
 app.get('/api/calendar', async (req, res) => res.json(await calendar.getCalendar()));
 app.get('/api/news-read', async (req, res) => res.json(await newsread.get()));
+app.get('/api/rules', async (req, res) => { const g = require('./guards'); res.json({ rules: g.RULES, today: await g.state(req.user.id) }); });
 app.get('/api/prefs', async (req, res) => res.json(await prefs.getPrefs(req.user.id)));
 app.post('/api/prefs', async (req, res) => {
   const r = await prefs.setPrefs(req.user.id, req.body || {});

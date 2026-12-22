@@ -2,7 +2,7 @@
 // win rates by strategy. Small samples are labelled as such.
 const db = require('./db');
 
-const MARKER = 'playbook-v2';
+const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10;
 
 const ctxOf = t => { try { return JSON.parse(t.context || '{}'); } catch (e) { return {}; } };
@@ -10,7 +10,7 @@ const plannedR = t => { const risk = Math.abs(t.entry - t.stop_loss); return ris
 const resultR = t => (t.status === 'hit_sl' ? -1 : Math.round(plannedR(t) * 10) / 10);
 const round1 = n => Math.round(n * 10) / 10;
 
-const LABELS = { liq_sweep_ssl: 'sweep', liq_sweep_bsl: 'sweep', sd_zone_fresh: 'S/D', sd_zone_tested: 'S/D', sd_zone_failed: 'S/D', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection' };
+const LABELS = { liq_sweep_ssl: 'sweep', liq_sweep_bsl: 'sweep', sd_zone_fresh: 'S/D', sd_zone_tested: 'S/D', sd_zone_failed: 'S/D', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'OB', fvg: 'FVG', h4_zone: '4h zone' };
 const chips = c => [...new Set((c.tags || []).map(t => LABELS[t]).filter(Boolean))];
 
 // Each group answers one question: did trades with this feature win more often?
@@ -19,9 +19,13 @@ const GROUPS = [
   ['B (one thing missing)', c => c.grade === 'B'],
   ['With 15m break of structure', c => (c.tags || []).includes('bos_15m')],
   ['With rejection candle', c => (c.tags || []).includes('rejection')],
-  ['With trendline', c => (c.tags || []).includes('trendline')],
-  ['Failed zone flip', c => (c.tags || []).includes('sd_zone_failed')],
-  ['Fresh zone', c => (c.tags || []).includes('sd_zone_fresh')],
+  ['Continuation (with the 4h trend)', c => (c.tags || []).includes('continuation')],
+  ['Reversal (unproven)', c => (c.tags || []).includes('reversal')],
+  ['With fair value gap', c => (c.tags || []).includes('fvg')],
+  ['At a 4h zone', c => (c.tags || []).includes('h4_zone')],
+  ['With trendline (old rules)', c => (c.tags || []).includes('trendline')],
+  ['Failed zone flip (old rules)', c => (c.tags || []).includes('sd_zone_failed')],
+  ['Fresh zone (old rules)', c => (c.tags || []).includes('sd_zone_fresh')],
 ];
 
 async function journal(uid, days = 30) {
