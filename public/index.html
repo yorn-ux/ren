@@ -125,6 +125,11 @@
   #mic.pressed{transform:scale(1.08)}
   #mic.live{animation:pulse 1.2s ease-in-out infinite}
   #mic:disabled{opacity:.5}
+  #send{display:none;width:58px;height:58px;border-radius:50%;border:0;background:var(--red);color:#fff;flex:none;place-items:center}
+  #send svg{width:22px;height:22px}
+  #send:disabled{opacity:.5}
+  .compose.typing #mic{display:none}
+  .compose.typing #send{display:grid}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(225,29,72,.6)}50%{box-shadow:0 0 0 14px rgba(225,29,72,0)}}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -265,7 +270,27 @@
     .dgrid{grid-template-columns:1fr}
     .wave,body.chatview .wave{display:none}
     body.chatview .inputwrap #input{padding-right:16px}
-    .msg{font-size:15px}
+    .msg{font-size:16px;max-width:88%;padding:11px 15px;border-radius:18px;line-height:1.45}
+    .msg.ren{border-bottom-left-radius:6px}.msg.user{border-bottom-right-radius:6px}
+    /* Chat on a phone: the conversation gets the screen. */
+    body.chatview .app{gap:8px}
+    body.chatview #side{padding:6px 8px;border-radius:14px}
+    body.chatview #side .logo,body.chatview #side .tag{display:none}
+    body.chatview #menu{margin-top:0;padding-bottom:0}
+    body.chatview .chathead{margin:0}
+    body.chatview .chathead>div:first-child{display:none}
+    body.chatview .chathead .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px}
+    body.chatview .chathead .chip{flex:none}
+    body.chatview .chatbox{padding:0;background:none;border:0;box-shadow:none;border-radius:0}
+    body.chatview #log{padding:4px 2px 8px;gap:10px}
+    body.chatview .quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:6px -14px 0;padding:0 14px}
+    body.chatview .quick::-webkit-scrollbar,body.chatview .chathead .chips::-webkit-scrollbar{display:none}
+    body.chatview .quick .chip{flex:none;padding:8px 14px}
+    .compose{margin-top:8px;gap:10px;align-items:flex-end}
+    #input{height:auto;min-height:48px;max-height:120px;padding:13px 16px;border-radius:24px;line-height:1.35;overflow-y:auto}
+    #mic,#send{width:48px;height:48px}
+    .compose.typing #mic{display:none}
+    .compose.typing #send{display:grid}
     .list{grid-template-columns:1fr}
   }
 </style>
@@ -430,7 +455,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           <span class="sr" id="miclabel">Hold to talk</span>
         </button>
-        <button type="submit" id="send" hidden>Send</button>
+        <button type="submit" id="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </form>
     </div>
   </aside>
@@ -1060,6 +1085,9 @@ async function command(text) {
   scrollLog();
 }
 $('form').onsubmit = e => { e.preventDefault(); const t = $('input').value; $('input').value = ''; command(t); };
+const fit = () => { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 120) + 'px'; $('form').classList.toggle('typing', !!i.value.trim()); };
+$('input').addEventListener('input', fit);
+$('form').addEventListener('submit', () => setTimeout(fit, 0));
 $('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } };
 
 // ---------- Data ----------
