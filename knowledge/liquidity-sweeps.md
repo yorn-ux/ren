@@ -63,6 +63,16 @@ BUY, continuation (price in discount, 4H bullish)
 **A. Trend continuation (coded)**: with 4H structure, buy in discount / sell in premium, sweep + displacement + BOS. Grade A+ possible. A 4H zone at the sweep adds confluence.
 **B. Liquidity-sweep reversal (coded, flagged [unproven])**: against the 4H trend or from a range, ONLY at a 4H supply/demand zone, after a sweep, displacement and CHOCH. Because it fights the higher timeframe it carries a built-in "missing" item, so it is capped at grade B and needs everything else to be perfect.
 **C. Breakout and retest (NOT a separate setup)**: a close beyond a level that holds, then a retest. This is the same mechanics as continuation: BOS (the breakout) -> OB/FVG (the retest area) -> 15m trigger. Ren treats it as a continuation entry and does not trade breakouts as their own category. Whether a stand-alone breakout-retest rule adds anything beyond continuation is [unproven] and should only be tested separately after the other two have enough trades.
+**D. Momentum continuation WITHOUT a sweep (coded, flagged [unproven], its own category `momentum`)**: markets can trend without taking an obvious high or low first, so the absence of a sweep never disqualifies a trade by itself. Rules, all [objective]:
+1. 4H: clear structure (HH+HL for buys, LH+LL for sells); strong momentum = net move over the last 6 closed 4H candles of at least 2 four-hour ATR; no unbroken opposing 4H zone within 1.5 four-hour ATR ahead; room to a target of at least 1:2. No discount/premium rule here, because strong trends spend time in premium (for buys).
+2. 1H: a displacement candle (same definition as section 2) within the last 14 closed candles whose close (or the next two) breaks the last opposing 1H swing; that break must be this impulse, not an older one. The last opposite candle before it is the OB; note any FVG.
+3. Controlled pullback: at least 2 candles of pullback, retracing no more than 79 percent of the impulse leg, with no opposing displacement candle; the OB must not fail.
+4. Do not chase: skip if the impulse leg is longer than 10 one-hour ATR; entry only on the retrace into the OB. Skip chop: the 20 closes up to the impulse must have a trend efficiency (net move / path travelled) of at least 0.2.
+5. 15m: same as section 5. A shallow pullback (under 30 percent of the leg) needs a 15m BOS; rejection alone is not enough.
+6. Stop beyond the OB far side or the pullback extreme, whichever is farther. Target and 1:2 minimum as in section 8.
+7. Grading: A+ = FVG and a 15m BOS; B = one of those missing; no sweep is NOT a missing item. It is still tagged unproven. Thresholds (2 ATR, 1.5 ATR, 79 percent, 10 ATR, 0.2, 30 percent) are starting values, not tested values.
+Not coded: "do not assume every FVG or OB will hold" is handled by requiring the 15m confirmation and the OB-failure checks; "weak consolidation vs healthy continuation" is approximated by the efficiency test, and Yorn should still look at the chart [subjective].
+
 Overlap: A and C share the same entry; A and B differ by the 4H trend and by needing a 4H zone. Keep their results apart in the journal (Ren tags `continuation` and `reversal`).
 
 ## 8. Stop loss and take profit
@@ -111,6 +121,9 @@ Date/time (Nairobi) · pair · direction · category · grade · 4H structure an
 6. Do not tune a threshold until a result looks good: that is curve fitting.
 Ren's own journal and review_performance track live suggestions the same way; they are a forward test, not a backtest.
 
+### 15b. Testing the four categories separately
+Backtest and forward-test each category on its own, never pooled: (1) liquidity-sweep reversal, (2) continuation with a sweep, (3) momentum continuation without a sweep, (4) breakout and retest (currently folded into continuation, so test it separately only after (2) and (3) have data). For each compare: win rate, average R, expectancy, maximum drawdown in R, number of valid setups, XAU/USD vs EUR/USD, and trending vs ranging conditions (4H structure at entry). Ren tags every suggestion `reversal`, `continuation` or `momentum`, and the Journal and the review split by those tags and by pair. Nothing here is assumed profitable until the data says so.
+
 ## 16. Performance metrics
 Win rate · average R · expectancy (win% x avg win R - loss% x avg loss R) · profit factor · maximum drawdown in R · longest losing streak · results by category, grade, pair, session. Report none of them with fewer than 30 trades, and never invent numbers.
 
@@ -121,7 +134,7 @@ Pair, direction, type, confidence/grade, 4H context, 1H event, OB/FVG, 15m trigg
 TradingView forex 4H closes: 1, 5, 9 AM and 1, 5, 9 PM. Exness MT5 server is GMT+0, so its 4H closes are at 3, 7, 11 AM and 3, 7, 11 PM. Ren states which feed it used (Twelve Data).
 
 ## 19. Tags
-`h1_sweep`, `liq_sweep_ssl`, `liq_sweep_bsl`, `displacement`, `bos_h1`, `choch`, `ob`, `fvg`, `h4_zone`, `bos_15m`, `rejection`, `continuation`, `reversal`, `a_plus`. (Older trades keep `sd_zone_*`, `trendline` from playbook v2.)
+`h1_sweep`, `liq_sweep_ssl`, `liq_sweep_bsl`, `displacement`, `bos_h1`, `choch`, `ob`, `fvg`, `h4_zone`, `bos_15m`, `rejection`, `continuation`, `reversal`, `momentum`, `no_sweep`, `a_plus`. (Older trades keep `sd_zone_*`, `trendline` from playbook v2.)
 
 ## 20. Quiz bank (seeds for Quiz mode; escalate in difficulty)
 1. (Easy) Price wicks 3 pips under equal lows and closes back above them. Sweep or breakout? -> Sweep.

@@ -17,7 +17,7 @@ function parse(trade) {
   const hour = new Date(trade.created_at.replace(' ', 'T') + 'Z').getUTCHours();
   const session = hour < 7 ? 'Asia' : hour < 12 ? 'London' : hour < 21 ? 'New York' : 'late';
   let category = 'earlier rules';
-  try { const t = JSON.parse(trade.context || '{}').tags || []; category = t.includes('reversal') ? 'reversal' : t.includes('continuation') ? 'continuation' : category; } catch (e) {}
+  try { const t = JSON.parse(trade.context || '{}').tags || []; category = t.includes('momentum') ? 'momentum' : t.includes('reversal') ? 'reversal' : t.includes('continuation') ? 'continuation' : category; } catch (e) {}
   return { zone: `${zone} zone ${kind}`, session, grade, category };
 }
 
