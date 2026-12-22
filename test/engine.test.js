@@ -1,0 +1,113 @@
+// Engine tests: momentum (bullish and bearish), rejections, target validation, net RR, swing causality, overlap.
+//   node test/engine.test.js
+const { analyze, majorSwings, findSwings } = require('../strategies');
+const { costsFor, resolve } = require('../strategyConfig');
+const { cases, NOW } = require('./baseline');
+const g = require('./fixtures');
+
+let pass = 0, fail = 0;
+const ok = (c, name, extra) => { if (c) pass++; else { fail++; console.log('FAIL', name, extra !== undefined ? extra : ''); } };
+const run = (data, cfg, sym = 'XAU/USD') => analyze(data, 'Gold', NOW, { config: cfg, symbol: sym });
+const buyData = () => ({ h4: g.mh4(), h1: g.mh1Tight(), m15: g.mm15(g.mobHigh()) });
+const mirrorData = a => ({ h4: g.mir(a.h4), h1: g.mir(a.h1), m15: g.mir(a.m15) });
+
+// 1. Positive cases, both directions.
+for (const [name, data, dir] of [['bullish', buyData(), 'BUY'], ['bearish', mirrorData(buyData()), 'SELL']]) {
+  const r = run(data);
+  ok(r.hasSetup && r.category === 'momentum', `${name} momentum accepted`, r.message);
+  if (!r.hasSetup) continue;
+  const sign = dir === 'BUY' ? 1 : -1;
+  ok(r.direction === dir, `${name} direction`);
+  ok(r.signals.sweep === false && r.signals.primary === 'momentum', `${name} records no sweep, primary momentum`);
+  ok(r.target && Number.isFinite(r.target.price) && sign * (r.target.price - r.entry) > 0, `${name} target on the right side`, JSON.stringify(r.target));
+  ok(sign * (r.entry - r.stopLoss) > 0, `${name} stop on the protective side`);
+  ok(r.netRR >= resolve().minNetRR, `${name} net RR >= min`, r.netRR);
+  ok(r.score >= 60 && r.scoreParts && Object.keys(r.scoreParts.parts).length === 6 && Object.values(r.scoreParts.parts).reduce((a, b) => a + b, 0) === r.score, `${name} score and parts`, r.score);
+  ok(['A+', 'B'].includes(r.grade) && (r.grade === 'A+') === (r.score >= 80), `${name} grade follows score`);
+  ok(typeof r.opportunityId === 'string' && r.opportunityId.startsWith(dir + ':'), `${name} opportunity id`);
+  ok(r.invalidAt != null, `${name} structural invalidation level`);
+  ok(sign * (r.entry - r.invalidAt) > 0, `${name} invalidation is beyond the entry`);
+}
+// Bullish and bearish are mirror images.
+{ const a = run(buyData()), b = run(mirrorData(buyData())); ok(a.score === b.score && a.grade === b.grade && a.ratio === b.ratio, 'mirror: same score, grade, ratio'); }
+
+// 2. Rejections, each with its own reason, and nothing accepted.
+const rejects = [
+  ['weak 4h momentum', { momentum: { h4Gate: 'both', h4NetAtr: 50, h4MinEfficiency: 0.99 } }, 'momentum', 'h4_momentum'],
+  ['extended impulse', { momentum: { maxLegAtr: 1 } }, 'momentum', 'extended'],
+  ['pullback too shallow', { momentum: { minDepth: 0.95 } }, 'momentum', 'pullback_too_shallow'],
+  ['pullback too deep', { momentum: { maxDepth: 0.5 } }, 'momentum', 'pullback_too_deep'],
+  ['no pullback', { momentum: { minPullbackCandles: 20 } }, 'momentum', 'no_pullback'],
+  ['chop before impulse', { momentum: { minEfficiency: 0.99 } }, 'momentum', 'choppy'],
+  ['structure not meaningful', { momentum: { minSwingProminenceAtr: 50 } }, 'momentum', 'no_meaningful_swing'],
+  ['stop too wide', { maxRiskAtr1h: 0.2 }, 'candidates', 'momentum:stop_too_wide'],
+  ['net RR too low', { minNetRR: 9 }, 'candidates', 'momentum:net_rr_too_low'],
+  ['stop mode pullback ran away', { momentum: { stopMode: 'pullback' } }, 'candidates', 'momentum:price_ran_away'],
+];
+for (const [name, cfg, group, key] of rejects) {
+  const r = run(buyData(), cfg);
+  ok(!r.hasSetup, `reject: ${name}`);
+  ok(r.diag && r.diag[group] && r.diag[group][key] >= 1, `reject reason recorded: ${name}`, JSON.stringify(r.diag));
+}
+{ // structure invalidated: a close below the structural origin after the impulse
+  const x = buyData(); const o = x.h1.at(-1).close;
+  x.h1.push({ open: o, close: o - 12, high: o + 0.2, low: o - 12.5, volume: 0 }); x.h1.push({ open: o - 12, close: o - 12, high: o - 11.8, low: o - 12.2, volume: 0 });
+  const r = run(x); ok(!r.hasSetup && r.diag.momentum.structure_invalidated >= 1, 'reject: structure invalidated', JSON.stringify(r.diag));
+}
+// Stop modes: the order-block boundary is a different (closer) stop than the structural one.
+{ const a = run(buyData(), { momentum: { stopMode: 'structure' } }), b = run(buyData(), { momentum: { stopMode: 'ob' } });
+  ok(a.hasSetup && b.hasSetup && a.stopLoss !== b.stopLoss, 'stop modes differ'); }
+// A sweep does not block momentum; absence of a sweep does not reduce the score (grading has no sweep item).
+{ const r = run(buyData()); ok(r.hasSetup && !JSON.stringify(r.scoreParts).toLowerCase().includes('sweep'), 'no sweep item in grading'); }
+
+// 3. Swing classification is causal: swings found on a prefix are all found on the full series with the same index.
+{ const h = g.h1(); const atr = 2; const full = majorSwings(h, atr); const fullSet = k => full[k].map(x => x.index + ':' + x.price);
+  let bad = 0;
+  for (let cut = 40; cut < h.length; cut += 7) {
+    const part = majorSwings(h.slice(0, cut), atr);
+    for (const k of ['highs', 'lows']) for (const s of part[k]) if (!fullSet(k).includes(s.index + ':' + s.price)) bad++;
+  }
+  ok(bad === 0, 'major swings on a prefix are a subset of the full series', bad);
+  // and a swing is never reported without width candles after it
+  ok(full.highs.every(s => s.index + 5 < h.length) && full.lows.every(s => s.index + 5 < h.length), 'swing needs confirming candles after it');
+  // appending future candles never removes an earlier confirmed swing
+  const a = majorSwings(h.slice(0, 120), atr), b = majorSwings(h.slice(0, 150), atr);
+  ok(a.highs.every(s => b.highs.some(t => t.index === s.index)), 'later candles do not remove confirmed highs');
+}
+
+// 4. Across every baseline chart (all categories, both directions): accepted setups must have a real target in the
+//    right direction, net RR above the minimum, a protective stop and a unique opportunity id.
+{ let n = 0, others = 0, bad = [];
+  const cfg = resolve();
+  for (const [name, data] of cases()) {
+    const r = analyze(data, 'Gold', NOW, { symbol: 'XAU/USD' });
+    if (!r.hasSetup) continue; n++;
+    const s = r.direction === 'BUY' ? 1 : -1;
+    if (!(r.target && Number.isFinite(r.target.price) && s * (r.target.price - r.entry) > 0)) bad.push(name + ':target');
+    if (!(s * (r.entry - r.stopLoss) > 0)) bad.push(name + ':stop');
+    if (!(r.netRR >= cfg.minNetRR)) bad.push(name + ':netRR');
+    if (!r.opportunityId) bad.push(name + ':oppId');
+    if (r.signals.others.some(o => o.category === r.category)) bad.push(name + ':primary in others');
+    if (r.signals.others.length) others++;
+  }
+  ok(n > 100 && !bad.length, `all ${n} accepted setups have valid target/stop/net RR`, bad.slice(0, 5).join(','));
+  console.log(`  (${n} accepted setups checked; ${others} of them also had another qualifying category recorded)`);
+}
+
+// 4b. Overlap: a chart that is a sweep continuation AND a (relaxed) momentum setup gives ONE trade with one opportunity id;
+//     the other qualifying category is recorded, not discarded and not executed twice.
+{ const relaxed = { maxRiskAtr1h: 4, momentum: { h4Gate: 'off', minDepth: 0, maxDepth: 1, minEfficiency: 0, maxLegAtr: null, minSwingProminenceAtr: 0, minPullbackCandles: 0, stopMode: 'ob' } };
+  const found = cases().map(([n, d]) => [n, analyze(d, 'Gold', NOW, { config: relaxed, symbol: 'XAU/USD' })]).filter(([, r]) => r.hasSetup && r.signals.others.length);
+  ok(found.length > 0, 'overlap case exists under relaxed momentum config');
+  for (const [n, r] of found) {
+    ok(r.signals.sweep === true && r.category === 'continuation' && r.signals.others.some(o => o.category === 'momentum'), `overlap ${n}: sweep present, momentum recorded as other`);
+    ok(typeof r.opportunityId === 'string', `overlap ${n}: single opportunity id`);
+  }
+  console.log(`  (${found.length} overlap charts under the relaxed config)`);
+}
+
+// 5. Costs: net RR is lower than gross RR, and an unknown market costs nothing.
+{ const c = costsFor(resolve(), 'XAU/USD'); ok(c.roundTrip > 0, 'gold has a cost estimate'); ok(costsFor(resolve(), 'BTC/USD').roundTrip === 0, 'unknown market has no assumed cost'); }
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exitCode = fail ? 1 : 0;

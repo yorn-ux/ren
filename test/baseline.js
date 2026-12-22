@@ -62,11 +62,21 @@ if (require.main === module) {
     console.log(`saved ${Object.keys(snap).length} cases, ${found.length} setups`, by);
   } else if (cmd === 'compare') {
     const old = JSON.parse(fs.readFileSync(file, 'utf8')), now = snapshot();
-    let same = 0; const changed = [];
-    for (const k of Object.keys(old)) { if (JSON.stringify(old[k]) === JSON.stringify(now[k])) same++; else changed.push([k, old[k], now[k]]); }
-    console.log(`${same} of ${Object.keys(old).length} unchanged, ${changed.length} changed`);
-    for (const [k, a, b] of changed) console.log(' ', k, '\n    before', JSON.stringify(a), '\n    after ', JSON.stringify(b));
-    process.exitCode = changed.length ? 1 : 0;
+    let same = 0; const logic = [], msg = [], mom = [];
+    for (const k of Object.keys(old)) {
+      const a = old[k], b = now[k];
+      if (JSON.stringify(a) === JSON.stringify(b)) { same++; continue; }
+      if (k.startsWith('momentum')) mom.push([k, a, b]);                       // momentum rules were changed on purpose
+      else if (!a.setup && !b.setup) msg.push([k, a, b]);                      // same outcome, different wording
+      else logic.push([k, a, b]);
+    }
+    const total = Object.keys(old).length;
+    console.log(`${same} of ${total} unchanged | non-momentum: ${logic.length} logic changes, ${msg.length} message-only | momentum (rules changed on purpose): ${mom.length}`);
+    const show = (t, l) => { if (l.length) console.log(t); for (const [k, a, b] of l) console.log(' ', k, '\n    before', JSON.stringify(a), '\n    after ', JSON.stringify(b)); };
+    show('LOGIC CHANGES in non-momentum cases:', logic);
+    show('Message-only changes:', msg);
+    if (process.argv.includes('--momentum')) show('Momentum changes:', mom);
+    process.exitCode = logic.length ? 1 : 0;
   } else console.log('usage: node test/baseline.js save|compare [file]');
 }
 module.exports = { cases, summarize, snapshot, NOW };

@@ -32,17 +32,22 @@ function h4rev(){seed=7;return walk([2120,2060,2090,2030,2060,2001,2001.6,2001.1
 module.exports={h4rev,walk,h4zone,h4,h1,m15,mir,C};
 // ---- momentum (no sweep) fixtures ----
 function mh4(){seed=21;return walk([1900,1940,1930,1975,1965,2010,2000,2045,2035,2085],[5,4,5,4,5,4,5,4,6],rnd);}
-function mh1(){seed=22;const out=[];let p=2040;
-  for(let i=0;i<150;i++){const t=2040+i*0.2+2.2*Math.sin(i*Math.PI/7+0.4)+rnd()*0.5;out.push(C(p,t,0.25+rnd()*0.35));p=t;}
+function mh1(){seed=22;const out=[];let p=2010;
+  for(let i=0;i<150;i++){const t=2010+i*0.5+1.6*Math.sin(i*Math.PI/7+0.4)+rnd()*0.5;out.push(C(p,t,0.25+rnd()*0.35));p=t;}
   const last=out.at(-1).close;
   const ob=C(last,last-1.2,0.3);ob.high=last+0.3;ob.low=last-1.7;out.push(ob);            // k-1 bearish, the order block
-  const o=ob.close;out.push(C(o,o+17,0.4));                                                    // k impulse
-  const top=o+17;for(let i=0;i<7;i++)out.push(C(top-i*1.75,top-(i+1)*1.75,0.2));
-  out.push(C(top-12.25,top-12.25,0.2));return out;}
+  const o=ob.close;out.push(C(o,o+10,0.4));                                                    // k impulse
+  const top=o+10;for(let i=0;i<7;i++)out.push(C(top-i*1.186,top-(i+1)*1.186,0.2));
+  out.push(C(top-8.3,top-8.3,0.2));return out;}
+// Same chart with a clear higher low just before the order block, so the structural stop is close.
+function mh1Tight(){const h=mh1();const obI=h.length-10;const obLow=h[obI].low;
+  for(const i of [obI-5,obI-4,obI-2,obI-1]){const c=h[i];c.low=Math.min(c.open,c.close)-0.1;}
+  const nb=[obI-5,obI-4,obI-2,obI-1].map(i=>h[i].low);const sl=h[obI-3];sl.low=Math.min(...nb,obLow)-0.3;return h;}
+function mobHigh(){const h=mh1();return h.at(-10).high;}
 function mm15(base){seed=23;const out=[];let p=base+6;
   for(let i=0;i<280;i++){const t=base+6-Math.min(i,60)*0.04+0.8*Math.sin(i*Math.PI/6+0.3)+rnd()*0.1;out.push(C(p,t,0.15+rnd()*0.2));p=t;}
   const lo=base-1.9;// inside the OB top
   const tail=[[base+1.5,base+0.8],[base+0.8,base+0.1],[base+0.1,base-0.5]];for(const [o,c] of tail)out.push(C(o,c,0.15));
   const rj=C(base-0.5,base+0.3,0.1);rj.low=base-1.6;out.push(rj);out.push(C(base+0.3,base+0.7,0.15));out.push(C(base+0.7,base+0.9,0.15));out.push(C(base+0.9,base+0.7,0.15));out.push(C(base+0.7,base+0.8,0.15));
   return out;}
-module.exports.mh4=mh4;module.exports.mh1=mh1;module.exports.mm15=mm15;
+module.exports.mobHigh=mobHigh;module.exports.mh1Tight=mh1Tight;module.exports.mh4=mh4;module.exports.mh1=mh1;module.exports.mm15=mm15;
