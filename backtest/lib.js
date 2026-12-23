@@ -27,8 +27,7 @@ function loadCsv(file) {
   const out = [], warnings = [];
   let malformed = 0, invalidOhlc = 0, duplicateTimes = 0;
   for (const line of lines.slice(1)) {
-    const p = line.split(sep);
-    const c = { t: parseTime(p[ix.t]), open: +p[ix.o], high: +p[ix.h], low: +p[ix.l], close: +p[ix.c], volume: 0 };
+    const p = line.split(sep);\n    let t; try { t = parseTime(p[ix.t]); } catch (e) { malformed++; continue; }\n    const c = { t, open: +p[ix.o], high: +p[ix.h], low: +p[ix.l], close: +p[ix.c], volume: 0 };
     if (![c.open, c.high, c.low, c.close].every(Number.isFinite)) { malformed++; continue; }
     if (c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high)) { invalidOhlc++; continue; }
     out.push(c);
@@ -36,7 +35,7 @@ function loadCsv(file) {
   if (malformed) warnings.push(`${malformed} rows with non-numeric OHLC values were ignored`);
   if (invalidOhlc) warnings.push(`${invalidOhlc} rows with inconsistent OHLC high/low values were ignored`);\n  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
   out.sort((a, b) => a.t - b.t);
-  let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });
+  let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });\n  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
   // Gold and EUR/USD are closed from Friday ~22:00 UTC to Sunday ~22:00 UTC. Some providers still send flat filler candles then; drop them.
   const closed = c => { const d = new Date(c.t * 1000), day = d.getUTCDay(), h = d.getUTCHours(); return day === 6 || (day === 5 && h >= 22) || (day === 0 && h < 22); };
   const before = clean.length; clean = clean.filter(c => !closed(c));
