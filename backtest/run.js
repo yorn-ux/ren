@@ -31,7 +31,7 @@ function main() {
   const config = a.config ? JSON.parse(fs.readFileSync(a.config, 'utf8')) : {};
   const out = a.out || path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
   const from = a.from ? Date.parse(a.from + 'T00:00:00Z') / 1000 : null, to = a.to ? Date.parse(a.to + 'T23:59:59Z') / 1000 : null;
-  const all = [], notes = [], rejections = {}, perPair = {}, allMomentumCandidates = [];
+  const all = [], notes = [], rejections = {}, perPair = {}, allMomentumCandidates = [], allSetupCandidates = [];
 
   a.m15.forEach((file, idx) => {
     const symbol = a.symbol[idx];
@@ -43,6 +43,7 @@ function main() {
     all.push(...res.trades);
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
     allMomentumCandidates.push(...(res.momentumCandidates || []));
+    allSetupCandidates.push(...(res.setupCandidates || []));
     for (const [k, n] of Object.entries(res.rejections)) rejections[`${symbol} ${k}`] = n;
   });
 
@@ -54,7 +55,7 @@ function main() {
     generated: new Date().toISOString(), engine: 'strategies.js (playbook-v3)', regimeDefinitions: REGIME, config, perPair,
     overall: stats(all),
     byCategoryPair: {}, byCategoryPairGrade: {}, byCategoryPairDirection: {}, byCategoryPairTrend: {}, byCategoryPairVolatility: {},
-    momentumWithSweepContext: {}, rejectionsPerBarEvaluation: rejections, uniqueMomentumCandidateRejections: {}, momentumCandidateSummary: {}, tradeAudit: [], executionModel: {}, notes,
+    momentumWithSweepContext: {}, rejectionsPerBarEvaluation: rejections, uniqueMomentumCandidateRejections: {}, momentumCandidateSummary: {}, uniqueSetupCandidateRejections: {}, setupCandidateSummary: {}, tradeAudit: [], executionModel: {}, notes,
   };
   for (const [cp, list] of Object.entries(groupBy(all, keyCP))) {
     report.byCategoryPair[cp] = stats(list);
@@ -82,6 +83,24 @@ function main() {
     qualified: [...uniqueCandidates.values()].filter(c => c.reason === 'qualified').length,
     rejected: [...uniqueCandidates.values()].filter(c => c.reason !== 'qualified').length,
     definition: 'Unique H1 impulse candle identity; latest observed gate result across repeated M15 evaluations.',
+  };
+  const uniqueSetups = new Map();
+  for (const c of allSetupCandidates) {
+    const key = `${c.symbol}|${c.candidateId}`;
+    const prior = uniqueSetups.get(key);
+    if (!prior || (c.lastEvaluatedAt || 0) >= (prior.lastEvaluatedAt || 0)) uniqueSetups.set(key, c);
+  }
+  const setupReasons = {};
+  for (const c of uniqueSetups.values()) {
+    const key = `${c.symbol} | ${c.category} | ${c.direction} | ${c.reason}`;
+    setupReasons[key] = (setupReasons[key] || 0) + 1;
+  }
+  report.uniqueSetupCandidateRejections = setupReasons;
+  report.setupCandidateSummary = {
+    uniqueCandidates: uniqueSetups.size,
+    qualified: [...uniqueSetups.values()].filter(c => c.reason === 'qualified').length,
+    rejected: [...uniqueSetups.values()].filter(c => c.reason !== 'qualified').length,
+    definition: 'Unique H1 sweep-candle identity per pair, category and direction; latest observed gate result across repeated M15 evaluations.',
   };
   const losers = all.filter(t => t.r <= 0);
   const median = values => { const a = [...values].sort((x, y) => x - y); if (!a.length) return null; const m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
@@ -132,6 +151,7 @@ function main() {
     '### Trade-by-trade audit', '', '| ID | Pair | Category | Direction | Grade | Signal UTC | Fill UTC | Exit UTC | Entry | SL | TP | Exit | Reason | Risk | Gross R | Net R | MFE R | MAE R |', '|---:|---|---|---|---|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|', ...(tradeRows ? tradeRows.split('\\n') : ['| — | — | — | — | — | — | — | — | — | — | — | — | No trades | — | — | — | — | — |']), '',
     '### Excursion diagnostics', '', `- Losing trades: ${report.excursion.losers}/${report.excursion.trades}; ${report.excursion.losersThatReached1R} reached 1R, ${report.excursion.losersThatReachedHalfR} reached 0.5R, ${report.excursion.losersNeverMovedMoreThanQuarterR} never exceeded 0.25R.`, `- Median MFE: ${report.excursion.medianMfeRAll}R overall; ${report.excursion.medianMfeRLosing}R on losers. Median MAE: ${report.excursion.medianMaeRAll}R. Stopped within two bars: ${report.excursion.stoppedWithin2Bars}.`, `- ${report.excursion.caveat}`, '',
     '### Unique momentum impulse candidates', '', `- ${report.momentumCandidateSummary.uniqueCandidates} unique H1 impulse candidates; ${report.momentumCandidateSummary.qualified} last observed as qualified and ${report.momentumCandidateSummary.rejected} last observed rejected.`, '- These are deduplicated by pair, direction and H1 impulse candle; global gates before an impulse is identified remain in the per-bar counts.', ...Object.entries(candidateReasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`- ${k}: ${n}`), '',
+    '### Unique sweep setup candidates', '', `- ${report.setupCandidateSummary.uniqueCandidates} unique H1 sweep candidates; ${report.setupCandidateSummary.qualified} last observed as qualified and ${report.setupCandidateSummary.rejected} last observed rejected.`, '- Candidate counts deduplicate repeated M15 evaluations by pair, category, direction and sweep-candle identity. Rejections before an H1 sweep story exists remain per-bar counts.', ...Object.entries(setupReasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`- ${k}: ${n}`), '',
     '### Execution and cost assumptions', '', `- ${report.executionModel.inputQuotes}`, `- ${report.executionModel.entry}`, `- ${report.executionModel.exits}`, `- ${report.executionModel.commission}`, `- ${report.executionModel.ambiguity}`, ...Object.entries(perPair).map(([symbol,p])=>`- ${symbol}: spread ${p.cost.spread}, slippage ${p.cost.slippage} each side, commission ${p.cost.commission} (price units; verify against broker/account).`), '',
     '### Rejections per 15-minute evaluation (not unique setups)', '', ...Object.entries(rejections).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, n]) => `- ${k}: ${n}`), '',
   ].join('\n');
