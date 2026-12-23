@@ -6,10 +6,11 @@ const { isMarketOpenFor } = require('./marketHours');
 const MAX_ENTRY_DISTANCE_PCT = 3.0;   // entry >3% from current price = too far
 const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too late
 
-// Evaluate OHLC candles opened after the trade was created. A candle that began before
+// Evaluate OHLC candles opened after the position became active. A candle that began before
 // approval is excluded because its high/low may have occurred before the position existed.
 function candleOutcome(trade, candles, prefix = '') {
-  const startTime = trade.opened_at || trade.created_at;\n  const created = Date.parse(String(startTime || '').replace(' ', 'T') + (String(startTime || '').endsWith('Z') ? '' : 'Z'));
+  const startTime = trade.opened_at || trade.created_at;
+  const created = Date.parse(String(startTime || '').replace(' ', 'T') + (String(startTime || '').endsWith('Z') ? '' : 'Z'));
   if (!Number.isFinite(created)) return null;
   for (const candle of candles) {
     if (!Number.isFinite(candle.time) || candle.time * 1000 < created) continue;
