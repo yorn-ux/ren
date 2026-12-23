@@ -5,7 +5,7 @@ const fs = require('fs');
 const { analyze } = require('../strategies');
 const { resolve, costsFor } = require('../strategyConfig');
 
-const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;
+const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;\nconst NY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ---- data -----------------------------------------------------------------------------------------------
 function parseTime(v) {
@@ -43,7 +43,7 @@ function loadCsv(file) {
   // Forex closes/opens at 17:00 New York time; Intl handles EST/EDT daylight saving changes.
   // Some providers send flat filler candles during the weekend closure, so drop them.
   const closed = c => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(c.t * 1000));
+    const parts = NY_CLOCK.formatToParts(new Date(c.t * 1000));
     const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
     const day = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[p.weekday];
     const minute = Number(p.hour) * 60 + Number(p.minute);
