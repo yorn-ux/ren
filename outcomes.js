@@ -18,7 +18,7 @@ function candleOutcome(trade, candles, prefix = '') {
     const tp = buy ? candle.high >= Number(trade.take_profit) : candle.low <= Number(trade.take_profit);
     if (!sl && !tp) continue;
     // Without lower-timeframe/tick data, conservatively assume the stop was reached first.
-    const outcome = sl ? `${prefix}sl` : `${prefix}tp`;
+    const outcome = prefix ? `${prefix}${sl ? 'sl' : 'tp'}` : `hit_${sl ? 'sl' : 'tp'}`;
     return { outcome, candle, hitPrice: sl ? Number(trade.stop_loss) : Number(trade.take_profit) };
   }
   return null;
