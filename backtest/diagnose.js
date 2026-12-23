@@ -163,7 +163,7 @@ function main() {
     ...Object.entries(h4Results).map(([k, v]) => `| ${k} | ${v.h4Gate} | ${v.h4NetAtr} | ${v.h4MinEfficiency} | ${v.momentumTrades} | ${v.momentumStats.winRate ?? '—'} | ${v.momentumStats.avgR ?? '—'} | ${v.momentumStats.netR ?? '—'} | ${v.momentumStats.profitFactor ?? '—'} | ${v.momentumStats.maxDrawdownR ?? '—'} | ${v.uniqueMomentumCandidates} |`), '',
     '## Matched-entry exit experiments', ...Object.entries(exitResults).flatMap(([s, v]) => [`### ${s}`, `- Baseline entry cohort: ${v.matchedBaselineEntries}`, ...Object.entries(v.modes).map(([m, x]) => `- ${m}: ${x.trades} trades, skipped for overlap ${x.skippedOverlap}, win rate ${x.stats.winRate ?? '—'}%, avg R ${x.stats.avgR ?? '—'}, net R ${x.stats.netR ?? '—'}, PF ${x.stats.profitFactor ?? '—'}, max DD ${x.stats.maxDrawdownR ?? '—'}R`), `- ${v.note}`]), '',
     '## Interpretation limits', ...report.caveats.map(x => `- ${x}`), '',
-  ].join('\\n');
+  ].join('\n');
   fs.writeFileSync(path.join(out, 'diagnostics.md'), md);
   console.log(`Diagnostics written to ${out}/diagnostics.md and diagnostics.json`);
 }
