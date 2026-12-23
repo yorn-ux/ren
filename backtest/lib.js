@@ -19,8 +19,7 @@ function parseTime(v) {
 // CSV with a header. Columns (any order, case-insensitive): time|datetime|date, open, high, low, close [, volume].
 // "time" is the candle OPEN time, in UTC. Bid prices (what MT5 exports) are assumed.
 function loadCsv(file) {
-  const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?
-/).filter(Boolean);
+  const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
   const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
   const head = lines[0].split(sep).map(x => x.trim().toLowerCase().replace(/[<>"]/g, ''));
   const col = n => head.findIndex(h => h === n || (n === 'time' && ['datetime', 'date', 'timestamp'].includes(h)));
