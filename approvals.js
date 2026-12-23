@@ -27,7 +27,7 @@ async function approveTrade(uid, id) {
 
     // Conditional transition prevents two requests from approving the same stale pending row.
     const changed = await tx.run(
-      "UPDATE trades SET status = 'open' WHERE id = ? AND user_id = ? AND status = 'pending_approval'",
+      "UPDATE trades SET status = 'open', opened_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'pending_approval'",
       id, uid
     );
     if (!changed.changes) return { success: false, message: 'This setup is no longer pending approval.' };
