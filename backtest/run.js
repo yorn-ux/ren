@@ -74,6 +74,7 @@ function main() {
   }
   const candidateReasons = {};
   for (const c of uniqueCandidates.values()) {
+    if (c.reason === 'qualified') continue;
     const key = `${c.symbol} | ${c.direction} | ${c.reason}`;
     candidateReasons[key] = (candidateReasons[key] || 0) + 1;
   }
@@ -92,6 +93,7 @@ function main() {
   }
   const setupReasons = {};
   for (const c of uniqueSetups.values()) {
+    if (c.reason === 'qualified') continue;
     const key = `${c.symbol} | ${c.category} | ${c.direction} | ${c.reason}`;
     setupReasons[key] = (setupReasons[key] || 0) + 1;
   }
