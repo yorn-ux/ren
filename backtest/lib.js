@@ -100,7 +100,7 @@ function replay(opts) {
   const bars = opts.candles;
   const useGuards = opts.guards !== false;
   const trades = [], skipped = { expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
-  const rejections = {}, signalsSeen = {}, momentumCandidates = new Map();
+  const rejections = {}, signalsSeen = {}, momentumCandidates = new Map(), setupCandidates = new Map();
   const seenOpp = new Set();
   let pending = null, pos = null;
   const day = { key: null, setups: 0, r: 0 }, streak = { losses: 0, pausedUntil: 0 };
@@ -203,11 +203,14 @@ function replay(opts) {
     if (h4.at(-1).n === 16) h4w.push(forming(h4.at(-1)));
     const r = (opts.analyzer || analyze)({ h4: h4w, h1: h1w, m15: m15w }, opts.name || opts.symbol, new Date(closeT * 1000), { config: opts.config, symbol: opts.symbol });
     for (const [group, counts] of Object.entries(r.diag || {})) {
-      if (group === 'momentumEvents' || !counts || Array.isArray(counts)) continue;
+      if (group === 'momentumEvents' || group === 'setupEvents' || !counts || Array.isArray(counts)) continue;
       for (const [key, n] of Object.entries(counts)) { const kk = group === 'candidates' ? key : `${group}:${key}`; rejections[kk] = (rejections[kk] || 0) + n; }
     }
     for (const event of (r.diag?.momentumEvents || [])) {
       if (event?.candidateId) momentumCandidates.set(event.candidateId, { ...event, symbol: opts.symbol, lastEvaluatedAt: closeT });
+    }
+    for (const event of (r.diag?.setupEvents || [])) {
+      if (event?.candidateId) setupCandidates.set(event.candidateId, { ...event, symbol: opts.symbol, lastEvaluatedAt: closeT });
     }
     if (!r.hasSetup) continue;
     signalsSeen[r.category] = (signalsSeen[r.category] || 0) + 1;
@@ -221,7 +224,7 @@ function replay(opts) {
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
       bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i };
   }
-  return { trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
+  return { trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], setupCandidates: [...setupCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
 }
 
 // ---- statistics -------------------------------------------------------------------------------------------
