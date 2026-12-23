@@ -52,10 +52,19 @@ function loadCsv(file) {
   const before = clean.length; clean = clean.filter(c => !closed(c));
   const dropped = before - clean.length;
   const gapDetails = [];
+  const nyClockParts = t => {
+    const p = Object.fromEntries(NY_CLOCK.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value]));
+    const day = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[p.weekday];
+    return { day, minute: Number(p.hour) * 60 + Number(p.minute) };
+  };
   for (let i = 1; i < clean.length; i++) {
-    const seconds = clean[i].t - clean[i - 1].t;
-    if (seconds > M15 * 8 && seconds < 3 * 86400) gapDetails.push({
-      from: clean[i - 1].t, to: clean[i].t, durationMinutes: Math.round(seconds / 60),
+    const previous = clean[i - 1], current = clean[i], seconds = current.t - previous.t;
+    if (seconds <= M15 * 8 || seconds >= 3 * 86400) continue;
+    const a = nyClockParts(previous.t), b = nyClockParts(current.t);
+    // A normal Forex close-to-open interval (last Friday bars to first Sunday bars) is not a missing-data gap.
+    const normalWeekendTransition = a.day === 5 && a.minute >= 16 * 60 && b.day === 0 && b.minute >= 17 * 60 && b.minute <= 19 * 60;
+    if (!normalWeekendTransition) gapDetails.push({
+      from: previous.t, to: current.t, durationMinutes: Math.round(seconds / 60),
     });
   }
   if (dropped) warnings.push(`${dropped} candles inside the weekend closure (Fri 22:00 to Sun 22:00 UTC) were ignored`);
