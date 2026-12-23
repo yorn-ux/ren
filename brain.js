@@ -62,12 +62,12 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   }
 
   // At most RULES.maxOpenTrades live trades at once, and never two on the same pair (that would be a hedge).
-  const liveRows = await db.all("SELECT symbol, name, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open')", uid);
+  // Pending approvals reserve capacity too, so parallel scans cannot queue more trades than the live limit.\n  const liveRows = await db.all("SELECT symbol, name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
   const sameSymbol = liveRows.find(t => t.symbol === symbol);
   if (sameSymbol || liveRows.length >= RULES.maxOpenTrades) {
     const message = sameSymbol
-      ? `A ${sameSymbol.direction.toLowerCase()} on ${sameSymbol.name} is already live. One trade per pair, so I am holding this ${name} setup back.`
-      : `${liveRows.length} trades are already live, the maximum of ${RULES.maxOpenTrades}. I am holding this ${name} setup back.`;
+      ? `A ${sameSymbol.direction.toLowerCase()} on ${sameSymbol.name} is already pending or active. One setup per pair, so I am holding this ${name} setup back.`
+      : `${liveRows.length} trades are already pending or active, the maximum of ${RULES.maxOpenTrades}. I am holding this ${name} setup back.`;
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
