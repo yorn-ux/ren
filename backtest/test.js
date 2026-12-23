@@ -58,6 +58,13 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   fs.writeFileSync(f, 'time,open,high,low,close\n2026-11-06T21:45:00Z,1,2,0.5,1.5\n2026-11-06T22:00:00Z,1,1,1,1\n2026-11-07T10:00:00Z,1,1,1,1\n2026-11-08T21:45:00Z,1,1,1,1\n2026-11-08T22:00:00Z,1,2,0.5,1.5\n');
   const { loadCsv } = require('./lib'); const r = loadCsv(f);
   ok(r.candles.length === 2 && r.warnings.some(w => /weekend/.test(w)), 'New York weekend closure candles are dropped', JSON.stringify(r.candles.map(c => c.t))); }
+// Forex session boundaries follow New York local time across EST/EDT.
+{ const { isForexMarketOpen } = require('../marketHours');
+  ok(!isForexMarketOpen(new Date('2026-01-04T21:59:00Z')) && isForexMarketOpen(new Date('2026-01-04T22:00:00Z')), 'winter Sunday Forex open is 17:00 EST');
+  ok(!isForexMarketOpen(new Date('2026-07-05T20:59:00Z')) && isForexMarketOpen(new Date('2026-07-05T21:00:00Z')), 'summer Sunday Forex open is 17:00 EDT');
+  ok(isForexMarketOpen(new Date('2026-01-02T21:59:00Z')) && !isForexMarketOpen(new Date('2026-01-02T22:00:00Z')), 'winter Friday Forex close is 17:00 EST');
+  ok(isForexMarketOpen(new Date('2026-07-03T20:59:00Z')) && !isForexMarketOpen(new Date('2026-07-03T21:00:00Z')), 'summer Friday Forex close is 17:00 EDT');
+}
 // CSV integrity: reject malformed OHLC and report duplicates instead of silently trusting them.
 { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-')), 'bad.csv');
   fs.writeFileSync(f, 'time,open,high,low,close\n2026-11-02T10:00:00Z,1,2,0.5,1.5\n2026-11-02T10:00:00Z,1,2,0.5,1.5\n2026-11-02T10:15:00Z,1,0.5,0.8,1.2\n2026-11-02T10:30:00Z,1,nope,0.8,1.2\n');
