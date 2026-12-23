@@ -1,77 +1,63 @@
 const db = require('./db');
-const { getPrice } = require('./indicators');
+const { getCandles, getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 
 // --- Thresholds — must match strategies.js -------------------------------
 const MAX_ENTRY_DISTANCE_PCT = 3.0;   // entry >3% from current price = too far
 const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too late
 
-// Checks APPROVED/OPEN trades — these count toward real performance stats
-async function checkOpenTrades() {
-  const openTrades = await db.all("SELECT * FROM trades WHERE status = 'approved' OR status = 'open'");
-  const results = [];
+// Evaluate OHLC candles opened after the position became active. A candle that began before
+// approval is excluded because its high/low may have occurred before the position existed.
+function candleOutcome(trade, candles, prefix = '') {
+  const startTime = trade.opened_at || trade.created_at;
+  const created = Date.parse(String(startTime || '').replace(' ', 'T') + (String(startTime || '').endsWith('Z') ? '' : 'Z'));
+  if (!Number.isFinite(created)) return null;
+  for (const candle of candles) {
+    if (!Number.isFinite(candle.time) || candle.time * 1000 < created) continue;
+    const buy = trade.direction === 'BUY';
+    const sl = buy ? candle.low <= Number(trade.stop_loss) : candle.high >= Number(trade.stop_loss);
+    const tp = buy ? candle.high >= Number(trade.take_profit) : candle.low <= Number(trade.take_profit);
+    if (!sl && !tp) continue;
+    // Without lower-timeframe/tick data, conservatively assume the stop was reached first.
+    const outcome = prefix ? `${prefix}${sl ? 'sl' : 'tp'}` : `hit_${sl ? 'sl' : 'tp'}`;
+    return { outcome, candle, hitPrice: sl ? Number(trade.stop_loss) : Number(trade.take_profit) };
+  }
+  return null;
+}
 
+// Checks APPROVED/OPEN trades — these count toward real performance stats.
+async function checkOpenTrades() {
+  const openTrades = await db.all("SELECT * FROM trades WHERE status IN ('approved', 'open')");
+  const results = [];
   for (const trade of openTrades) {
     if (!isMarketOpenFor(trade.symbol)) continue;
-
     try {
-      const currentPrice = await getPrice(trade.symbol);
-
-      let newStatus = null;
-      if (trade.direction === 'BUY') {
-        if (currentPrice >= trade.take_profit) newStatus = 'hit_tp';
-        else if (currentPrice <= trade.stop_loss) newStatus = 'hit_sl';
-      } else if (trade.direction === 'SELL') {
-        if (currentPrice <= trade.take_profit) newStatus = 'hit_tp';
-        else if (currentPrice >= trade.stop_loss) newStatus = 'hit_sl';
-      }
-
-      if (newStatus) {
-        await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
-        results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
-      }
-    } catch (err) {
-      console.log(`Failed checking ${trade.name}: ${err.message}`);
-    }
+      const candles = await getCandles(trade.symbol, '15m', 300);
+      const hit = candleOutcome(trade, candles);
+      if (!hit) continue;
+      const changed = await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('approved', 'open')", hit.outcome, trade.id);
+      if (changed.changes) results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: hit.outcome, currentPrice: hit.candle.close, hitPrice: hit.hitPrice, candleTime: hit.candle.time });
+    } catch (err) { console.log(`Failed checking ${trade.name}: ${err.message}`); }
   }
-
   return results;
 }
 
-// Checks PENDING (unapproved) trades — these do NOT count toward real
-// performance stats. We record what would have happened so nothing silently
-// vanishes without you knowing.
+// Pending setups are tracked as missed outcomes, never included in acted-upon performance.
 async function checkPendingOutcomes() {
   const pending = await db.all("SELECT * FROM trades WHERE status = 'pending_approval'");
   const results = [];
-
   for (const trade of pending) {
     if (!isMarketOpenFor(trade.symbol)) continue;
-
     try {
-      const currentPrice = await getPrice(trade.symbol);
-
-      let newStatus = null;
-      if (trade.direction === 'BUY') {
-        if (currentPrice >= trade.take_profit) newStatus = 'missed_tp';
-        else if (currentPrice <= trade.stop_loss) newStatus = 'missed_sl';
-      } else if (trade.direction === 'SELL') {
-        if (currentPrice <= trade.take_profit) newStatus = 'missed_tp';
-        else if (currentPrice >= trade.stop_loss) newStatus = 'missed_sl';
-      }
-
-      if (newStatus) {
-        await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?", newStatus, trade.id);
-        results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: newStatus, currentPrice });
-      }
-    } catch (err) {
-      console.log(`Failed checking pending ${trade.name}: ${err.message}`);
-    }
+      const candles = await getCandles(trade.symbol, '15m', 300);
+      const hit = candleOutcome(trade, candles, 'missed_');
+      if (!hit) continue;
+      const changed = await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending_approval'", hit.outcome, trade.id);
+      if (changed.changes) results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: hit.outcome, currentPrice: hit.candle.close, hitPrice: hit.hitPrice, candleTime: hit.candle.time });
+    } catch (err) { console.log(`Failed checking pending ${trade.name}: ${err.message}`); }
   }
-
   return results;
 }
-
 // --- Expire stale pending trades -----------------------------------------
 // A pending trade becomes stale when it can no longer be acted on:
 //   1. Price is >=MISSED_MOVE_PCT of the way to target  -> too late

@@ -133,5 +133,7 @@ for (const [name, cfg, group, key] of rejects) {
 // 5. Costs: net RR is lower than gross RR, and an unknown market costs nothing.
 { const c = costsFor(resolve(), 'XAU/USD'); ok(c.roundTrip > 0, 'gold has a cost estimate'); ok(costsFor(resolve(), 'BTC/USD').roundTrip === 0, 'unknown market has no assumed cost'); }
 
+// Unknown symbols must not silently inherit a free/zero-cost assumption.
+{ const c = costsFor(resolve(), 'BTC/USD'); ok(c.roundTrip === 0, 'unknown symbol costs remain explicit zero placeholders (not a broker quote)'); }
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

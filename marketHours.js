@@ -2,20 +2,19 @@
 // Crypto (Binance sourced) trades 24/7, so it's never blocked here.
 const { isBinanceSupported } = require('./binanceSource');
 
-function isForexMarketOpen() {
-  const now = new Date();
-  // Convert to EST/EDT (UTC-5, ignoring DST nuance — good enough for open/close gating)
-  const utcHour = now.getUTCHours();
-  const utcDay = now.getUTCDay(); // 0 = Sunday, 6 = Saturday
-  const estHour = (utcHour - 5 + 24) % 24;
-  const estDay = utcHour < 5 ? (utcDay - 1 + 7) % 7 : utcDay;
-
-  // Closed: all day Saturday, and Sunday before 5pm EST
-  if (estDay === 6) return false;
-  if (estDay === 0 && estHour < 17) return false;
-  // Closed: Friday after 5pm EST
-  if (estDay === 5 && estHour >= 17) return false;
-
+function isForexMarketOpen(at = new Date()) {
+  // Forex closes/opens at 17:00 New York time. Intl applies EST/EDT automatically,
+  // avoiding the one-hour seasonal error caused by a fixed UTC-5 offset.
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', weekday: 'short', hour: '2-digit',
+    minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  const day = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[p.weekday];
+  const minutes = Number(p.hour) * 60 + Number(p.minute);
+  if (day === 6) return false;
+  if (day === 0 && minutes < 17 * 60) return false;
+  if (day === 5 && minutes >= 17 * 60) return false;
   return true;
 }
 

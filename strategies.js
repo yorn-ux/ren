@@ -201,7 +201,7 @@ function h1Story(closed1, ctx, h4Zones, atr1, direction) {
       }
       if (k < 0) continue;
       // Structure shift: a close beyond the last opposing swing before the sweep.
-      const opp = (isBuy(direction) ? sw.highs : sw.lows).filter(s => s.index < j).at(-1);
+      const opp = (isBuy(direction) ? sw.highs : sw.lows).filter(s => s.index + SETTINGS.swingHtf < j).at(-1);
       if (!opp) continue;
       const shiftAt = closed1.findIndex((x, i) => i >= j && i <= Math.min(last, k + 3) && (isBuy(direction) ? x.close > opp.price : x.close < opp.price));
       if (shiftAt < 0) continue;
@@ -425,7 +425,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     sawStory = true;
     // A reversal must sit at an H4 zone. A reversal against a clear trend has no extra rule beyond that.
     if (o.category === 'reversal' && !story.h4Zone) { count('reversal', 'no_h4_zone'); continue; }
-    checks.sweep = true;
+    if (story.type !== 'momentum') checks.sweep = true;
 
     // 3. M15: retrace into the OB/FVG, then confirmation.
     const area = { high: story.ob.high, low: story.ob.low };

@@ -19,6 +19,7 @@ async function getBinanceCandles(pair, interval = '1h', limit = 50) {
 
   // Binance kline format: [openTime, open, high, low, close, volume, closeTime, ...]
   return data.map(k => ({
+    time: Math.floor(Number(k[0]) / 1000),
     open: parseFloat(k[1]),
     high: parseFloat(k[2]),
     low: parseFloat(k[3]),

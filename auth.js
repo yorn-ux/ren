@@ -10,15 +10,19 @@ const COOKIE = 'ren_session';
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return `scrypt$${salt}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+function scrypt(password, salt) {
+  return new Promise((resolve, reject) => crypto.scrypt(password, salt, 64, (err, key) => err ? reject(err) : resolve(key)));
 }
 
-function checkPassword(password, stored) {
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${(await scrypt(password, salt)).toString('hex')}`;
+}
+
+async function checkPassword(password, stored) {
   const [kind, salt, hash] = String(stored).split('$');
-  if (kind !== 'scrypt' || !salt || !hash) return false;
-  const a = crypto.scryptSync(password, salt, 64);
+  if (kind !== 'scrypt' || !salt || !/^[a-f0-9]{128}$/i.test(hash || '')) return false;
+  const a = await scrypt(password, salt);
   const b = Buffer.from(hash, 'hex');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
@@ -38,15 +42,21 @@ function validate({ username, name, password }) {
 }
 
 // The first account is the admin. After that only an admin adds users, up to MAX_USERS.
-async function createUser({ username, name, password }, role = 'user') {
+async function createUser({ username, name, password }, role = 'user', firstOnly = false) {
   const problem = validate({ username, name, password });
   if (problem) return { ok: false, error: problem };
-  if ((await userCount()) >= MAX_USERS) return { ok: false, error: `Ren is limited to ${MAX_USERS} users` };
-  if (await db.get('SELECT 1 FROM users WHERE username = ?', String(username).toLowerCase())) return { ok: false, error: 'That username is taken' };
-  const first = (await userCount()) === 0;
-  const id = await db.insert('INSERT INTO users (username, name, password_hash, role) VALUES (?, ?, ?, ?)',
-    String(username).toLowerCase(), String(name).trim(), hashPassword(password), first ? 'admin' : role);
-  return { ok: true, user: await getUser(id) };
+  const passwordHash = await hashPassword(password);
+  return db.transaction(async tx => {
+    // Serialize account creation across Postgres processes; SQLite uses BEGIN IMMEDIATE.
+    if (db.isPg) await tx.get("SELECT pg_advisory_xact_lock(72419031)");
+    const count = (await tx.get('SELECT COUNT(*) AS n FROM users')).n;
+    if (firstOnly && count > 0) return { ok: false, error: 'Ren is already set up. Sign in.' };
+    if (count >= MAX_USERS) return { ok: false, error: `Ren is limited to ${MAX_USERS} users` };
+    if (await tx.get('SELECT 1 FROM users WHERE username = ?', String(username).toLowerCase())) return { ok: false, error: 'That username is taken' };
+    const id = await tx.insert('INSERT INTO users (username, name, password_hash, role) VALUES (?, ?, ?, ?)',
+      String(username).toLowerCase(), String(name).trim(), passwordHash, count === 0 ? 'admin' : role);
+    return { ok: true, user: publicUser(await tx.get('SELECT * FROM users WHERE id = ?', id)) };
+  });
 }
 
 // Five wrong passwords lock that username and address for 15 minutes.
@@ -59,10 +69,15 @@ function locked(key) {
 async function login(username, password, ip = '') {
   const key = `${String(username).toLowerCase()}|${ip}`;
   if (locked(key)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
+  if (typeof password !== 'string' || password.length > 128) return { ok: false, error: 'Wrong username or password' };
+  if (failures.size > 10000) for (const [k, v] of failures) if (Date.now() - v.last > 15 * 60000) failures.delete(k);
   const row = await db.get('SELECT * FROM users WHERE username = ?', String(username || '').toLowerCase());
-  const good = checkPassword(String(password || ''), row ? row.password_hash : DUMMY_HASH) && row;
+  const dummy = await DUMMY_HASH;
+  const valid = await checkPassword(password, row ? row.password_hash : dummy);
+  const good = valid && row;
   if (!good) {
     const f = failures.get(key) || { count: 0 };
+    if (failures.size >= 10000 && !failures.has(key)) failures.delete(failures.keys().next().value);
     failures.set(key, { count: f.count + 1, last: Date.now() });
     return { ok: false, error: 'Wrong username or password' };
   }
@@ -108,14 +123,15 @@ async function logout(req) {
 
 // Changing a password signs out every other device.
 async function changePassword(userId, current, next, keepToken) {
+  if (typeof current !== 'string' || current.length > 128) return { ok: false, error: 'Current password is wrong' };
   const row = await db.get('SELECT * FROM users WHERE id = ?', userId);
-  if (!row || !checkPassword(String(current || ''), row.password_hash)) return { ok: false, error: 'Current password is wrong' };
+  if (!row || !(await checkPassword(String(current || ''), row.password_hash))) return { ok: false, error: 'Current password is wrong' };
   return setPassword(userId, next, keepToken);
 }
 
 async function setPassword(userId, next, keepToken) {
   if (typeof next !== 'string' || next.length < 8 || next.length > 128) return { ok: false, error: 'Password must be 8 to 128 characters' };
-  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), userId);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), userId);
   if (keepToken) await db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', userId, sha(keepToken));
   else await db.run('DELETE FROM sessions WHERE user_id = ?', userId);
   return { ok: true };

@@ -94,7 +94,7 @@ app.post('/api/auth/setup', async (req, res) => {
     const want = Buffer.from(key);
     if (given.length !== want.length || !require('crypto').timingSafeEqual(given, want)) return res.status(403).json({ error: 'Wrong setup key' });
   }
-  const made = await auth.createUser(req.body || {});
+  const made = await auth.createUser(req.body || {}, 'user', true);
   if (!made.ok) return res.status(400).json({ error: made.error });
   startSession(res, await auth.login(req.body.username, req.body.password, req.ip));
 });
@@ -286,6 +286,9 @@ app.get('/api/trades', async (req, res) => {
 
 app.post('/api/analyze/:symbol/:name', async (req, res) => {
   const { symbol, name } = req.params;
+  if (!['XAU/USD', 'EUR/USD'].includes(String(symbol).toUpperCase())) {
+    return res.status(400).json({ hasSetup: false, unsupportedSymbol: true, error: 'Ren supports analysis only for XAU/USD and EUR/USD.' });
+  }
   try {
     res.json(await getTradeRecommendation(req.user.id, symbol, name));
   } catch (err) {

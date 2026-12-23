@@ -67,6 +67,9 @@ if (isPg) {
 } else {
   const Database = require('better-sqlite3');
   const raw = new Database(process.env.DB_PATH || 'ren.db');
+  // Async transaction callbacks yield between statements; queue SQLite transactions so
+  // concurrent BEGIN IMMEDIATE calls cannot block the event loop waiting on each other.
+  let transactionQueue = Promise.resolve();
   const q = {
     get: (sql, p) => raw.prepare(sql).get(...p),
     all: (sql, p) => raw.prepare(sql).all(...p),
@@ -83,9 +86,15 @@ if (isPg) {
   engine = {
     ...wrap(),
     async transaction(fn) {
-      raw.exec('BEGIN');
-      try { const out = await fn(wrap()); raw.exec('COMMIT'); return out; }
-      catch (err) { raw.exec('ROLLBACK'); throw err; }
+      let release;
+      const previous = transactionQueue;
+      transactionQueue = new Promise(resolve => { release = resolve; });
+      await previous;
+      try {
+        raw.exec('BEGIN IMMEDIATE');
+        try { const out = await fn(wrap()); raw.exec('COMMIT'); return out; }
+        catch (err) { raw.exec('ROLLBACK'); throw err; }
+      } finally { release(); }
     },
     async hasColumn(table, column) { return raw.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column); },
     addColumnSql: (table, column, def) => `ALTER TABLE ${table} ADD COLUMN ${column} ${def}`,
@@ -231,6 +240,7 @@ async function init() {
   await ensureColumn('trades', 'mode', "TEXT DEFAULT 'pulse'");
   await ensureColumn('trades', 'context', 'TEXT');
   await ensureColumn('trades', 'closed_at', 'DATETIME');
+  await ensureColumn('trades', 'opened_at', 'DATETIME');
   await ensureColumn('trades', 'user_id', 'INTEGER DEFAULT 1');   // old rows belong to user 1, the first account
   await ensureColumn('messages', 'user_id', 'INTEGER DEFAULT 1');
   await ensureColumn('reminders', 'user_id', 'INTEGER DEFAULT 1');
