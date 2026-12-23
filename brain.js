@@ -4,7 +4,7 @@ const db = require('./db');
 const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
-const { dueSoon } = require('./calendar');
+const { dueSoon, getCalendar } = require('./calendar');
 const { checkRiskGuards, RULES } = require('./guards');
 
 const STRATEGY = 'playbook-v3';
@@ -23,12 +23,24 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
 
   // News filter: no new setups in the 30 minutes before a high-impact USD or EUR event.
   try {
+    const calendar = await getCalendar();
+    const failClosed = process.env.REN_CALENDAR_FAIL_CLOSED !== 'false';
+    if (!calendar.available && failClosed) {
+      const message = 'No new setups: the economic calendar is unavailable or stale, so I cannot safely verify high-impact USD/EUR news. Restore the calendar feed or set REN_CALENDAR_FAIL_CLOSED=false to explicitly disable this protection.';
+      return { hasSetup: false, calendarUnavailable: true, message, text: message };
+    }
     const soon = await dueSoon();
     if (soon.length) {
       const message = `No new setups now: ${soon[0].title || 'a high-impact event'} is due within 30 minutes. I wait until it has passed.`;
       return { hasSetup: false, message, text: message };
     }
-  } catch (e) { /* calendar unavailable: the Settings page and the News page say so; do not block */ }
+  } catch (e) {
+    if (process.env.REN_CALENDAR_FAIL_CLOSED !== 'false') {
+      const message = 'No new setups: the economic calendar check failed, so I cannot safely verify high-impact USD/EUR news.';
+      return { hasSetup: false, calendarUnavailable: true, message, text: message };
+    }
+    console.error('Calendar check failed:', e.message);
+  }
 
   const blocked = await checkRiskGuards(uid);
   if (blocked) return { hasSetup: false, riskBlocked: true, message: blocked, text: blocked };
