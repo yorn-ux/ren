@@ -81,6 +81,7 @@ node backtest/diagnose.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD --m15 data/
 Or use `npm run backtest:diagnose -- --m15 ... --symbol ...`.
 
 This writes `backtest/diagnostics/diagnostics.md` and `diagnostics.json`:
+- The current `main` defaults to `h4Gate: either` and `h4NetAtr: 0.75`; the earlier 2.0-ATR net-only rule is included explicitly as the `net-only 2 ATR` comparison. The current baseline is therefore not identical to the earlier report unless the same full configuration is supplied with `--config`.
 - H4 momentum ablation: current settings, net-only thresholds (0.5, 0.75, 1, 1.25, 1.5 and 2 ATR), efficiency-only, both gates, and gate-off diagnostic ceiling. All other rules and the candle data remain fixed.
 - Matched-entry exit experiments: original exits, breakeven after 1R, partial at 1R with the remainder at breakeven, and trailing behind confirmed M15 swings. These reuse the exact baseline fills; if an alternative exit would overlap a later baseline entry, that later entry is skipped and counted.
 - Unique momentum impulse candidates and sweep setup candidates: repeated M15 evaluations are deduplicated by pair, category, direction and the H1 impulse/sweep candle identity. The last observed gate result is reported. Global rejections before an impulse or sweep story exists remain per-bar counts.
