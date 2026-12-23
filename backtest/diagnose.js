@@ -160,9 +160,9 @@ function main() {
   const md = [
     '# Backtest diagnostics', '', `Generated ${report.generated}`, '',
     '## Data quality', ...Object.entries(dataQuality).flatMap(([s, d]) => [`### ${s}`, `- ${d.candles} candles: ${d.from} to ${d.to}`, ...d.warnings.map(w => `- WARNING: ${w}`), ...(d.gaps || []).map(g => `- Gap: ${g.from} to ${g.to} (${g.durationMinutes} min)`)]), '',
-    '## H4 momentum ablation', '', '| Pair and variant | H4 gate | Net ATR | Efficiency | Momentum trades | Win rate | Avg R | Net R | PF | Max DD R | Unique impulse candidates |',
-    '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
-    ...Object.entries(h4Results).map(([k, v]) => `| ${k} | ${v.h4Gate} | ${v.h4NetAtr} | ${v.h4MinEfficiency} | ${v.momentumTrades} | ${v.momentumStats.winRate ?? '—'} | ${v.momentumStats.avgR ?? '—'} | ${v.momentumStats.netR ?? '—'} | ${v.momentumStats.profitFactor ?? '—'} | ${v.momentumStats.maxDrawdownR ?? '—'} | ${v.uniqueMomentumCandidates} |`), '',
+    '## H4 momentum ablation', '', '| Pair and variant | H4 gate | Net ATR | Efficiency | Momentum trades | Win rate | Avg R | Net R | PF | Max DD R | Unique impulse candidates | Unique sweep candidates |',
+    '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ...Object.entries(h4Results).map(([k, v]) => `| ${k} | ${v.h4Gate} | ${v.h4NetAtr} | ${v.h4MinEfficiency} | ${v.momentumTrades} | ${v.momentumStats.winRate ?? '—'} | ${v.momentumStats.avgR ?? '—'} | ${v.momentumStats.netR ?? '—'} | ${v.momentumStats.profitFactor ?? '—'} | ${v.momentumStats.maxDrawdownR ?? '—'} | ${v.uniqueMomentumCandidates} | ${v.uniqueSweepCandidates} |`), '',
     '## Matched-entry exit experiments', ...Object.entries(exitResults).flatMap(([s, v]) => [`### ${s}`, `- Baseline entry cohort: ${v.matchedBaselineEntries}`, ...Object.entries(v.modes).map(([m, x]) => `- ${m}: ${x.trades} trades, skipped for overlap ${x.skippedOverlap}, win rate ${x.stats.winRate ?? '—'}%, avg R ${x.stats.avgR ?? '—'}, net R ${x.stats.netR ?? '—'}, PF ${x.stats.profitFactor ?? '—'}, max DD ${x.stats.maxDrawdownR ?? '—'}R`), `- ${v.note}`]), '',
     '## Interpretation limits', ...report.caveats.map(x => `- ${x}`), '',
   ].join('\n');
