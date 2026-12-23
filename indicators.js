@@ -32,6 +32,7 @@ async function fetchCandles(pair, interval, outputsize) {
   const data = await response.json();
   if (data.status === 'error') throw new Error(data.message);
   return data.values.map(v => ({
+    time: Math.floor(Date.parse(/Z|[+-]\\d\\d:?\\d\\d$/.test(v.datetime) ? v.datetime : `${v.datetime.replace(' ', 'T')}Z`) / 1000),
     open: parseFloat(v.open),
     high: parseFloat(v.high),
     low: parseFloat(v.low),
