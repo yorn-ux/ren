@@ -18,7 +18,8 @@ function parseTime(v) {
 // CSV with a header. Columns (any order, case-insensitive): time|datetime|date, open, high, low, close [, volume].
 // "time" is the candle OPEN time, in UTC. Bid prices (what MT5 exports) are assumed.
 function loadCsv(file) {
-  const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+  const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?
+/).filter(Boolean);
   const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
   const head = lines[0].split(sep).map(x => x.trim().toLowerCase().replace(/[<>"]/g, ''));
   const col = n => head.findIndex(h => h === n || (n === 'time' && ['datetime', 'date', 'timestamp'].includes(h)));
@@ -27,15 +28,19 @@ function loadCsv(file) {
   const out = [], warnings = [];
   let malformed = 0, invalidOhlc = 0, duplicateTimes = 0;
   for (const line of lines.slice(1)) {
-    const p = line.split(sep);\n    let t; try { t = parseTime(p[ix.t]); } catch (e) { malformed++; continue; }\n    const c = { t, open: +p[ix.o], high: +p[ix.h], low: +p[ix.l], close: +p[ix.c], volume: 0 };
+    const p = line.split(sep);
+    let t; try { t = parseTime(p[ix.t]); } catch (e) { malformed++; continue; }
+    const c = { t, open: +p[ix.o], high: +p[ix.h], low: +p[ix.l], close: +p[ix.c], volume: 0 };
     if (![c.open, c.high, c.low, c.close].every(Number.isFinite)) { malformed++; continue; }
     if (c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high)) { invalidOhlc++; continue; }
     out.push(c);
   }
   if (malformed) warnings.push(`${malformed} rows with non-numeric OHLC values were ignored`);
-  if (invalidOhlc) warnings.push(`${invalidOhlc} rows with inconsistent OHLC high/low values were ignored`);\n  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
+  if (invalidOhlc) warnings.push(`${invalidOhlc} rows with inconsistent OHLC high/low values were ignored`);
+  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
   out.sort((a, b) => a.t - b.t);
-  let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });\n  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
+  let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });
+  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
   // Gold and EUR/USD are closed from Friday ~22:00 UTC to Sunday ~22:00 UTC. Some providers still send flat filler candles then; drop them.
   const closed = c => { const d = new Date(c.t * 1000), day = d.getUTCDay(), h = d.getUTCHours(); return day === 6 || (day === 5 && h >= 22) || (day === 0 && h < 22); };
   const before = clean.length; clean = clean.filter(c => !closed(c));
