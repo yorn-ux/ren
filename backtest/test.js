@@ -71,4 +71,18 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   const r = require('./lib').loadCsv(f);
   ok(r.candles.length === 1 && r.warnings.some(w => /duplicate/.test(w)) && r.warnings.some(w => /inconsistent OHLC/.test(w)) && r.warnings.some(w => /non-numeric/.test(w)), 'CSV validation drops duplicate, invalid-range and non-numeric rows', JSON.stringify(r));
 }
+// Trade excursions: ignore the ambiguous fill candle, then record favourable/adverse movement on later bars.
+{ const b = flat(60); b[12] = { ...b[12], low: 98.7, high: 110 }; b[13] = { ...b[13], high: 100.5 }; 
+  const r = run(b, mk('BUY', 99, 97, 108), { maxHoldBars: 1 });
+  ok(r.trades.length === 1 && r.trades[0].mfeR > 0 && r.trades[0].mfeR < 1 && r.trades[0].maeR > 0, 'MFE/MAE excludes favourable spike in ambiguous fill candle', JSON.stringify(r.trades[0]));
+  ok(r.trades[0].riskPrice > 0 && r.trades[0].entrySlippageApplied === COST['XAU/USD'].slippage && r.trades[0].commissionApplied === COST['XAU/USD'].commission, 'trade audit includes risk and applied cost assumptions'); }
+{ const b = flat(80); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 102.5 }; b[16] = { ...b[16], low: 96 };
+  const r = run(b, mk('BUY', 99, 97, 108));
+  ok(r.trades.length === 1 && r.trades[0].reason.startsWith('stop') && r.trades[0].mfeR >= 1.5 && r.trades[0].maeR >= 1, 'MFE/MAE records favourable run then adverse stop', JSON.stringify(r.trades[0])); }
+// Repeated 15m evaluations of one H1 impulse collapse to one latest-known candidate state.
+{ let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, momentumEvents: [
+    { candidateId: 'BUY:fixed-H1-impulse', direction: 'BUY', reason: ++n < 3 ? 'no_pullback' : 'qualified' }
+  ] } });
+  const r = run(flat(40), an);
+  ok(r.momentumCandidates.length === 1 && r.momentumCandidates[0].reason === 'qualified', 'momentum candidate diagnostics deduplicate repeated M15 evaluations', JSON.stringify(r.momentumCandidates)); }
 console.log(`${pass} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0;
