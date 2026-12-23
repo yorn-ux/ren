@@ -84,6 +84,12 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   const r = run(b, mk('BUY', 99, 97, 105), { config: { costs: { 'XAU/USD': { spread: 0.2, slippage: 0.1, commission: 0.5 } } } });
   const x = r.trades[0];
   ok(x && Math.abs(x.r - (x.grossR - 0.5 / x.riskPrice)) < 0.002, 'round-trip commission deducted exactly once from net R', JSON.stringify(x)); }
+// Sweep setups are also deduplicated across repeated M15 evaluations.
+{ let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, setupEvents: [
+    { candidateId: 'continuation:BUY:fixed-sweep', category: 'continuation', direction: 'BUY', reason: ++n < 3 ? 'not_retraced' : 'qualified' }
+  ] } });
+  const r = run(flat(40), an);
+  ok(r.setupCandidates.length === 1 && r.setupCandidates[0].reason === 'qualified', 'sweep setup diagnostics deduplicate repeated M15 evaluations', JSON.stringify(r.setupCandidates)); }
 // Repeated 15m evaluations of one H1 impulse collapse to one latest-known candidate state.
 { let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, momentumEvents: [
     { candidateId: 'BUY:fixed-H1-impulse', direction: 'BUY', reason: ++n < 3 ? 'no_pullback' : 'qualified' }
