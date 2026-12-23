@@ -13,6 +13,7 @@ const KINDS = {
   news: 'High-impact news, 30 minutes before',
   weekend: 'Weekend close reminder',
   summary: 'Daily summary, evening',
+  review: 'A grade is losing after 10 trades',
 };
 // Everything is on unless the user turns it off, except these, which start off.
 const DEFAULT_OFF = new Set(['summary']);
