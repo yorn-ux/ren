@@ -51,10 +51,16 @@ function loadCsv(file) {
   };
   const before = clean.length; clean = clean.filter(c => !closed(c));
   const dropped = before - clean.length;
-  const gaps = clean.filter((c, i) => i && c.t - clean[i - 1].t > M15 * 8 && c.t - clean[i - 1].t < 3 * 86400).length;
+  const gapDetails = [];
+  for (let i = 1; i < clean.length; i++) {
+    const seconds = clean[i].t - clean[i - 1].t;
+    if (seconds > M15 * 8 && seconds < 3 * 86400) gapDetails.push({
+      from: clean[i - 1].t, to: clean[i].t, durationMinutes: Math.round(seconds / 60),
+    });
+  }
   if (dropped) warnings.push(`${dropped} candles inside the weekend closure (Fri 22:00 to Sun 22:00 UTC) were ignored`);
-  if (gaps) warnings.push(`${gaps} gaps longer than 2h inside trading days (missing data?)`);
-  return { candles: clean, warnings };
+  if (gapDetails.length) warnings.push(`${gapDetails.length} gaps longer than 2h inside trading days (missing data?)`);
+  return { candles: clean, warnings, gaps: gapDetails };
 }
 
 // ---- helpers ---------------------------------------------------------------------------------------------
@@ -94,7 +100,7 @@ function replay(opts) {
   const bars = opts.candles;
   const useGuards = opts.guards !== false;
   const trades = [], skipped = { expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
-  const rejections = {}, signalsSeen = {};
+  const rejections = {}, signalsSeen = {}, momentumCandidates = new Map();
   const seenOpp = new Set();
   let pending = null, pos = null;
   const day = { key: null, setups: 0, r: 0 }, streak = { losses: 0, pausedUntil: 0 };
@@ -108,6 +114,25 @@ function replay(opts) {
   };
 
   const ensureDay = key => { if (day.key !== key) { day.key = key; day.setups = 0; day.r = 0; } };
+  // Bar OHLC cannot reveal the order of intrabar extremes. On exit bars, record only the
+  // conservative known exit-side excursion; on ordinary bars, record both high and low.
+  const updateExcursion = (p, b, side = 'both', exitPrice = null) => {
+    const risk = Math.abs(p.fill - p.stop);
+    if (!risk) return;
+    const buy = p.direction === 'BUY';
+    if (side === 'both') {
+      const favourable = buy ? b.high - p.fill : p.fill - (b.low + cost.spread);
+      const adverse = buy ? p.fill - b.low : b.high + cost.spread - p.fill;
+      p.mfePrice = Math.max(p.mfePrice || 0, favourable, 0);
+      p.maePrice = Math.max(p.maePrice || 0, adverse, 0);
+    } else if (exitPrice != null) {
+      const signed = buy ? exitPrice - p.fill : p.fill - exitPrice;
+      if (side === 'favourable') p.mfePrice = Math.max(p.mfePrice || 0, signed, 0);
+      if (side === 'adverse') p.maePrice = Math.max(p.maePrice || 0, -signed, 0);
+    }
+    p.mfeR = p.mfePrice / risk;
+    p.maeR = p.maePrice / risk;
+  };
 
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i], closeT = bar.t + M15;
@@ -118,7 +143,7 @@ function replay(opts) {
       const stopFirst = buy ? bar.low <= pending.stop : bar.high + cost.spread >= pending.stop;
       if (touched && !stopFirst) {
         const fill = buy ? pending.entry + cost.slippage : pending.entry - cost.slippage;
-        pos = { ...pending, fill, openedAt: i, fillT: bar.t };
+        pos = { ...pending, fill, openedAt: i, fillT: bar.t, mfePrice: 0, maePrice: 0, mfeR: 0, maeR: 0 };
         pending = null;
         // same bar as the fill: only the stop is checked (a target touched in the fill bar is ignored: order unknown)
         const stopped = buy ? bar.low <= pos.stop : bar.high + cost.spread >= pos.stop;
@@ -129,17 +154,31 @@ function replay(opts) {
       const buy = pos.direction === 'BUY';
       const slHit = buy ? bar.low <= pos.stop : bar.high + cost.spread >= pos.stop;
       const tpHit = buy ? bar.high >= pos.tp : bar.low + cost.spread <= pos.tp;
-      // If both are touched in one candle and there is no lower-timeframe data, the stop is assumed first (conservative).
-      if (slHit) close(pos.stop + (buy ? -cost.slippage : cost.slippage), tpHit ? 'stop (stop and target in one candle: stop assumed first)' : 'stop', bar);
-      else if (tpHit) close(pos.tp, 'target', bar);
-      else if (i - pos.openedAt >= maxHold) close(buy ? bar.close : bar.close + cost.spread, 'timeout', bar);
+      // If an exit is touched, assume that exit happens before any ambiguous opposite extreme in this bar.
+      if (slHit) {
+        const exit = pos.stop + (buy ? -cost.slippage : cost.slippage);
+        updateExcursion(pos, bar, 'adverse', exit);
+        close(exit, tpHit ? 'stop (stop and target in one candle: stop assumed first)' : 'stop', bar);
+      } else if (tpHit) {
+        updateExcursion(pos, bar, 'favourable', pos.tp);
+        close(pos.tp, 'target', bar);
+      } else if (i - pos.openedAt >= maxHold) {
+        updateExcursion(pos, bar, 'both');
+        close(buy ? bar.close : bar.close + cost.spread, 'timeout', bar);
+      } else updateExcursion(pos, bar, 'both');
     }
     function close(exit, reason, b) {
       const buy = pos.direction === 'BUY';
       const risk = Math.abs(pos.fill - pos.stop);
+      if (reason.startsWith('stop') && i === pos.openedAt) updateExcursion(pos, b, 'adverse', exit);
       const gross = (buy ? exit - pos.fill : pos.fill - exit);
       const r = (gross - cost.commission) / risk;
-      trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, r: Math.round(r * 1000) / 1000, grossR: Math.round((gross / risk) * 1000) / 1000 });
+      const exitSlippageApplied = reason.startsWith('stop') ? cost.slippage : 0;
+      trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, riskPrice: risk,
+        mfeR: Math.round((pos.mfePrice || 0) / risk * 100) / 100, maeR: Math.round((pos.maePrice || 0) / risk * 100) / 100,
+        entrySlippageApplied: cost.slippage, exitSlippageApplied, spreadAssumption: cost.spread,
+        commissionApplied: cost.commission, commissionModel: 'round-trip amount deducted once, in price units',
+        r: Math.round(r * 1000) / 1000, grossR: Math.round((gross / risk) * 1000) / 1000 });
       if (useGuards) { ensureDay(new Date(closeT * 1000).toISOString().slice(0, 10)); day.r += r; if (r < 0) { if (++streak.losses >= 3) { streak.pausedUntil = closeT + 86400; streak.losses = 0; } } else streak.losses = 0; }
       pos = null;
     }
@@ -156,14 +195,20 @@ function replay(opts) {
     if (useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; continue; }
 
     const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
-    const clean = a => a.map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
+    const clean = a => a.map(c => ({ t: c.t, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
     let h1w = clean(h1.slice(-300)), h4w = clean(h4.slice(-200));
     // a completed bucket gets a dummy forming candle after it, so the engine never treats an unfinished candle as closed
     m15w.push(forming(bar));
     if (h1.at(-1).n === 4) h1w.push(forming(h1.at(-1)));
     if (h4.at(-1).n === 16) h4w.push(forming(h4.at(-1)));
     const r = (opts.analyzer || analyze)({ h4: h4w, h1: h1w, m15: m15w }, opts.name || opts.symbol, new Date(closeT * 1000), { config: opts.config, symbol: opts.symbol });
-    for (const [group, counts] of Object.entries(r.diag || {})) for (const [key, n] of Object.entries(counts)) { const kk = group === 'candidates' ? key : `${group}:${key}`; rejections[kk] = (rejections[kk] || 0) + n; }
+    for (const [group, counts] of Object.entries(r.diag || {})) {
+      if (group === 'momentumEvents' || !counts || Array.isArray(counts)) continue;
+      for (const [key, n] of Object.entries(counts)) { const kk = group === 'candidates' ? key : `${group}:${key}`; rejections[kk] = (rejections[kk] || 0) + n; }
+    }
+    for (const event of (r.diag?.momentumEvents || [])) {
+      if (event?.candidateId) momentumCandidates.set(event.candidateId, { ...event, symbol: opts.symbol, lastEvaluatedAt: closeT });
+    }
     if (!r.hasSetup) continue;
     signalsSeen[r.category] = (signalsSeen[r.category] || 0) + 1;
     if (seenOpp.has(r.opportunityId)) { skipped.duplicate++; continue; }
@@ -176,7 +221,7 @@ function replay(opts) {
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
       bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i };
   }
-  return { trades, skipped, rejections, signalsSeen, cost, cfg, openAtEnd: !!(pos || pending) };
+  return { trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
 }
 
 // ---- statistics -------------------------------------------------------------------------------------------
