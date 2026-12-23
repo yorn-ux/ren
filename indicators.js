@@ -27,7 +27,7 @@ async function fetchCandles(pair, interval, outputsize) {
 
   await waitForSlot();
   const apiInterval = { '15m': '15min', '1h': '1h', '4h': '4h' }[interval];
-  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${apiInterval}&outputsize=${outputsize}&apikey=${process.env.TWELVEDATA_API_KEY}`;
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${apiInterval}&outputsize=${outputsize}&timezone=UTC&apikey=${process.env.TWELVEDATA_API_KEY}`;
   const response = await fetch(url);
   const data = await response.json();
   if (data.status === 'error') throw new Error(data.message);
