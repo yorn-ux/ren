@@ -56,7 +56,8 @@ choose settings on one period and confirm on a later period you did not tune on.
 - Net R = (price result - commission) / planned risk. Costs come from `strategyConfig.js` `costs` and are **placeholders**: put your broker's real numbers there.
 - One position per pair, as live. The live two-trades-at-once cap spans both pairs, so it is not simulated (each pair is replayed on its own); combined drawdown can be worse than either pair alone.
 - The live guards (3 setups/day, -2R day, pause after 3 losses) are applied unless `--no-guards`.
-- **Not applied:** the news filter (needs the calendar at that time) and the rollover/Friday clock filter. Results are therefore a little optimistic on those.
+- The clock filter is applied (no new setups during the 12:45 to 2:00 AM Nairobi rollover or from 20:00 Nairobi on Friday; `--no-clock` turns it off). Open trades are closed at the market before the Friday close (from 21:00 UTC), as the live weekend reminder advises; `--hold-weekend` keeps them open.
+- **Not applied:** the news filter (it needs the calendar at that time). Results are therefore a little optimistic on that.
 
 ## 4. Reading the report
 
@@ -66,6 +67,7 @@ choose settings on one period and confirm on a later period you did not tune on.
 - ⚠ **fewer than 30 trades**: noise. Even 30 is thin; 100 or more per group is a better basis. Do not pick a winner among many small groups (with enough groups, one always looks good by luck).
 - **By grade / direction / regime**: trend regime = 4h efficiency over 12 candles (>=0.45 strong, >=0.25 weak, else ranging); volatility regime = 1h ATR against its last 500 values (top quarter high, bottom quarter low). Both use only data available at signal time.
 - **Momentum: sweep present or not**: shows whether momentum trades that also had a sweep behave differently.
+- **How far trades moved**: the report shows how many losing trades first ran 0.5R or 1R in your favour (direction fine, exits are the problem) and how many never moved in favour (entry or direction wrong). `trades.csv` has `mfeR` (best move for you) and `maeR` (worst move against you) for every trade.
 - **Why candidates were rejected**: how often each gate removed a candidate, counted per 15m bar, so the same idea is counted many times. Use it to see which gate does the work, not as a trade count.
 - Engine setups seen vs traded: the difference is orders not filled, duplicates, guards and trades in progress (`skipped` in the report).
 - Costs, data quality (broker vs Twelve Data prices) and the single test period all change the answer. Treat a good result as "worth watching live with small risk", not as proof.

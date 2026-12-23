@@ -5,6 +5,7 @@ const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
 const { dueSoon } = require('./calendar');
+const { clockBlock } = require('./clockFilter');
 const { checkRiskGuards, RULES } = require('./guards');
 
 const STRATEGY = 'playbook-v3';
@@ -19,6 +20,13 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   if (!isMarketOpenFor(symbol)) {
     const message = `${name}'s market is closed right now.`;
     return { hasSetup: false, marketClosed: true, message, text: message };
+  }
+
+  // Clock filter: no new setups during the rollover or late on Friday.
+  const clock = clockBlock(new Date());
+  if (clock) {
+    const message = `No new setups now: ${clock}. I wait until it has passed.`;
+    return { hasSetup: false, message, text: message };
   }
 
   // News filter: no new setups in the 30 minutes before a high-impact USD or EUR event.
