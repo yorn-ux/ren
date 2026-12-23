@@ -4,6 +4,7 @@
 const fs = require('fs');
 const { analyze } = require('../strategies');
 const { resolve, costsFor } = require('../strategyConfig');
+const { clockBlock } = require('../clockFilter');
 
 const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;
 
@@ -79,7 +80,7 @@ function replay(opts) {
   const pendingBars = opts.pendingBars ?? 8, maxHold = opts.maxHoldBars ?? 192, warmup = opts.warmup ?? 1600;
   const bars = opts.candles;
   const useGuards = opts.guards !== false;
-  const trades = [], skipped = { expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
+  const trades = [], skipped = { clock: 0, weekendClosed: 0, expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
   const rejections = {}, signalsSeen = {};
   const seenOpp = new Set();
   let pending = null, pos = null;
@@ -95,6 +96,12 @@ function replay(opts) {
 
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i], closeT = bar.t + M15;
+    const excursion = () => {
+      const buy = pos.direction === 'BUY', risk = Math.abs(pos.fill - pos.stop);
+      pos.mfe = Math.max(pos.mfe || 0, (buy ? bar.high - pos.fill : pos.fill - (bar.low + cost.spread)) / risk);
+      pos.mae = Math.max(pos.mae || 0, (buy ? pos.fill - bar.low : bar.high + cost.spread - pos.fill) / risk);
+    };
+    if (pos && i > pos.openedAt) excursion();                                    // how far it went for and against us, in R
     // --- 1. manage the order / position using THIS bar (it was created at an earlier bar's close)
     if (pending && i > pending.createdAt) {
       const buy = pending.direction === 'BUY';
@@ -103,7 +110,7 @@ function replay(opts) {
       if (touched && !stopFirst) {
         const fill = buy ? pending.entry + cost.slippage : pending.entry - cost.slippage;
         pos = { ...pending, fill, openedAt: i, fillT: bar.t };
-        pending = null;
+        pending = null; excursion();
         // same bar as the fill: only the stop is checked (a target touched in the fill bar is ignored: order unknown)
         const stopped = buy ? bar.low <= pos.stop : bar.high + cost.spread >= pos.stop;
         if (stopped) close(pos.stop + (buy ? -cost.slippage : cost.slippage), 'stop (fill bar)', bar);
@@ -118,12 +125,20 @@ function replay(opts) {
       else if (tpHit) close(pos.tp, 'target', bar);
       else if (i - pos.openedAt >= maxHold) close(buy ? bar.close : bar.close + cost.spread, 'timeout', bar);
     }
+    // Weekend: like the live reminder, a trade is closed before the Friday market close (unless opts.holdWeekend).
+    if (!opts.holdWeekend) {
+      const wk = new Date(closeT * 1000);
+      if (wk.getUTCDay() === 5 && wk.getUTCHours() >= 21) {
+        if (pending) { pending = null; skipped.weekendClosed++; }
+        if (pos && i > pos.openedAt) close(pos.direction === 'BUY' ? bar.close : bar.close + cost.spread, 'weekend close', bar);
+      }
+    }
     function close(exit, reason, b) {
       const buy = pos.direction === 'BUY';
       const risk = Math.abs(pos.fill - pos.stop);
       const gross = (buy ? exit - pos.fill : pos.fill - exit);
       const r = (gross - cost.commission) / risk;
-      trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, r: Math.round(r * 1000) / 1000, grossR: Math.round((gross / risk) * 1000) / 1000 });
+      trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, mfeR: Math.round((pos.mfe || 0) * 100) / 100, maeR: Math.round((pos.mae || 0) * 100) / 100, r: Math.round(r * 1000) / 1000, grossR: Math.round((gross / risk) * 1000) / 1000 });
       if (useGuards) { day.r += r; if (r < 0) { if (++streak.losses >= 3) { streak.pausedUntil = closeT + 86400; streak.losses = 0; } } else streak.losses = 0; }
       pos = null;
     }
@@ -137,6 +152,7 @@ function replay(opts) {
     if (i < warmup || (opts.from && closeT < opts.from) || (opts.to && closeT > opts.to) || pending || pos) { if ((pending || pos) && i >= warmup) skipped.busy++; continue; }
     const k = new Date((closeT) * 1000), dkey = k.toISOString().slice(0, 10);
     if (day.key !== dkey) { day.key = dkey; day.setups = 0; day.r = 0; }
+    if (opts.clock !== false && clockBlock(new Date(closeT * 1000))) { skipped.clock++; continue; }
     if (useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; continue; }
 
     const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));

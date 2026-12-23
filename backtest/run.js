@@ -18,6 +18,7 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--m15') a.m15.push(argv[++i]); else if (k === '--symbol') a.symbol.push(argv[++i]);
     else if (k === '--no-guards') a.guards = false;
+    else if (k === '--hold-weekend') a.holdWeekend = true; else if (k === '--no-clock') a.clock = false;
     else if (k.startsWith('--')) a[k.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[++i];
   }
   return a;
@@ -39,7 +40,7 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, openAtEnd: res.openAtEnd };
     for (const [k, n] of Object.entries(res.rejections)) rejections[`${symbol} ${k}`] = n;
@@ -57,11 +58,15 @@ function main() {
     for (const [name, fn, slot] of [['grade', t => t.grade, 'byCategoryPairGrade'], ['direction', t => t.direction, 'byCategoryPairDirection'], ['trend', t => t.trend, 'byCategoryPairTrend'], ['vol', t => t.vol, 'byCategoryPairVolatility']])
       for (const [g, l] of Object.entries(groupBy(list, fn))) report[slot][`${cp} | ${g}`] = stats(l);
   }
+  const losers = all.filter(t => t.r <= 0), med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  report.excursion = { trades: all.length, losers: losers.length,
+    losersThatReached1RFirst: losers.filter(t => t.mfeR >= 1).length, losersThatReachedHalfR: losers.filter(t => t.mfeR >= 0.5).length, losersNeverMovedInFavour: losers.filter(t => t.mfeR < 0.25).length,
+    medianFavourableR_all: med(all.map(t => t.mfeR)), medianFavourableR_losers: med(losers.map(t => t.mfeR)), stoppedWithin2Bars: all.filter(t => t.bars <= 2 && t.r <= 0).length };
   const mom = all.filter(t => t.category === 'momentum');
   for (const [k, l] of Object.entries(groupBy(mom, t => (t.sweep ? 'sweep also present' : 'no sweep') + ' | ' + t.symbol))) report.momentumWithSweepContext[k] = stats(l);
 
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'r', 'grossR', 'plannedNetRR', 'trend', 'vol', 'sweep', 'others', 'opportunityId'];
+  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'mfeR', 'maeR', 'r', 'grossR', 'plannedNetRR', 'trend', 'vol', 'sweep', 'others', 'opportunityId'];
   fs.writeFileSync(path.join(out, 'trades.csv'), [cols.join(',')].concat(all.map(t => cols.map(c => csvCell(['signalT', 'fillT', 'closedT'].includes(c) ? iso(t[c]) : t[c])).join(','))).join('\n'));
 
   const row = (k, s) => s.trades ? `| ${k} | ${s.trades}${s.smallSample ? ' ⚠' : ''} | ${s.winRate}% | ${s.avgR} | ${s.netR} | ${s.profitFactor ?? '∞'} | ${s.maxDrawdownR} | ${s.longestLosingStreak} |` : `| ${k} | 0 | | | | | | |`;
@@ -74,6 +79,7 @@ function main() {
     ...table('Overall', { all: report.overall }), ...table('By category and pair', report.byCategoryPair), ...table('By category, pair and grade', report.byCategoryPairGrade),
     ...table('By category, pair and direction', report.byCategoryPairDirection), ...table('By category, pair and trend regime', report.byCategoryPairTrend), ...table('By category, pair and volatility regime', report.byCategoryPairVolatility),
     ...table('Momentum: sweep present or not', report.momentumWithSweepContext),
+    '### How far trades moved before closing', '', `- Losing trades: ${report.excursion.losers} of ${report.excursion.trades}. Of those, ${report.excursion.losersThatReached1RFirst} had first moved 1R in your favour, ${report.excursion.losersThatReachedHalfR} had moved 0.5R, and ${report.excursion.losersNeverMovedInFavour} never moved more than 0.25R in your favour.`, `- Stopped out within 2 bars (30 minutes) of filling: ${report.excursion.stoppedWithin2Bars}. Median best move in your favour: ${report.excursion.medianFavourableR_all}R (all trades), ${report.excursion.medianFavourableR_losers}R (losers).`, '- Many losers that first reached 0.5R to 1R suggest the direction is fine and exits or targets are the problem. Losers that never moved in favour suggest the entry or direction is wrong.', '',
     '### Why candidates were rejected (counted once per 15m bar evaluation, so the same idea is counted many times)', '', ...Object.entries(rejections).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, n]) => `- ${k}: ${n}`), '',
   ].join('\n');
   fs.writeFileSync(path.join(out, 'report.md'), md);
