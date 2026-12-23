@@ -18,6 +18,7 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--m15') a.m15.push(argv[++i]); else if (k === '--symbol') a.symbol.push(argv[++i]);
     else if (k === '--no-guards') a.guards = false;
+    else if (k === '--hold-weekend') a.holdWeekend = true; else if (k === '--no-clock') a.clock = false;
     else if (k.startsWith('--')) a[k.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[++i];
   }
   return a;
@@ -39,7 +40,7 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
     allMomentumCandidates.push(...(res.momentumCandidates || []));
@@ -131,7 +132,7 @@ function main() {
     exits: 'BUY stop uses bid low; SELL stop and SELL target checks use ask (bid + spread). Stop exits include slippage; target and timeout exits do not.',
     commission: 'strategyConfig commission is treated as a round-trip price-unit amount and deducted once at close. Spread is applied through bid/ask trigger checks rather than subtracted again as a separate commission.',
     ambiguity: 'If stop and target touch in the same 15m candle, stop is assumed first. Excursion on exit bars excludes the ambiguous opposite extreme.',
-    clockFilters: 'The live news filter and rollover/Friday entry-clock filter are not replayed. Weekend-closure candles are removed, but open positions are not force-closed before the weekend.',
+    clockFilters: 'The live news filter is not replayed. The rollover (12:45-2:00 AM Nairobi) and Friday-from-20:00-Nairobi entry filters are applied (--no-clock turns them off), and open trades are closed at the market from Friday 21:00 UTC (--hold-weekend turns that off).',
   };
 
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));

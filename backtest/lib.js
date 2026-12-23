@@ -4,6 +4,7 @@
 const fs = require('fs');
 const { analyze } = require('../strategies');
 const { resolve, costsFor } = require('../strategyConfig');
+const { clockBlock } = require('../clockFilter');
 
 const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;
 const NY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -108,7 +109,7 @@ function replay(opts) {
   const pendingBars = opts.pendingBars ?? 8, maxHold = opts.maxHoldBars ?? 192, warmup = opts.warmup ?? 1600;
   const bars = opts.candles;
   const useGuards = opts.guards !== false;
-  const trades = [], skipped = { expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
+  const trades = [], skipped = { clock: 0, weekendClosed: 0, expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
   const rejections = {}, signalsSeen = {}, momentumCandidates = new Map(), setupCandidates = new Map();
   const seenOpp = new Set();
   let pending = null, pos = null, nextTradeId = 1;
@@ -176,6 +177,14 @@ function replay(opts) {
         close(buy ? bar.close : bar.close + cost.spread, 'timeout', bar);
       } else updateExcursion(pos, bar, 'both');
     }
+    // Weekend: like the live reminder, a trade is closed before the Friday market close (unless opts.holdWeekend).
+    if (!opts.holdWeekend) {
+      const wk = new Date(closeT * 1000);
+      if (wk.getUTCDay() === 5 && wk.getUTCHours() >= 21) {
+        if (pending) { pending = null; skipped.weekendClosed++; }
+        if (pos && i > pos.openedAt) close(pos.direction === 'BUY' ? bar.close : bar.close + cost.spread, 'weekend close', bar);
+      }
+    }
     function close(exit, reason, b) {
       const buy = pos.direction === 'BUY';
       const risk = Math.abs(pos.fill - pos.stop);
@@ -201,6 +210,7 @@ function replay(opts) {
     if (i < warmup || (opts.from && closeT < opts.from) || (opts.to && closeT > opts.to) || pending || pos) { if ((pending || pos) && i >= warmup) skipped.busy++; continue; }
     const k = new Date((closeT) * 1000), dkey = k.toISOString().slice(0, 10);
     ensureDay(dkey);
+    if (opts.clock !== false && clockBlock(new Date(closeT * 1000))) { skipped.clock++; continue; }
     if (useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; continue; }
 
     const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
