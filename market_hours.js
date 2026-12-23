@@ -8,7 +8,9 @@ const MARKETS = {
 };
 
 // --- helpers ---
-function nowUtc() { return new Date(); }\nfunction utcDay(d = nowUtc()) { return d.getUTCDay(); }\nfunction utcHour(d = nowUtc()) { return d.getUTCHours() + d.getUTCMinutes() / 60; }
+function nowUtc() { return new Date(); }
+function utcDay(d = nowUtc()) { return d.getUTCDay(); }
+function utcHour(d = nowUtc()) { return d.getUTCHours() + d.getUTCMinutes() / 60; }
 
 // --- Crypto: 24/7, always open ---
 function isCryptoOpen() {
