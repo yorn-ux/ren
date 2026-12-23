@@ -60,7 +60,8 @@ async function load() {
 async function getCalendar(nowMs = Date.now()) {
   await load();
   const upcoming = events.find(e => e.impact === 'high' && e.ts >= nowMs - 60000) || null;
-  const fresh = fetchedAt > 0 && nowMs - fetchedAt <= TTL_MS;\n  return { available: fresh, stale: fetchedAt > 0 && !fresh, error: lastError, updatedAt: fetchedAt || null, events, next: upcoming };
+  const fresh = fetchedAt > 0 && nowMs - fetchedAt <= TTL_MS;
+  return { available: fresh, stale: fetchedAt > 0 && !fresh, error: lastError, updatedAt: fetchedAt || null, events, next: upcoming };
 }
 
 // High-impact events starting within the next 30 minutes.
