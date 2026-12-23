@@ -84,7 +84,7 @@ function main() {
     definition: 'Unique H1 impulse candle identity; latest observed gate result across repeated M15 evaluations.',
   };
   const losers = all.filter(t => t.r <= 0);
-  const median = values => { const a = [...values].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+  const median = values => { const a = [...values].sort((x, y) => x - y); if (!a.length) return null; const m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
   report.excursion = {
     trades: all.length, losers: losers.length,
     losersThatReached1R: losers.filter(t => (t.mfeR || 0) >= 1).length,
