@@ -1,5 +1,5 @@
-// market_hours.js
-// All times computed in UTC. Kenya is UTC+3 year-round.
+// Shared market-status API. Forex session boundaries come from marketHours.js so DST is consistent everywhere.
+const { isForexMarketOpen } = require('./marketHours');
 
 const MARKETS = {
   CRYPTO: 'crypto',
@@ -12,13 +12,6 @@ function nowUtc() {
   return new Date();
 }
 
-function utcDay(d = nowUtc()) {
-  return d.getUTCDay(); // 0 = Sunday, 6 = Saturday
-}
-
-function utcHour(d = nowUtc()) {
-  return d.getUTCHours() + d.getUTCMinutes() / 60;
-}
 
 // --- Crypto: 24/7, always open ---
 function isCryptoOpen() {
@@ -26,35 +19,10 @@ function isCryptoOpen() {
 }
 
 // --- Forex: opens Sunday 21:00 UTC, closes Friday 21:00 UTC ---
-function isForexOpen() {
-  const day = utcDay();
-  const hour = utcHour();
-
-  // Saturday: fully closed
-  if (day === 6) {
-    return { open: false, reason: 'Forex closed — weekend (Saturday)' };
-  }
-
-  // Sunday: opens at 21:00 UTC
-  if (day === 0) {
-    if (hour < 21) {
-      return { open: false, reason: 'Forex closed — opens Sunday 21:00 UTC (00:00 EAT Monday)' };
-    }
-    return { open: true, reason: 'Forex open (Sunday session)' };
-  }
-
-  // Friday: closes at 21:00 UTC
-  if (day === 5) {
-    if (hour >= 21) {
-      return { open: false, reason: 'Forex closed — weekend (Friday 21:00 UTC close)' };
-    }
-    return { open: true, reason: 'Forex open (Friday session)' };
-  }
-
-  // Mon-Thu: fully open
-  return { open: true, reason: 'Forex open' };
+function isForexOpen(at = new Date()) {
+  const open = isForexMarketOpen(at);
+  return { open, reason: open ? 'Forex open' : 'Forex closed — weekend session' };
 }
-
 // --- Stocks: rough approximation (US market hours) ---
 // Monday–Friday, 14:30 – 21:00 UTC (roughly NYSE 9:30–16:00 ET, ignoring DST nuance)
 function isStocksOpen() {
