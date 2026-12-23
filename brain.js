@@ -80,16 +80,27 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     ? `Momentum continuation without a sweep: strong 4h trend, 1h impulse broke structure${s.tags.includes('fvg') ? ' leaving a fair value gap' : ''}, controlled pullback into the order block; 15m ${s.tags.includes('bos_15m') ? 'break of structure' : 'rejection'}. Unproven until backtested separately.`
     : `${s.category === 'reversal' ? 'Reversal' : 'Continuation'}: 1h sweep of ${s.liquidity.kind}, displacement, ${s.category === 'reversal' ? 'change of character' : 'break of structure'}, order block${s.tags.includes('fvg') ? ' with a fair value gap' : ''}${s.tags.includes('h4_zone') ? ' at a 4h zone' : ''}; 15m ${s.tags.includes('bos_15m') ? 'break of structure' : 'rejection'} on the retrace.${s.unproven ? ' Reversals are unproven until backtested.' : ''}`;
 
-  await db.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
-    uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode,
-      JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
-        bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
-        invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (${momentum ? 'the structural origin of the move' : 'the order block'})`,
-        pair: symbol, opportunityId: s.opportunityId, target: s.target, netRR: s.netRR, costs: s.costs, score: s.score, scoreParts: s.scoreParts,
-        signals: s.signals, otherSignals: (s.signals && s.signals.others) || [], obBoundary: s.obBoundary,
-        overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
-        summary }));
+  const context = JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
+    bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
+    invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (${momentum ? 'the structural origin of the move' : 'the order block'})`,
+    pair: symbol, opportunityId: s.opportunityId, target: s.target, netRR: s.netRR, costs: s.costs, score: s.score, scoreParts: s.scoreParts,
+    signals: s.signals, otherSignals: (s.signals && s.signals.others) || [], obBoundary: s.obBoundary,
+    overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
+    summary });
+
+  // Reserve a slot and insert the pending setup atomically. The per-user lock serializes
+  // concurrent scans on Postgres; SQLite's IMMEDIATE transaction provides the same guarantee.
+  const reservation = await db.transaction(async tx => {
+    if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
+    const rows = await tx.all("SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
+    if (rows.some(t => t.symbol === symbol)) return { ok: false, message: `A setup on ${name} is already pending or active.` };
+    if (rows.length >= RULES.maxOpenTrades) return { ok: false, message: `The maximum of ${RULES.maxOpenTrades} pending or active trades has been reached.` };
+    await tx.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
+      uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode, context);
+    return { ok: true };
+  });
+  if (!reservation.ok) return { hasSetup: false, duplicateBlocked: true, message: reservation.message, text: reservation.message };
 
   const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.${s.grade === 'C' ? ' Grade C: two confirmations are missing, so this is a low-confidence setup. Smaller risk or skip is reasonable.' : ''}` : 'Nothing missing.';
   const text = [
