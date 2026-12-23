@@ -8,10 +8,29 @@ function listPending(uid, mode) {
 }
 
 async function approveTrade(uid, id) {
-  const trade = await db.get("SELECT * FROM trades WHERE id = ? AND user_id = ? AND status = 'pending_approval'", id, uid);
-  if (!trade) return { success: false, message: `No pending trade found with id ${id}` };
-  await db.run("UPDATE trades SET status = 'open' WHERE id = ?", id);
-  return { success: true, trade };
+  return db.transaction(async tx => {
+    const trade = await tx.get("SELECT * FROM trades WHERE id = ? AND user_id = ? AND status = 'pending_approval'", id, uid);
+    if (!trade) return { success: false, message: `No pending trade found with id ${id}` };
+
+    const active = await tx.all(
+      "SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open') AND id != ?",
+      uid, id
+    );
+    if (active.some(t => t.symbol === trade.symbol)) {
+      return { success: false, message: 'A trade on this pair is already active. Reject or close it before approving this setup.' };
+    }
+    if (active.length >= 2) {
+      return { success: false, message: 'The maximum of 2 active trades has been reached. Close a trade before approving this setup.' };
+    }
+
+    // Conditional transition prevents two requests from approving the same stale pending row.
+    const changed = await tx.run(
+      "UPDATE trades SET status = 'open' WHERE id = ? AND user_id = ? AND status = 'pending_approval'",
+      id, uid
+    );
+    if (!changed.changes) return { success: false, message: 'This setup is no longer pending approval.' };
+    return { success: true, trade: { ...trade, status: 'open' } };
+  });
 }
 
 async function rejectTrade(uid, id) {
