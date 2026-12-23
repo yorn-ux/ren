@@ -1,5 +1,5 @@
 const db = require('./db');
-const { getCandles } = require('./indicators');
+const { getCandles, getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 
 // --- Thresholds — must match strategies.js -------------------------------
