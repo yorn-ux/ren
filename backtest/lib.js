@@ -24,12 +24,17 @@ function loadCsv(file) {
   const col = n => head.findIndex(h => h === n || (n === 'time' && ['datetime', 'date', 'timestamp'].includes(h)));
   const ix = { t: col('time'), o: head.indexOf('open'), h: head.indexOf('high'), l: head.indexOf('low'), c: head.indexOf('close') };
   if (Object.values(ix).some(v => v < 0)) throw new Error(`${file}: need columns time, open, high, low, close (found: ${head.join(', ')})`);
-  const out = [];
+  const out = [], warnings = [];
+  let malformed = 0, invalidOhlc = 0;
   for (const line of lines.slice(1)) {
     const p = line.split(sep);
     const c = { t: parseTime(p[ix.t]), open: +p[ix.o], high: +p[ix.h], low: +p[ix.l], close: +p[ix.c], volume: 0 };
-    if ([c.open, c.high, c.low, c.close].every(Number.isFinite)) out.push(c);
+    if (![c.open, c.high, c.low, c.close].every(Number.isFinite)) { malformed++; continue; }
+    if (c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high)) { invalidOhlc++; continue; }
+    out.push(c);
   }
+  if (malformed) warnings.push(`${malformed} rows with non-numeric OHLC values were ignored`);
+  if (invalidOhlc) warnings.push(`${invalidOhlc} rows with inconsistent OHLC high/low values were ignored`);
   out.sort((a, b) => a.t - b.t);
   let clean = out.filter((c, i) => i === 0 || c.t !== out[i - 1].t);
   // Gold and EUR/USD are closed from Friday ~22:00 UTC to Sunday ~22:00 UTC. Some providers still send flat filler candles then; drop them.
@@ -37,7 +42,6 @@ function loadCsv(file) {
   const before = clean.length; clean = clean.filter(c => !closed(c));
   const dropped = before - clean.length;
   const gaps = clean.filter((c, i) => i && c.t - clean[i - 1].t > M15 * 8 && c.t - clean[i - 1].t < 3 * 86400).length;
-  const warnings = [];
   if (dropped) warnings.push(`${dropped} candles inside the weekend closure (Fri 22:00 to Sun 22:00 UTC) were ignored`);
   if (gaps) warnings.push(`${gaps} gaps longer than 2h inside trading days (missing data?)`);
   return { candles: clean, warnings };
@@ -93,6 +97,8 @@ function replay(opts) {
     else arr.push({ t: key, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0, n: 1 });
   };
 
+  const ensureDay = key => { if (day.key !== key) { day.key = key; day.setups = 0; day.r = 0; } };
+
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i], closeT = bar.t + M15;
     // --- 1. manage the order / position using THIS bar (it was created at an earlier bar's close)
@@ -124,7 +130,7 @@ function replay(opts) {
       const gross = (buy ? exit - pos.fill : pos.fill - exit);
       const r = (gross - cost.commission) / risk;
       trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, r: Math.round(r * 1000) / 1000, grossR: Math.round((gross / risk) * 1000) / 1000 });
-      if (useGuards) { day.r += r; if (r < 0) { if (++streak.losses >= 3) { streak.pausedUntil = closeT + 86400; streak.losses = 0; } } else streak.losses = 0; }
+      if (useGuards) { ensureDay(new Date(closeT * 1000).toISOString().slice(0, 10)); day.r += r; if (r < 0) { if (++streak.losses >= 3) { streak.pausedUntil = closeT + 86400; streak.losses = 0; } } else streak.losses = 0; }
       pos = null;
     }
 
@@ -136,7 +142,7 @@ function replay(opts) {
     // --- 3. look for a setup at this bar's close
     if (i < warmup || (opts.from && closeT < opts.from) || (opts.to && closeT > opts.to) || pending || pos) { if ((pending || pos) && i >= warmup) skipped.busy++; continue; }
     const k = new Date((closeT) * 1000), dkey = k.toISOString().slice(0, 10);
-    if (day.key !== dkey) { day.key = dkey; day.setups = 0; day.r = 0; }
+    ensureDay(dkey);
     if (useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; continue; }
 
     const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
