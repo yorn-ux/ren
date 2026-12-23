@@ -154,7 +154,7 @@ function main() {
     caveats: ['All thresholds are experimental. This is sensitivity analysis, not parameter optimization.',
       'The H4 gate-off variant is a diagnostic ceiling only, not a recommended live setting.',
       'Exit experiments reuse baseline fills. Alternative exits may skip later baseline trades to preserve one active position.',
-      'The news filter is not replayed. Costs must be verified against the actual broker/account.',
+      'The news filter and live rollover/Friday entry-clock filter are not replayed. Weekend candles are removed, but open positions are not force-closed before the weekend. Costs must be verified against the actual broker/account.',
       'Results are descriptive and require out-of-sample validation.'] };
   fs.writeFileSync(path.join(out, 'diagnostics.json'), JSON.stringify(report, null, 2));
   const md = [
