@@ -57,7 +57,7 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
 { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-')), 'w.csv');
   fs.writeFileSync(f, 'time,open,high,low,close\n2026-11-06T21:45:00Z,1,2,0.5,1.5\n2026-11-06T22:00:00Z,1,1,1,1\n2026-11-07T10:00:00Z,1,1,1,1\n2026-11-08T21:45:00Z,1,1,1,1\n2026-11-08T22:00:00Z,1,2,0.5,1.5\n');
   const { loadCsv } = require('./lib'); const r = loadCsv(f);
-  ok(r.candles.length === 2 && r.warnings.some(w => /weekend/.test(w)), 'New York weekend closure candles are dropped', JSON.stringify(r.candles.map(c => c.t))); }
+  ok(r.candles.length === 2 && r.warnings.some(w => /weekend/.test(w)), 'New York weekend closure candles are dropped', JSON.stringify(r.candles.map(c => c.t))); ok(r.gaps.length === 1 && r.gaps[0].durationMinutes > 120, 'intraday gap metadata includes exact interval and duration', JSON.stringify(r.gaps)); }
 // Forex session boundaries follow New York local time across EST/EDT.
 { const { isForexMarketOpen } = require('../marketHours');
   ok(!isForexMarketOpen(new Date('2026-01-04T21:59:00Z')) && isForexMarketOpen(new Date('2026-01-04T22:00:00Z')), 'winter Sunday Forex open is 17:00 EST');
