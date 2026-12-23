@@ -123,6 +123,7 @@ async function logout(req) {
 
 // Changing a password signs out every other device.
 async function changePassword(userId, current, next, keepToken) {
+  if (typeof current !== 'string' || current.length > 128) return { ok: false, error: 'Current password is wrong' };
   const row = await db.get('SELECT * FROM users WHERE id = ?', userId);
   if (!row || !(await checkPassword(String(current || ''), row.password_hash))) return { ok: false, error: 'Current password is wrong' };
   return setPassword(userId, next, keepToken);
