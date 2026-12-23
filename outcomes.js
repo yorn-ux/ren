@@ -9,7 +9,7 @@ const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too l
 // Evaluate OHLC candles opened after the trade was created. A candle that began before
 // approval is excluded because its high/low may have occurred before the position existed.
 function candleOutcome(trade, candles, prefix = '') {
-  const created = Date.parse(String(trade.created_at || '').replace(' ', 'T') + (String(trade.created_at || '').endsWith('Z') ? '' : 'Z'));
+  const startTime = trade.opened_at || trade.created_at;\n  const created = Date.parse(String(startTime || '').replace(' ', 'T') + (String(startTime || '').endsWith('Z') ? '' : 'Z'));
   if (!Number.isFinite(created)) return null;
   for (const candle of candles) {
     if (!Number.isFinite(candle.time) || candle.time * 1000 < created) continue;
