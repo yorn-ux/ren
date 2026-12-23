@@ -1,5 +1,5 @@
 // Approving or rejecting a setup. Every call is limited to the user's own trades.
-const db = require('./db');
+const db = require('./db');\nconst { RULES } = require('./guards');
 
 function listPending(uid, mode) {
   return mode
@@ -13,14 +13,14 @@ async function approveTrade(uid, id) {
     if (!trade) return { success: false, message: `No pending trade found with id ${id}` };
 
     const active = await tx.all(
-      "SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open') AND id != ?",
+      "SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open') AND id != ?",
       uid, id
     );
     if (active.some(t => t.symbol === trade.symbol)) {
       return { success: false, message: 'A trade on this pair is already active. Reject or close it before approving this setup.' };
     }
-    if (active.length >= 2) {
-      return { success: false, message: 'The maximum of 2 active trades has been reached. Close a trade before approving this setup.' };
+    if (active.length >= RULES.maxOpenTrades) {
+      return { success: false, message: `The maximum of ${RULES.maxOpenTrades} pending or active trades has been reached. Reject or close a setup before approving this one.` };
     }
 
     // Conditional transition prevents two requests from approving the same stale pending row.
