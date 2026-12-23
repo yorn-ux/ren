@@ -106,6 +106,30 @@ for (const [name, cfg, group, key] of rejects) {
   console.log(`  (${found.length} overlap charts under the relaxed config)`);
 }
 
+// 4c. Grade C: two soft confirmations missing is allowed (low confidence); with maxMissing 1 the same chart is rejected.
+//     Hard requirements (target, stop, net RR) are unaffected, which section 4 already checks for every accepted setup.
+{ const cs = cases().filter(([n]) => !n.startsWith('momentum'));
+  const c = cs.map(([n, d]) => [n, d, analyze(d, 'Gold', NOW, { symbol: 'XAU/USD' })]).filter(([, , r]) => r.hasSetup && r.grade === 'C');
+  ok(c.length > 0, 'grade C setups exist');
+  for (const [n, d, r] of c) {
+    ok(r.confidence === 40 && r.missing.length === 2, `C ${n}: confidence 40, two items missing`, JSON.stringify(r.missing));
+    const strict = analyze(d, 'Gold', NOW, { symbol: 'XAU/USD', config: { maxMissing: 1 } });
+    ok(!strict.hasSetup || strict.grade !== 'C', `C ${n}: gone when maxMissing is 1`);
+  }
+  console.log(`  (${c.length} grade C setups in the chart set)`);
+}
+
+// 4d. Learning by grade: a suggestion appears only with at least 10 closed trades and a negative average.
+{ const { gradeSuggestions } = require('../gradeReview');
+  const mk = (n, grade, cat, wins) => Array.from({ length: n }, (_, i) => ({ category: cat, grade, r: i < wins ? 2 : -1 }));
+  ok(gradeSuggestions(mk(9, 'C', 'momentum', 0)).length === 0, 'no suggestion before 10 trades');
+  ok(gradeSuggestions(mk(10, 'C', 'momentum', 4)).length === 0, 'no suggestion when the average is positive (4 wins of 10 at 2R)');
+  const s = gradeSuggestions(mk(10, 'C', 'momentum', 2));
+  ok(s.length === 2 && s.some(x => x.group === 'momentum|C') && /maxMissing/.test(s[0].message) && /decision/.test(s[0].message), 'grade C losing after 10 trades gives a suggestion', JSON.stringify(s.map(x => x.group)));
+  ok(gradeSuggestions(mk(12, 'A+', 'continuation', 5)).length === 0, 'profitable A+ gets none');
+  ok(/aPlus|momentumGrade/.test(gradeSuggestions(mk(10, 'A+', 'momentum', 1))[0].message), 'momentum advice names the grade threshold');
+}
+
 // 5. Costs: net RR is lower than gross RR, and an unknown market costs nothing.
 { const c = costsFor(resolve(), 'XAU/USD'); ok(c.roundTrip > 0, 'gold has a cost estimate'); ok(costsFor(resolve(), 'BTC/USD').roundTrip === 0, 'unknown market has no assumed cost'); }
 

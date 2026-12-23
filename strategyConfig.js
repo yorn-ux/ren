@@ -12,7 +12,7 @@ const DEFAULTS = {
   liquidityNearZoneAtr: 1.0,
   maxEntryAtr: 1.0,      // price may be at most this many 15m ATRs from entry
   stopBufferAtr: 0.1,    // room beyond the stop reference (1h ATR)
-  maxRiskAtr1h: 1.5,     // the stop may be at most this many 1h ATRs away
+  maxRiskAtr1h: 2.0,     // the stop may be at most this many 1h ATRs away
   minRR: 2,              // gross reward to risk to the planned take profit; lower is rejected
   rejectionWick: 0.5,    // a rejection candle's wick is at least this share of its range
   swingHtf: 2,           // swing width on 1h and 4h
@@ -23,6 +23,7 @@ const DEFAULTS = {
 
   // ---- target and cost validation (all categories) ----
   requireTarget: true,   // a real opposing liquidity target must exist ahead; no target means no trade
+  maxMissing: 2,         // soft confirmations (FVG, 15m BOS, 4h zone) that may be missing: 0 or 1 gives A+/B as before, 2 gives grade C (low confidence)
   minNetRR: 1.5,         // reward to risk AFTER spread, slippage and commission, at the planned take profit
   // Round-trip trading costs in PRICE units. These are PLACEHOLDERS: replace them with your broker's real
   // spread, commission and slippage before relying on the net numbers.
@@ -38,30 +39,30 @@ const DEFAULTS = {
     // h4EfficiencyWindow candles. 'either' / 'both' combine them. 'off' disables the gate (for ablation tests).
     h4Gate: 'either',
     h4NetWindow: 6,
-    h4NetAtr: 1.0,             // experimental; the first version used 2.0
+    h4NetAtr: 0.75,            // experimental; the first version used 2.0
     h4EfficiencyWindow: 12,
-    h4MinEfficiency: 0.3,
-    opposingZoneAtr: 1.5,      // an unbroken opposing 4h zone this close ahead (in 4h ATR) blocks the trade
+    h4MinEfficiency: 0.25,
+    opposingZoneAtr: 1.0,      // an unbroken opposing 4h zone this close ahead (in 4h ATR) blocks the trade
     opposingZoneIncludeTested: true, // true: tested zones count as barriers too
     recentH1: 20,              // the impulse must be within the last N closed 1h candles
     bosSwing: 'external',      // 'external' = major swing only; 'internal' = any 2-candle swing
     majorSwingWidth: 5,        // candles each side for a major (external) 1h swing
-    minSwingProminenceAtr: 1.5,// a major swing must stand out this far (1h ATR) from the preceding 20 candles
+    minSwingProminenceAtr: 1.0,// a major swing must stand out this far (1h ATR) from the preceding 20 candles
     prominenceLookback: 20,
     atrExcludesImpulse: true,  // ATR for the leg and chop checks is measured on the candles BEFORE the impulse
     impulseLookback: 6,        // the impulse leg starts at the extreme of this many candles before the impulse
-    maxLegAtr: 10,             // impulse leg (start to extreme) in 1h ATR(14) measured before the impulse; null switches it off
+    maxLegAtr: 12,             // impulse leg (start to extreme) in 1h ATR(14) measured before the impulse; null switches it off
     minPullbackCandles: 2,
     minDepth: 0.1,             // pullback shallower than this share of the leg has not really started
     maxDepth: 0.9,            // deeper than this: rejected (the origin is the structural limit anyway)
     shallowDepth: 0.3,         // shallower than this needs a 15m break of structure, not just a rejection
     preferredDepth: [0.38, 0.62], // best score inside this band
     chopWindow: 20,
-    minEfficiency: 0.2,        // trend efficiency of the 20 closes BEFORE the impulse
+    minEfficiency: 0.15,       // trend efficiency of the 20 closes BEFORE the impulse
     stopMode: 'structure',     // 'structure' | 'pullback' | 'ob'
     allowPremium: true,
   },
-  momentumGrade: { aPlus: 80, b: 60 }, // score out of 100
+  momentumGrade: { aPlus: 80, b: 60, c: 50 }, // score out of 100
 };
 
 function merge(base, extra) {

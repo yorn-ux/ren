@@ -359,7 +359,7 @@ function gradeMomentum(story, { bos, rejection, netRR, targetRatio }) {
   const score = Object.values(parts).reduce((a, b) => a + b, 0);
   const label = { h4Context: '4h context and momentum', h1Structure: '1h structure break and displacement', pullback: 'pullback quality', orderBlockFvg: 'order block and fair value gap', m15Confirmation: '15m confirmation', rewardAndRoom: 'reward and room to target' };
   const missing = Object.keys(max).filter(k => parts[k] < max[k]).map(k => `${label[k]} ${parts[k]}/${max[k]}`);
-  return { score, parts, max, missing, grade: score >= g.aPlus ? 'A+' : score >= g.b ? 'B' : null };
+  return { score, parts, max, missing, grade: score >= g.aPlus ? 'A+' : score >= g.b ? 'B' : (g.c != null && score >= g.c ? 'C' : null) };
 }
 
 // Public entry. opts.config overrides thresholds for this call only (the backtester uses it); opts.symbol picks the
@@ -499,8 +499,8 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
         o.category === 'continuation' && !story.h4Zone && 'no 4h zone at the sweep',
         o.category === 'reversal' && 'reversal against the 4h structure (unproven, needs backtesting)',
       ].filter(Boolean);
-      if (missing.length > 1) { reject('too_much_missing', 'missing:' + missing.join(' and ')); continue; }
-      grade = missing.length ? 'B' : 'A+';
+      if (missing.length > SETTINGS.maxMissing) { reject('too_much_missing', 'missing:' + missing.join(' and ')); continue; }
+      grade = missing.length >= 2 ? 'C' : missing.length ? 'B' : 'A+';   // C = two soft items missing: allowed, low confidence
     }
 
     const checklist = [
@@ -525,7 +525,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const target = n => entry + sign * risk * n;
     const unproven = o.category !== 'continuation';
     results.push({
-      hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : 55, missing, checklist,
+      hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : grade === 'C' ? 40 : 55, missing, checklist,
       score, scoreParts,
       entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
       target: { price: targetPoint ? targetPoint.price : null, source: targetPoint ? targetPoint.source : null },
