@@ -10,6 +10,7 @@ function listPending(uid, mode) {
 
 async function approveTrade(uid, id) {
   return db.transaction(async tx => {
+    if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
     const trade = await tx.get("SELECT * FROM trades WHERE id = ? AND user_id = ? AND status = 'pending_approval'", id, uid);
     if (!trade) return { success: false, message: `No pending trade found with id ${id}` };
 
