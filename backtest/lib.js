@@ -37,7 +37,6 @@ function loadCsv(file) {
   }
   if (malformed) warnings.push(`${malformed} rows with non-numeric OHLC values were ignored`);
   if (invalidOhlc) warnings.push(`${invalidOhlc} rows with inconsistent OHLC high/low values were ignored`);
-  if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
   out.sort((a, b) => a.t - b.t);
   let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });
   if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
