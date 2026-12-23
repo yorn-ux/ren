@@ -18,7 +18,7 @@ function parse(trade) {
   const session = hour < 7 ? 'Asia' : hour < 12 ? 'London' : hour < 21 ? 'New York' : 'late';
   let category = 'earlier rules';
   try { const t = JSON.parse(trade.context || '{}').tags || []; category = t.includes('momentum') ? 'momentum' : t.includes('reversal') ? 'reversal' : t.includes('continuation') ? 'continuation' : category; } catch (e) {}
-  return { zone: `${zone} zone ${kind}`, session, grade, category };
+  return { zone: `${zone} zone ${kind}`, session, grade, category, categoryPair: `${category} / ${trade.name}` };
 }
 
 // Win = reward for the ratio, loss = -1R.
@@ -65,6 +65,7 @@ async function reviewPerformance(uid) {
   out.byRatio = group(closed, t => t.ratio);
   out.byGrade = group(closed, t => t.grade);
   out.byCategory = group(closed, t => t.category);
+  out.byCategoryAndPair = group(closed, t => t.categoryPair);
 
   // A finding is only reported where a group is big enough and clearly differs from the rest.
   out.findings = [];

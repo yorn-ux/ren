@@ -1,0 +1,3184 @@
+{
+ "buy": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.7811,
+  "stop": 2002.5281,
+  "tp2": 2021.2871,
+  "ratio": "1:2"
+ },
+ "buy:sell": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2189,
+  "stop": 1997.4719,
+  "tp2": 1978.7129,
+  "ratio": "1:2"
+ },
+ "buy:var0": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var0": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2936,
+  "stop": 1997.5067,
+  "tp2": 1978.8672,
+  "ratio": "1:2"
+ },
+ "buy:var1": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var1": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2205,
+  "stop": 1997.4178,
+  "tp2": 1978.8259,
+  "ratio": "1:2"
+ },
+ "buy:var2": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var2": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.163,
+  "stop": 1997.3271,
+  "tp2": 1978.835,
+  "ratio": "1:2"
+ },
+ "buy:var3": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var3": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var4": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var4": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var5": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2009.0291,
+  "stop": 2002.6186,
+  "tp2": 2021.85,
+  "ratio": "1:2"
+ },
+ "buy:sell:var5": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var6": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var6": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.1264,
+  "stop": 1997.3398,
+  "tp2": 1978.6997,
+  "ratio": "1:2"
+ },
+ "buy:var7": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var7": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:var8": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.78,
+  "stop": 2002.4551,
+  "tp2": 2021.4297,
+  "ratio": "1:2"
+ },
+ "buy:sell:var8": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var9": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var9": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var10": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var10": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var11": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var11": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var12": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.8507,
+  "stop": 2002.6071,
+  "tp2": 2021.3378,
+  "ratio": "1:2"
+ },
+ "buy:sell:var12": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var13": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var13": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var14": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var14": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var15": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in discount. I am waiting fo"
+ },
+ "buy:sell:var15": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "buy:var16": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var16": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var17": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var17": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.063,
+  "stop": 1997.5246,
+  "tp2": 1978.1397,
+  "ratio": "1:2"
+ },
+ "buy:var18": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var18": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1990.9069,
+  "stop": 1997.205,
+  "tp2": 1978.3108,
+  "ratio": "1:2"
+ },
+ "buy:var19": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var19": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "buy:var20": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var20": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2533,
+  "stop": 1997.4735,
+  "tp2": 1978.813,
+  "ratio": "1:2"
+ },
+ "buy:var21": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var21": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:var22": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var22": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1990.8917,
+  "stop": 1997.5554,
+  "tp2": 1977.5642,
+  "ratio": "1:2"
+ },
+ "buy:var23": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var23": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var24": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var24": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2482,
+  "stop": 1997.4004,
+  "tp2": 1978.9437,
+  "ratio": "1:2"
+ },
+ "buy:var25": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var25": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:var26": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var26": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var27": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var27": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in premium. I am waiting for"
+ },
+ "buy:var28": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var28": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2862,
+  "stop": 1997.5381,
+  "tp2": 1978.7824,
+  "ratio": "1:2"
+ },
+ "buy:var29": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.9673,
+  "stop": 2002.5374,
+  "tp2": 2021.827,
+  "ratio": "1:2"
+ },
+ "buy:sell:var29": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var30": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var30": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1990.8948,
+  "stop": 1997.1635,
+  "tp2": 1978.3576,
+  "ratio": "1:2"
+ },
+ "buy:var31": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2009.2059,
+  "stop": 2002.4631,
+  "tp2": 2022.6913,
+  "ratio": "1:2"
+ },
+ "buy:sell:var31": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var32": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var32": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.2217,
+  "stop": 1997.5195,
+  "tp2": 1978.6261,
+  "ratio": "1:2"
+ },
+ "buy:var33": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var33": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var34": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.9679,
+  "stop": 2002.6813,
+  "tp2": 2021.541,
+  "ratio": "1:2"
+ },
+ "buy:sell:var34": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var35": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var35": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "buy:var36": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.7241,
+  "stop": 2002.6203,
+  "tp2": 2020.9318,
+  "ratio": "1:2"
+ },
+ "buy:sell:var36": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.1953,
+  "stop": 1997.5143,
+  "tp2": 1978.5574,
+  "ratio": "1:2"
+ },
+ "buy:var37": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var37": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var38": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var38": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.0519,
+  "stop": 1997.0377,
+  "tp2": 1979.0803,
+  "ratio": "1:2"
+ },
+ "buy:var39": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in discount. I am waiting fo"
+ },
+ "buy:sell:var39": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in premium. I am waiting for"
+ },
+ "buy:var40": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var40": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var41": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.7121,
+  "stop": 2002.6751,
+  "tp2": 2020.7863,
+  "ratio": "1:2"
+ },
+ "buy:sell:var41": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var42": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.7357,
+  "stop": 2002.3621,
+  "tp2": 2021.483,
+  "ratio": "1:2"
+ },
+ "buy:sell:var42": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var43": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var43": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:var44": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var44": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var45": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var45": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var46": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var46": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "buy:var47": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var47": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1990.9942,
+  "stop": 1997.8121,
+  "tp2": 1977.3585,
+  "ratio": "1:2"
+ },
+ "buy:var48": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.8376,
+  "stop": 2002.54,
+  "tp2": 2021.4326,
+  "ratio": "1:2"
+ },
+ "buy:sell:var48": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var49": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var49": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var50": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:sell:var50": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var51": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var51": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var52": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var52": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var53": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.8796,
+  "stop": 2002.4557,
+  "tp2": 2021.7274,
+  "ratio": "1:2"
+ },
+ "buy:sell:var53": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:var54": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.9319,
+  "stop": 2002.302,
+  "tp2": 2022.1917,
+  "ratio": "1:2"
+ },
+ "buy:sell:var54": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var55": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "buy:sell:var55": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var56": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buy:sell:var56": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buy:var57": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var57": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "buy:var58": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2008.9017,
+  "stop": 2002.8769,
+  "tp2": 2020.9515,
+  "ratio": "1:2"
+ },
+ "buy:sell:var58": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "buy:var59": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "buy:sell:var59": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1991.1215,
+  "stop": 1998.1794,
+  "tp2": 1977.0056,
+  "ratio": "1:2"
+ },
+ "buyZone": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7811,
+  "stop": 2002.5281,
+  "tp2": 2021.2871,
+  "ratio": "1:2"
+ },
+ "buyZone:sell": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2189,
+  "stop": 1997.4719,
+  "tp2": 1978.7129,
+  "ratio": "1:2"
+ },
+ "buyZone:var0": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7614,
+  "stop": 2002.4706,
+  "tp2": 2021.3428,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var0": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var1": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var1": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1308,
+  "stop": 1997.3362,
+  "tp2": 1978.72,
+  "ratio": "1:2"
+ },
+ "buyZone:var2": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.3142,
+  "stop": 2002.0923,
+  "tp2": 2014.7581,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var2": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1990.857,
+  "stop": 1997.5537,
+  "tp2": 1977.4636,
+  "ratio": "1:2"
+ },
+ "buyZone:var3": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.2142,
+  "stop": 2002.2775,
+  "tp2": 2023.0875,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var3": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var4": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.6905,
+  "stop": 2002.5286,
+  "tp2": 2021.0141,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var4": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var5": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.9798,
+  "stop": 2002.6601,
+  "tp2": 2021.6192,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var5": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2131,
+  "stop": 1997.6149,
+  "tp2": 1978.4095,
+  "ratio": "1:2"
+ },
+ "buyZone:var6": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "buyZone:sell:var6": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var7": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2009.3507,
+  "stop": 2002.8598,
+  "tp2": 2022.3325,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var7": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var8": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7777,
+  "stop": 2002.4517,
+  "tp2": 2021.4297,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var8": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var9": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8063,
+  "stop": 2002.3975,
+  "tp2": 2021.6239,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var9": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var10": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2009.0157,
+  "stop": 2002.3174,
+  "tp2": 2022.4123,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var10": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var11": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in discount. I am waiting fo"
+ },
+ "buyZone:sell:var11": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.1627,
+  "stop": 1997.8576,
+  "tp2": 1977.773,
+  "ratio": "1:2"
+ },
+ "buyZone:var12": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7432,
+  "stop": 2002.533,
+  "tp2": 2021.1637,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var12": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.3068,
+  "stop": 1997.4224,
+  "tp2": 1979.0756,
+  "ratio": "1:2"
+ },
+ "buyZone:var13": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.6005,
+  "stop": 2002.6019,
+  "tp2": 2020.5978,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var13": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1067,
+  "stop": 1997.5604,
+  "tp2": 1978.1992,
+  "ratio": "1:2"
+ },
+ "buyZone:var14": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var14": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var15": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "buyZone:sell:var15": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var16": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8643,
+  "stop": 2002.5083,
+  "tp2": 2021.5765,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var16": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var17": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7896,
+  "stop": 2002.3727,
+  "tp2": 2021.6236,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var17": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1393,
+  "stop": 1997.2492,
+  "tp2": 1978.9195,
+  "ratio": "1:2"
+ },
+ "buyZone:var18": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var18": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1545,
+  "stop": 1997.8423,
+  "tp2": 1977.7787,
+  "ratio": "1:2"
+ },
+ "buyZone:var19": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2007.1991,
+  "stop": 2002.892,
+  "tp2": 2015.8134,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var19": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.3292,
+  "stop": 1998.12,
+  "tp2": 1977.7477,
+  "ratio": "1:2"
+ },
+ "buyZone:var20": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8696,
+  "stop": 2002.5137,
+  "tp2": 2021.5814,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var20": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2357,
+  "stop": 1997.4324,
+  "tp2": 1978.8423,
+  "ratio": "1:2"
+ },
+ "buyZone:var21": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.5939,
+  "stop": 2002.4255,
+  "tp2": 2020.9305,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var21": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var22": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var22": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1990.928,
+  "stop": 1997.1042,
+  "tp2": 1978.5757,
+  "ratio": "1:2"
+ },
+ "buyZone:var23": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var23": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "buyZone:var24": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var24": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2333,
+  "stop": 1997.5304,
+  "tp2": 1978.639,
+  "ratio": "1:2"
+ },
+ "buyZone:var25": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8334,
+  "stop": 2002.6952,
+  "tp2": 2021.1097,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var25": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.201,
+  "stop": 1997.6619,
+  "tp2": 1978.279,
+  "ratio": "1:2"
+ },
+ "buyZone:var26": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.9192,
+  "stop": 2002.823,
+  "tp2": 2015.1115,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var26": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var27": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.9669,
+  "stop": 2002.8366,
+  "tp2": 2015.2273,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var27": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "buyZone:var28": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var28": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2625,
+  "stop": 1997.4872,
+  "tp2": 1978.8129,
+  "ratio": "1:2"
+ },
+ "buyZone:var29": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var29": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var30": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8787,
+  "stop": 2002.9677,
+  "tp2": 2020.7007,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var30": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var31": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.1093,
+  "stop": 2002.2787,
+  "tp2": 2013.7706,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var31": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var32": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8615,
+  "stop": 2002.4381,
+  "tp2": 2021.7084,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var32": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var33": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.7763,
+  "stop": 2002.6349,
+  "tp2": 2021.0591,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var33": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var34": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2009.1242,
+  "stop": 2002.4183,
+  "tp2": 2022.5362,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var34": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.3917,
+  "stop": 1997.6087,
+  "tp2": 1978.9577,
+  "ratio": "1:2"
+ },
+ "buyZone:var35": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in discount. I am waiting fo"
+ },
+ "buyZone:sell:var35": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1993.2283,
+  "stop": 1998.3739,
+  "tp2": 1982.9373,
+  "ratio": "1:3"
+ },
+ "buyZone:var36": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8071,
+  "stop": 2002.593,
+  "tp2": 2021.2354,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var36": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1779,
+  "stop": 1997.4166,
+  "tp2": 1978.7004,
+  "ratio": "1:2"
+ },
+ "buyZone:var37": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8133,
+  "stop": 2002.58,
+  "tp2": 2021.2798,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var37": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var38": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7071,
+  "stop": 2002.6131,
+  "tp2": 2020.8952,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var38": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var39": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var39": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var40": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var40": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2797,
+  "stop": 1997.5059,
+  "tp2": 1978.8273,
+  "ratio": "1:2"
+ },
+ "buyZone:var41": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var41": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2565,
+  "stop": 1997.4884,
+  "tp2": 1978.7927,
+  "ratio": "1:2"
+ },
+ "buyZone:var42": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var42": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1682,
+  "stop": 1997.3063,
+  "tp2": 1978.8921,
+  "ratio": "1:2"
+ },
+ "buyZone:var43": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.9537,
+  "stop": 2002.4271,
+  "tp2": 2016.0071,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var43": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in premium. I am waiting for"
+ },
+ "buyZone:var44": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var44": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var45": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8332,
+  "stop": 2002.7318,
+  "tp2": 2021.0359,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var45": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2332,
+  "stop": 1997.6404,
+  "tp2": 1978.419,
+  "ratio": "1:2"
+ },
+ "buyZone:var46": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var46": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.1967,
+  "stop": 1997.3216,
+  "tp2": 1978.9468,
+  "ratio": "1:2"
+ },
+ "buyZone:var47": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.9627,
+  "stop": 2001.7379,
+  "tp2": 2023.4121,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var47": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "buyZone:var48": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.8109,
+  "stop": 2002.4761,
+  "tp2": 2021.4806,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var48": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var49": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var49": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2703,
+  "stop": 1997.5382,
+  "tp2": 1978.7344,
+  "ratio": "1:2"
+ },
+ "buyZone:var50": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.7288,
+  "stop": 2002.7813,
+  "tp2": 2014.6239,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var50": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1363,
+  "stop": 1997.0421,
+  "tp2": 1979.3246,
+  "ratio": "1:2"
+ },
+ "buyZone:var51": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var51": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.0849,
+  "stop": 1996.8719,
+  "tp2": 1979.5108,
+  "ratio": "1:2"
+ },
+ "buyZone:var52": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var52": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:var53": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "buyZone:sell:var53": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.2667,
+  "stop": 1997.5523,
+  "tp2": 1978.6953,
+  "ratio": "1:2"
+ },
+ "buyZone:var54": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:sell:var54": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1993.5481,
+  "stop": 1997.3443,
+  "tp2": 1985.9557,
+  "ratio": "1:3"
+ },
+ "buyZone:var55": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.6006,
+  "stop": 2002.5722,
+  "tp2": 2014.6574,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var55": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in premium. I am waiting for"
+ },
+ "buyZone:var56": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.7291,
+  "stop": 2002.6254,
+  "tp2": 2020.9366,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var56": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "buyZone:var57": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2008.6904,
+  "stop": 2002.3276,
+  "tp2": 2021.4159,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var57": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1991.1618,
+  "stop": 1997.6337,
+  "tp2": 1978.2179,
+  "ratio": "1:2"
+ },
+ "buyZone:var58": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 2009.0685,
+  "stop": 2002.8317,
+  "tp2": 2021.5422,
+  "ratio": "1:2"
+ },
+ "buyZone:sell:var58": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 1993.4343,
+  "stop": 1997.8453,
+  "tp2": 1984.6125,
+  "ratio": "1:3"
+ },
+ "buyZone:var59": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "continuation",
+  "grade": "B",
+  "entry": 2006.8919,
+  "stop": 2001.897,
+  "tp2": 2016.8816,
+  "ratio": "1:3"
+ },
+ "buyZone:sell:var59": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.7811,
+  "stop": 2002.5281,
+  "tp2": 2021.2871,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2189,
+  "stop": 1997.4719,
+  "tp2": 1978.7129,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var0": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.7943,
+  "stop": 2002.6099,
+  "tp2": 2021.1631,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var0": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2356,
+  "stop": 1997.5132,
+  "tp2": 1978.6804,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var1": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8309,
+  "stop": 2002.4855,
+  "tp2": 2021.5217,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var1": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var2": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:sell:var2": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.0605,
+  "stop": 1997.8613,
+  "tp2": 1977.4589,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var3": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var3": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var4": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8407,
+  "stop": 2002.5484,
+  "tp2": 2021.4254,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var4": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2157,
+  "stop": 1997.4262,
+  "tp2": 1978.7949,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var5": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.9567,
+  "stop": 2002.5439,
+  "tp2": 2021.7823,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var5": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.069,
+  "stop": 1997.5888,
+  "tp2": 1978.0294,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var6": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var6": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var7": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.363,
+  "stop": 2002.2015,
+  "tp2": 2023.6862,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var7": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "reversalBuy:var8": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8196,
+  "stop": 2002.5145,
+  "tp2": 2021.4299,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var8": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2365,
+  "stop": 1997.5638,
+  "tp2": 1978.5818,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var9": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var9": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var10": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.1127,
+  "stop": 2002.4272,
+  "tp2": 2022.4838,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var10": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "reversalBuy:var11": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "reversalBuy:sell:var11": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var12": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var12": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var13": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var13": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.1276,
+  "stop": 1997.6972,
+  "tp2": 1977.9883,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var14": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var14": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1990.9219,
+  "stop": 1997.4859,
+  "tp2": 1977.7941,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var15": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:sell:var15": {
+  "setup": false,
+  "why": "No setup on Gold. The 4h is ranging and I see no 1h sweep with displac"
+ },
+ "reversalBuy:var16": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var16": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var17": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8071,
+  "stop": 2002.429,
+  "tp2": 2021.5632,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var17": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var18": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var18": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var19": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "reversalBuy:sell:var19": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1990.6103,
+  "stop": 1996.9571,
+  "tp2": 1977.9168,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var20": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8393,
+  "stop": 2002.5139,
+  "tp2": 2021.4901,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var20": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var21": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.845,
+  "stop": 2002.7422,
+  "tp2": 2021.0506,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var21": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var22": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.104,
+  "stop": 2002.1065,
+  "tp2": 2023.099,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var22": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var23": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "reversalBuy:sell:var23": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var24": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.752,
+  "stop": 2002.576,
+  "tp2": 2021.1042,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var24": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2503,
+  "stop": 1997.5598,
+  "tp2": 1978.6314,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var25": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8864,
+  "stop": 2002.7781,
+  "tp2": 2021.1031,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var25": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var26": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.1283,
+  "stop": 2002.4069,
+  "tp2": 2022.5712,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var26": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var27": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var27": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var28": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var28": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var29": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var29": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var30": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var30": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var31": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.1426,
+  "stop": 2002.5942,
+  "tp2": 2022.2393,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var31": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "reversalBuy:var32": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8649,
+  "stop": 2002.4428,
+  "tp2": 2021.7093,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var32": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var33": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var33": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1990.9979,
+  "stop": 1997.2514,
+  "tp2": 1978.4909,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var34": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var34": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.068,
+  "stop": 1997.3929,
+  "tp2": 1978.4181,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var35": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.2993,
+  "stop": 2001.9585,
+  "tp2": 2023.9808,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var35": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var36": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.8576,
+  "stop": 2002.5903,
+  "tp2": 2021.392,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var36": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2368,
+  "stop": 1997.42,
+  "tp2": 1978.8705,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var37": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var37": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.0606,
+  "stop": 1997.358,
+  "tp2": 1978.4658,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var38": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var38": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var39": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "reversalBuy:sell:var39": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var40": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var40": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var41": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var41": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var42": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var42": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "continuation",
+  "grade": "A+",
+  "entry": 1990.9384,
+  "stop": 1997.7921,
+  "tp2": 1977.2312,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var43": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var43": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var44": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var44": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.2537,
+  "stop": 1997.4282,
+  "tp2": 1978.9046,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var45": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.9115,
+  "stop": 2002.561,
+  "tp2": 2021.6125,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var45": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var46": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2009.1156,
+  "stop": 2002.0553,
+  "tp2": 2023.2363,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var46": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var47": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but the next liquidity is below the "
+ },
+ "reversalBuy:sell:var47": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.0009,
+  "stop": 1997.778,
+  "tp2": 1977.4467,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var48": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var48": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var49": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var49": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.0611,
+  "stop": 1997.3019,
+  "tp2": 1978.5797,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var50": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.9708,
+  "stop": 2002.8115,
+  "tp2": 2021.2893,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var50": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var51": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var51": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var52": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:sell:var52": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var53": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var53": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "reversalBuy:var54": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 2008.6682,
+  "stop": 2002.7851,
+  "tp2": 2020.4342,
+  "ratio": "1:2"
+ },
+ "reversalBuy:sell:var54": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1990.8318,
+  "stop": 1997.1569,
+  "tp2": 1978.1816,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var55": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var55": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var56": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var56": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:var57": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var57": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1991.079,
+  "stop": 1997.6608,
+  "tp2": 1977.9152,
+  "ratio": "1:2"
+ },
+ "reversalBuy:var58": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var58": {
+  "setup": false,
+  "why": "No setup on Gold. Too much is missing: no 15m break of structure (reje"
+ },
+ "reversalBuy:var59": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "reversalBuy:sell:var59": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "reversal",
+  "grade": "B",
+  "entry": 1990.7105,
+  "stop": 1997.023,
+  "tp2": 1978.0855,
+  "ratio": "1:2"
+ },
+ "momentum": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.1377,
+  "stop": 2065.892,
+  "tp2": 2072.6291,
+  "ratio": "1:3"
+ },
+ "momentum:sell": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8623,
+  "stop": 1934.108,
+  "tp2": 1927.3709,
+  "ratio": "1:3"
+ },
+ "momentum:var0": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.1913,
+  "stop": 2065.8265,
+  "tp2": 2072.921,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var0": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.7859,
+  "stop": 1934.0206,
+  "tp2": 1927.3166,
+  "ratio": "1:3"
+ },
+ "momentum:var1": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var1": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var2": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.4103,
+  "stop": 2066.0685,
+  "tp2": 2073.094,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var2": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.3639,
+  "stop": 1934.4524,
+  "tp2": 1925.187,
+  "ratio": "1:3"
+ },
+ "momentum:var3": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "momentum:sell:var3": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var4": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.041,
+  "stop": 2065.9832,
+  "tp2": 2072.1566,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var4": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var5": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var5": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1932.0394,
+  "stop": 1934.2286,
+  "tp2": 1927.661,
+  "ratio": "1:3"
+ },
+ "momentum:var6": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2402,
+  "stop": 2066.2846,
+  "tp2": 2072.1515,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var6": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var7": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.5258,
+  "stop": 2065.3091,
+  "tp2": 2074.9592,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var7": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var8": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2227,
+  "stop": 2065.8147,
+  "tp2": 2073.0386,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var8": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var9": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var9": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.9949,
+  "stop": 1934.0684,
+  "tp2": 1927.848,
+  "ratio": "1:3"
+ },
+ "momentum:var10": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2886,
+  "stop": 2065.9745,
+  "tp2": 2072.9167,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var10": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var11": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.8258,
+  "stop": 2065.482,
+  "tp2": 2075.5134,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var11": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.6084,
+  "stop": 1934.5395,
+  "tp2": 1925.7464,
+  "ratio": "1:3"
+ },
+ "momentum:var12": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var12": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var13": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var13": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.97,
+  "stop": 1934.1847,
+  "tp2": 1927.5405,
+  "ratio": "1:3"
+ },
+ "momentum:var14": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2666,
+  "stop": 2065.7686,
+  "tp2": 2073.2627,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var14": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.5122,
+  "stop": 1934.5577,
+  "tp2": 1925.4213,
+  "ratio": "1:3"
+ },
+ "momentum:var15": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.7361,
+  "stop": 2065.8266,
+  "tp2": 2074.555,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var15": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "momentum:var16": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0464,
+  "stop": 2065.8892,
+  "tp2": 2072.361,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var16": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8049,
+  "stop": 1934.1653,
+  "tp2": 1927.0842,
+  "ratio": "1:3"
+ },
+ "momentum:var17": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var17": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var18": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "momentum:sell:var18": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.4967,
+  "stop": 1933.6483,
+  "tp2": 1927.1936,
+  "ratio": "1:3"
+ },
+ "momentum:var19": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2067.4752,
+  "stop": 2066.5089,
+  "tp2": 2069.4078,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var19": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var20": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var20": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var21": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var21": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1932.0081,
+  "stop": 1934.1,
+  "tp2": 1927.8243,
+  "ratio": "1:3"
+ },
+ "momentum:var22": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.3124,
+  "stop": 2066.1242,
+  "tp2": 2072.6888,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var22": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var23": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.7392,
+  "stop": 2065.4741,
+  "tp2": 2075.2695,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var23": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var24": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var24": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var25": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0283,
+  "stop": 2065.9648,
+  "tp2": 2072.1553,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var25": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.6164,
+  "stop": 1933.993,
+  "tp2": 1926.8632,
+  "ratio": "1:3"
+ },
+ "momentum:var26": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.5399,
+  "stop": 2065.4582,
+  "tp2": 2074.7032,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var26": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var27": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "momentum:sell:var27": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bearish, price is in discount. I am waiting fo"
+ },
+ "momentum:var28": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var28": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8788,
+  "stop": 1934.112,
+  "tp2": 1927.4125,
+  "ratio": "1:3"
+ },
+ "momentum:var29": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.1207,
+  "stop": 2065.8095,
+  "tp2": 2072.7431,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var29": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.6314,
+  "stop": 1934.2698,
+  "tp2": 1926.3547,
+  "ratio": "1:3"
+ },
+ "momentum:var30": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.3687,
+  "stop": 2065.5697,
+  "tp2": 2073.9668,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var30": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var31": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2069.0691,
+  "stop": 2066.5052,
+  "tp2": 2074.1969,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var31": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.2334,
+  "stop": 1934.5985,
+  "tp2": 1924.5032,
+  "ratio": "1:3"
+ },
+ "momentum:var32": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.1068,
+  "stop": 2065.823,
+  "tp2": 2072.6745,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var32": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.9097,
+  "stop": 1934.0407,
+  "tp2": 1927.6478,
+  "ratio": "1:3"
+ },
+ "momentum:var33": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var33": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.6209,
+  "stop": 1934.1233,
+  "tp2": 1926.6162,
+  "ratio": "1:3"
+ },
+ "momentum:var34": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var34": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.763,
+  "stop": 1934.6109,
+  "tp2": 1926.0674,
+  "ratio": "1:3"
+ },
+ "momentum:var35": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var35": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var36": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.136,
+  "stop": 2065.8741,
+  "tp2": 2072.6597,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var36": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8985,
+  "stop": 1934.0482,
+  "tp2": 1927.5991,
+  "ratio": "1:3"
+ },
+ "momentum:var37": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var37": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var38": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0956,
+  "stop": 2065.8904,
+  "tp2": 2072.5061,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var38": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.4821,
+  "stop": 1934.5228,
+  "tp2": 1925.4006,
+  "ratio": "1:3"
+ },
+ "momentum:var39": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var39": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var40": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0629,
+  "stop": 2065.8331,
+  "tp2": 2072.5226,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var40": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var41": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2067.9219,
+  "stop": 2066.022,
+  "tp2": 2071.7216,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var41": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.7299,
+  "stop": 1934.1427,
+  "tp2": 1926.9042,
+  "ratio": "1:3"
+ },
+ "momentum:var42": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var42": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var43": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.8746,
+  "stop": 2065.1012,
+  "tp2": 2076.4213,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var43": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.293,
+  "stop": 1934.5641,
+  "tp2": 1924.7509,
+  "ratio": "1:3"
+ },
+ "momentum:var44": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.1897,
+  "stop": 2065.8489,
+  "tp2": 2072.8713,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var44": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8787,
+  "stop": 1934.043,
+  "tp2": 1927.5502,
+  "ratio": "1:3"
+ },
+ "momentum:var45": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0164,
+  "stop": 2065.8888,
+  "tp2": 2072.2715,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var45": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var46": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0801,
+  "stop": 2065.3938,
+  "tp2": 2073.4529,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var46": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var47": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var47": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.8384,
+  "stop": 1933.8861,
+  "tp2": 1927.7431,
+  "ratio": "1:3"
+ },
+ "momentum:var48": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var48": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var49": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var49": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.9131,
+  "stop": 1934.2288,
+  "tp2": 1927.2817,
+  "ratio": "1:3"
+ },
+ "momentum:var50": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2559,
+  "stop": 2065.3933,
+  "tp2": 2073.9811,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var50": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var51": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.687,
+  "stop": 2066.2016,
+  "tp2": 2073.6578,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var51": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1930.9944,
+  "stop": 1934.9702,
+  "tp2": 1923.0429,
+  "ratio": "1:3"
+ },
+ "momentum:var52": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "momentum:sell:var52": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.9531,
+  "stop": 1934.0898,
+  "tp2": 1927.6797,
+  "ratio": "1:3"
+ },
+ "momentum:var53": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var53": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.6652,
+  "stop": 1933.8708,
+  "tp2": 1927.254,
+  "ratio": "1:3"
+ },
+ "momentum:var54": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var54": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var55": {
+  "setup": false,
+  "why": "No setup on Gold. A setup formed, but price has already moved too far "
+ },
+ "momentum:sell:var55": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var56": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.2314,
+  "stop": 2065.8603,
+  "tp2": 2072.9735,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var56": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var57": {
+  "setup": true,
+  "direction": "BUY",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 2068.0104,
+  "stop": 2065.6962,
+  "tp2": 2072.6389,
+  "ratio": "1:3"
+ },
+ "momentum:sell:var57": {
+  "setup": true,
+  "direction": "SELL",
+  "category": "momentum",
+  "grade": "B",
+  "entry": 1931.9604,
+  "stop": 1933.9725,
+  "tp2": 1927.9364,
+  "ratio": "1:3"
+ },
+ "momentum:var58": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:sell:var58": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ },
+ "momentum:var59": {
+  "setup": false,
+  "why": "No setup on Gold. 4h is bullish, price is in premium. I am waiting for"
+ },
+ "momentum:sell:var59": {
+  "setup": false,
+  "why": "No setup on Gold. The 1h setup is there, but price has not retraced in"
+ }
+}
