@@ -18,6 +18,7 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--m15') a.m15.push(argv[++i]); else if (k === '--symbol') a.symbol.push(argv[++i]);
     else if (k === '--no-guards') a.guards = false;
+    else if (k === '--hold-weekend') a.holdWeekend = true; else if (k === '--no-clock') a.clock = false;
     else if (k.startsWith('--')) a[k.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[++i];
   }
   return a;
@@ -39,7 +40,7 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
     allMomentumCandidates.push(...(res.momentumCandidates || []));

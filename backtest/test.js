@@ -51,6 +51,18 @@ const run = (bars, analyzer, extra = {}) => replay({ candles: bars, symbol: 'XAU
   replay({ candles: candles.slice(0, cut), symbol: 'XAU/USD', config: cfg, guards: false, analyzer: rec(B) });
   let same = 0, diff = 0; for (const [t, v] of B) { if (A.get(t) === v) same++; else if (A.has(t)) diff++; }
   ok(same > 1000 && diff === 0, `engine output at every bar is identical with and without later candles (${same} bars compared)`, diff); }
+// Excursion: a trade that first runs +1.5R and then stops out is recorded with mfeR >= 1.5.
+{ const b = flat(80); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 102.5 }; b[16] = { ...b[16], low: 96 }; const r = run(b, mk('BUY', 99, 97, 108));
+  ok(r.trades.length === 1 && r.trades[0].reason.startsWith('stop') && r.trades[0].mfeR >= 1.5 && r.trades[0].maeR >= 1, 'excursion recorded for a trade that ran then reversed', JSON.stringify(r.trades[0])); }
+// Weekend: an open trade is closed before the Friday close; --hold-weekend keeps it.
+{ const fri = Date.UTC(2025, 0, 10, 18, 0) / 1000; const b = Array.from({ length: 40 }, (_, i) => ({ t: fri + i * 900, open: 100, high: 100.05, low: 99.95, close: 100, volume: 0 }));
+  b[1] = { ...b[1], low: 98.7 };
+  const on = run(b, mk('BUY', 99, 90, 120), { warmup: 0, clock: false }), off = run(b, mk('BUY', 99, 90, 120), { warmup: 0, clock: false, holdWeekend: true });
+  ok(on.trades.length === 1 && on.trades[0].reason === 'weekend close', 'trade closed before the Friday close', JSON.stringify(on.trades[0])); ok(off.trades.length === 0, 'hold-weekend keeps the trade open'); }
+// Clock filter: no setups in the rollover or late Friday (Nairobi time).
+{ const { clockBlock } = require('../clockFilter');
+  ok(clockBlock(new Date('2025-01-07T21:50:00Z')) && clockBlock(new Date('2025-01-07T22:59:00Z')) && !clockBlock(new Date('2025-01-07T23:00:00Z')) && !clockBlock(new Date('2025-01-07T21:30:00Z')), 'rollover 12:45 to 2:00 AM Nairobi blocked');
+  ok(clockBlock(new Date('2025-01-10T17:00:00Z')) && !clockBlock(new Date('2025-01-10T16:59:00Z')) && !clockBlock(new Date('2025-01-09T18:00:00Z')), 'Friday from 20:00 Nairobi blocked'); }
 // Statistics.
 { const s = stats([{ r: 2 }, { r: -1 }, { r: -1 }, { r: 2 }]); ok(s.trades === 4 && s.winRate === 50 && s.avgR === 0.5 && s.profitFactor === 2 && s.maxDrawdownR === 2 && s.longestLosingStreak === 2 && s.smallSample, 'stats', JSON.stringify(s)); }
 ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('2025.01.06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('1736151300') === 1736151300 && parseTime('1736151300000') === 1736151300, 'time formats');
