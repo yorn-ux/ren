@@ -72,7 +72,7 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   ok(r.candles.length === 1 && r.warnings.some(w => /duplicate/.test(w)) && r.warnings.some(w => /inconsistent OHLC/.test(w)) && r.warnings.some(w => /non-numeric/.test(w)), 'CSV validation drops duplicate, invalid-range and non-numeric rows', JSON.stringify(r));
 }
 // Trade excursions: ignore the ambiguous fill candle, then record favourable/adverse movement on later bars.
-{ const b = flat(60); b[12] = { ...b[12], low: 98.7, high: 110 }; b[13] = { ...b[13], high: 100.5 }; 
+{ const b = flat(60); b[12] = { ...b[12], low: 98.7, high: 110 }; b[13] = { ...b[13], high: 100.5, low: 98.8 }; 
   const r = run(b, mk('BUY', 99, 97, 108), { maxHoldBars: 1 });
   ok(r.trades.length === 1 && r.trades[0].mfeR > 0 && r.trades[0].mfeR < 1 && r.trades[0].maeR > 0, 'MFE/MAE excludes favourable spike in ambiguous fill candle', JSON.stringify(r.trades[0]));
   ok(r.trades[0].riskPrice > 0 && r.trades[0].entrySlippageApplied === COST['XAU/USD'].slippage && r.trades[0].commissionApplied === COST['XAU/USD'].commission, 'trade audit includes risk and applied cost assumptions'); }
