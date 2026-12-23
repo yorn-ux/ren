@@ -31,9 +31,16 @@ function loadCsv(file) {
     if ([c.open, c.high, c.low, c.close].every(Number.isFinite)) out.push(c);
   }
   out.sort((a, b) => a.t - b.t);
-  const clean = out.filter((c, i) => i === 0 || c.t !== out[i - 1].t);
+  let clean = out.filter((c, i) => i === 0 || c.t !== out[i - 1].t);
+  // Gold and EUR/USD are closed from Friday ~22:00 UTC to Sunday ~22:00 UTC. Some providers still send flat filler candles then; drop them.
+  const closed = c => { const d = new Date(c.t * 1000), day = d.getUTCDay(), h = d.getUTCHours(); return day === 6 || (day === 5 && h >= 22) || (day === 0 && h < 22); };
+  const before = clean.length; clean = clean.filter(c => !closed(c));
+  const dropped = before - clean.length;
   const gaps = clean.filter((c, i) => i && c.t - clean[i - 1].t > M15 * 8 && c.t - clean[i - 1].t < 3 * 86400).length;
-  return { candles: clean, warnings: gaps ? [`${gaps} gaps longer than 2h inside trading days (missing data?)`] : [] };
+  const warnings = [];
+  if (dropped) warnings.push(`${dropped} candles inside the weekend closure (Fri 22:00 to Sun 22:00 UTC) were ignored`);
+  if (gaps) warnings.push(`${gaps} gaps longer than 2h inside trading days (missing data?)`);
+  return { candles: clean, warnings };
 }
 
 // ---- helpers ---------------------------------------------------------------------------------------------
