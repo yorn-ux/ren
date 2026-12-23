@@ -62,7 +62,8 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   }
 
   // At most RULES.maxOpenTrades live trades at once, and never two on the same pair (that would be a hedge).
-  // Pending approvals reserve capacity too, so parallel scans cannot queue more trades than the live limit.\n  const liveRows = await db.all("SELECT symbol, name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
+  // Pending approvals reserve capacity too, so parallel scans cannot queue more trades than the live limit.
+  const liveRows = await db.all("SELECT symbol, name, direction, status FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
   const sameSymbol = liveRows.find(t => t.symbol === symbol);
   if (sameSymbol || liveRows.length >= RULES.maxOpenTrades) {
     const message = sameSymbol
