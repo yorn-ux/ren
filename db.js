@@ -83,7 +83,7 @@ if (isPg) {
   engine = {
     ...wrap(),
     async transaction(fn) {
-      raw.exec('BEGIN');
+      raw.exec('BEGIN IMMEDIATE');
       try { const out = await fn(wrap()); raw.exec('COMMIT'); return out; }
       catch (err) { raw.exec('ROLLBACK'); throw err; }
     },
