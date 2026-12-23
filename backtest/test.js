@@ -79,6 +79,11 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
 { const b = flat(80); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 102.5 }; b[16] = { ...b[16], low: 96 };
   const r = run(b, mk('BUY', 99, 97, 108));
   ok(r.trades.length === 1 && r.trades[0].reason.startsWith('stop') && r.trades[0].mfeR >= 1.5 && r.trades[0].maeR >= 1, 'MFE/MAE records favourable run then adverse stop', JSON.stringify(r.trades[0])); }
+// Commission is a single round-trip price-unit deduction; spread/side checks and slippage are handled separately.
+{ const b = flat(60); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 105.5 };
+  const r = run(b, mk('BUY', 99, 97, 105), { config: { costs: { 'XAU/USD': { spread: 0.2, slippage: 0.1, commission: 0.5 } } } });
+  const x = r.trades[0];
+  ok(x && Math.abs(x.r - (x.grossR - 0.5 / x.riskPrice)) < 0.002, 'round-trip commission deducted exactly once from net R', JSON.stringify(x)); }
 // Repeated 15m evaluations of one H1 impulse collapse to one latest-known candidate state.
 { let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, momentumEvents: [
     { candidateId: 'BUY:fixed-H1-impulse', direction: 'BUY', reason: ++n < 3 ? 'no_pullback' : 'qualified' }
