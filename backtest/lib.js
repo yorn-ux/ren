@@ -40,8 +40,15 @@ function loadCsv(file) {
   out.sort((a, b) => a.t - b.t);
   let clean = out.filter((c, i) => { if (i && c.t === out[i - 1].t) { duplicateTimes++; return false; } return true; });
   if (duplicateTimes) warnings.push(`${duplicateTimes} duplicate candle timestamps were dropped (first row kept)`);
-  // Gold and EUR/USD are closed from Friday ~22:00 UTC to Sunday ~22:00 UTC. Some providers still send flat filler candles then; drop them.
-  const closed = c => { const d = new Date(c.t * 1000), day = d.getUTCDay(), h = d.getUTCHours(); return day === 6 || (day === 5 && h >= 22) || (day === 0 && h < 22); };
+  // Forex closes/opens at 17:00 New York time; Intl handles EST/EDT daylight saving changes.
+  // Some providers send flat filler candles during the weekend closure, so drop them.
+  const closed = c => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(c.t * 1000));
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    const day = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[p.weekday];
+    const minute = Number(p.hour) * 60 + Number(p.minute);
+    return day === 6 || (day === 0 && minute < 17 * 60) || (day === 5 && minute >= 17 * 60);
+  };
   const before = clean.length; clean = clean.filter(c => !closed(c));
   const dropped = before - clean.length;
   const gaps = clean.filter((c, i) => i && c.t - clean[i - 1].t > M15 * 8 && c.t - clean[i - 1].t < 3 * 86400).length;
