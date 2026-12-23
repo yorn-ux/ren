@@ -42,7 +42,7 @@ function validate({ username, name, password }) {
 }
 
 // The first account is the admin. After that only an admin adds users, up to MAX_USERS.
-async function createUser({ username, name, password }, role = 'user') {
+async function createUser({ username, name, password }, role = 'user', firstOnly = false) {
   const problem = validate({ username, name, password });
   if (problem) return { ok: false, error: problem };
   const passwordHash = await hashPassword(password);
@@ -50,6 +50,7 @@ async function createUser({ username, name, password }, role = 'user') {
     // Serialize account creation across Postgres processes; SQLite uses BEGIN IMMEDIATE.
     if (db.isPg) await tx.get("SELECT pg_advisory_xact_lock(72419031)");
     const count = (await tx.get('SELECT COUNT(*) AS n FROM users')).n;
+    if (firstOnly && count > 0) return { ok: false, error: 'Ren is already set up. Sign in.' };
     if (count >= MAX_USERS) return { ok: false, error: `Ren is limited to ${MAX_USERS} users` };
     if (await tx.get('SELECT 1 FROM users WHERE username = ?', String(username).toLowerCase())) return { ok: false, error: 'That username is taken' };
     const id = await tx.insert('INSERT INTO users (username, name, password_hash, role) VALUES (?, ?, ?, ?)',
@@ -76,6 +77,7 @@ async function login(username, password, ip = '') {
   const good = valid && row;
   if (!good) {
     const f = failures.get(key) || { count: 0 };
+    if (failures.size >= 10000 && !failures.has(key)) failures.delete(failures.keys().next().value);
     failures.set(key, { count: f.count + 1, last: Date.now() });
     return { ok: false, error: 'Wrong username or password' };
   }
