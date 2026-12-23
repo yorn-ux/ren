@@ -1,5 +1,6 @@
 // Approving or rejecting a setup. Every call is limited to the user's own trades.
-const db = require('./db');\nconst { RULES } = require('./guards');
+const db = require('./db');
+const { RULES } = require('./guards');
 
 function listPending(uid, mode) {
   return mode
