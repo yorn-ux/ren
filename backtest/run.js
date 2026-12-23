@@ -100,7 +100,7 @@ function main() {
     id: t.id, symbol: t.symbol, category: t.category, direction: t.direction, grade: t.grade, score: t.score,
     signalT: t.signalT, fillT: t.fillT, closedT: t.closedT, entry: t.entry, fill: t.fill, stop: t.stop, tp: t.tp,
     exit: t.exit, exitReason: t.reason, riskPrice: t.riskPrice, grossR: t.grossR, netR: t.r,
-    mfeR: t.mfeR, maeR: t.maeR, barsHeld: t.bars, trend: t.trend, volatility: t.vol, sweep: t.sweep,
+    mfeR: t.mfeR, maeR: t.maeR, mfePrice: t.mfePrice, maePrice: t.maePrice, plannedNetRR: t.plannedNetRR, ratio: t.ratio, barsHeld: t.bars, trend: t.trend, volatility: t.vol, sweep: t.sweep,
     entrySlippageApplied: t.entrySlippageApplied, exitSlippageApplied: t.exitSlippageApplied,
     spreadAssumption: t.spreadAssumption, commissionApplied: t.commissionApplied,
   }));
@@ -108,12 +108,12 @@ function main() {
     inputQuotes: 'Bid OHLC candles.',
     entry: 'BUY limit touch uses bid low + spread; SELL limit touch uses bid high. Entry slippage is applied to the fill.',
     exits: 'BUY stop uses bid low; SELL stop and SELL target checks use ask (bid + spread). Stop exits include slippage; target and timeout exits do not.',
-    commission: 'strategyConfig commission is treated as a round-trip price-unit amount and deducted once at close.',
+    commission: 'strategyConfig commission is treated as a round-trip price-unit amount and deducted once at close. Spread is applied through bid/ask trigger checks rather than subtracted again as a separate commission.',
     ambiguity: 'If stop and target touch in the same 15m candle, stop is assumed first. Excursion on exit bars excludes the ambiguous opposite extreme.',
   };
 
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'riskPrice', 'mfeR', 'maeR', 'r', 'grossR', 'plannedNetRR', 'entrySlippageApplied', 'exitSlippageApplied', 'spreadAssumption', 'commissionApplied', 'trend', 'vol', 'sweep', 'others', 'opportunityId'];
+  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'riskPrice', 'mfeR', 'maeR', 'mfePrice', 'maePrice', 'r', 'grossR', 'plannedNetRR', 'entrySlippageApplied', 'exitSlippageApplied', 'spreadAssumption', 'commissionApplied', 'trend', 'vol', 'sweep', 'others', 'opportunityId'];
   fs.writeFileSync(path.join(out, 'trades.csv'), [cols.join(',')].concat(all.map(t => cols.map(c => csvCell(['signalT', 'fillT', 'closedT'].includes(c) ? iso(t[c]) : t[c])).join(','))).join('\n'));
 
   const row = (k, s) => s.trades ? `| ${k} | ${s.trades}${s.smallSample ? ' ⚠' : ''} | ${s.winRate}% | ${s.avgR} | ${s.netR} | ${s.profitFactor ?? '∞'} | ${s.maxDrawdownR} | ${s.longestLosingStreak} |` : `| ${k} | 0 | | | | | | |`;
