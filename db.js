@@ -230,7 +230,7 @@ async function init() {
   await ensureColumn('trades', 'entry_alert_sent', 'INTEGER DEFAULT 0');
   await ensureColumn('trades', 'mode', "TEXT DEFAULT 'pulse'");
   await ensureColumn('trades', 'context', 'TEXT');
-  await ensureColumn('trades', 'closed_at', 'DATETIME');
+  await ensureColumn('trades', 'closed_at', 'DATETIME');\n  await ensureColumn('trades', 'opened_at', 'DATETIME');
   await ensureColumn('trades', 'user_id', 'INTEGER DEFAULT 1');   // old rows belong to user 1, the first account
   await ensureColumn('messages', 'user_id', 'INTEGER DEFAULT 1');
   await ensureColumn('reminders', 'user_id', 'INTEGER DEFAULT 1');
