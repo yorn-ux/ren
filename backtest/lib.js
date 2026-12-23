@@ -5,7 +5,8 @@ const fs = require('fs');
 const { analyze } = require('../strategies');
 const { resolve, costsFor } = require('../strategyConfig');
 
-const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;\nconst NY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;
+const NY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // ---- data -----------------------------------------------------------------------------------------------
 function parseTime(v) {
