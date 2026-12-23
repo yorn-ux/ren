@@ -16,6 +16,10 @@ db.ready.then(() => db.run("UPDATE trades SET status = 'expired', closed_at = CU
 const price = v => v.toFixed(v > 100 ? 2 : 5);
 
 async function getTradeRecommendation(uid, symbol, name = symbol) {
+  if (!['XAU/USD', 'EUR/USD'].includes(String(symbol).toUpperCase())) {
+    const message = `Unsupported symbol ${symbol}. Ren only has configured strategy costs and watchlist support for XAU/USD and EUR/USD.`;
+    return { hasSetup: false, unsupportedSymbol: true, message, text: message };
+  }
   if (!isMarketOpenFor(symbol)) {
     const message = `${name}'s market is closed right now.`;
     return { hasSetup: false, marketClosed: true, message, text: message };
