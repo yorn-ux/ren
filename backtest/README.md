@@ -21,7 +21,7 @@ time,open,high,low,close
   into one `time` column first, or use the fetch helper).
 
 Ways to get data without a PC:
-1. **Twelve Data** (you already have a key): `TWELVEDATA_API_KEY=... node backtest/fetch.js XAU/USD 2025-01-01 2025-12-31 data/XAUUSD_M15.csv`.
+1. **Twelve Data** (you already have a key; the helper reads it from Ren's `.env`): `node backtest/fetch.js XAU/USD 2025-01-01 2025-12-31 data/XAUUSD_M15.csv`.
    Free plans limit calls and history; the helper pages and waits. It has not been run against the live service by the
    builders (no network in the build environment), so try a short range first.
 2. MT5 on your phone cannot export history; use MT5 on any PC (Tools, History Center, Export) or a broker/other provider that offers CSV.
@@ -69,3 +69,6 @@ choose settings on one period and confirm on a later period you did not tune on.
 - **Why candidates were rejected**: how often each gate removed a candidate, counted per 15m bar, so the same idea is counted many times. Use it to see which gate does the work, not as a trade count.
 - Engine setups seen vs traded: the difference is orders not filled, duplicates, guards and trades in progress (`skipped` in the report).
 - Costs, data quality (broker vs Twelve Data prices) and the single test period all change the answer. Treat a good result as "worth watching live with small risk", not as proof.
+
+## Running it on the same phone that runs Ren (Termux)
+`cd ren && git pull`, then `node backtest/fetch.js XAU/USD 2026-11-01 2026-11-30 data/XAUUSD_M15.csv`, then `node backtest/run.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD`. No second machine needed. Stop the Ren server first if the phone is slow. `data/` and `backtest/out/` are not committed, so the key and your data stay local.

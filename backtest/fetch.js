@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Downloads 15m candles from Twelve Data into a CSV the backtester can read. NOT tested against the live service
 // from the build environment (no network there): run it once with a small range and check the file.
-//   TWELVEDATA_API_KEY=xxxx node backtest/fetch.js XAU/USD 2025-01-01 2025-06-30 data/XAUUSD_M15.csv
+//   (the key is read from Ren's .env, or from the environment)
+//   node backtest/fetch.js XAU/USD 2025-01-01 2025-06-30 data/XAUUSD_M15.csv
 // The free plan limits requests per minute and rows per request; the script pages backwards in blocks of 5000 and waits between calls.
 const fs = require('fs');
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });   // the same .env Ren uses
 const [symbol, from, to, file] = process.argv.slice(2);
 const key = process.env.TWELVEDATA_API_KEY;
 if (!symbol || !from || !to || !file || !key) { console.error('usage: TWELVEDATA_API_KEY=... node backtest/fetch.js SYMBOL FROM(YYYY-MM-DD) TO(YYYY-MM-DD) out.csv'); process.exit(2); }
