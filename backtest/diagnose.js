@@ -45,6 +45,7 @@ function matchedExitExperiment(baseTrades, bars, cost, mode, maxHold = 192) {
     if (t.openedAt <= previousExit) { skippedOverlap++; continue; }
     const sign = signOf(t.direction), buy = sign > 0;
     const risk = Math.abs(t.fill - t.stop);
+    const countBefore = trades.length;
     let activeStop = t.stop, partialTaken = false, partialGross = 0, exit = null, reason = 'end_of_data', exitIndex = bars.length - 1;
     const target = t.tp;
     for (let i = t.openedAt + 1; i < bars.length && i - t.openedAt <= maxHold; i++) {
@@ -87,7 +88,7 @@ function matchedExitExperiment(baseTrades, bars, cost, mode, maxHold = 192) {
         exit = buy ? b.close : b.close + cost.spread; reason = 'timeout'; exitIndex = i; break;
       }
     }
-    if (!trades.length || trades.at(-1).id !== t.id) {
+    if (trades.length === countBefore) {
       if (exit == null) { const b = bars.at(-1); exit = buy ? b.close : b.close + cost.spread; }
       const remaining = partialTaken ? 0.5 : 1;
       const gross = partialGross + remaining * sign * (exit - t.fill);
