@@ -2,6 +2,7 @@
 // results, and reports what the numbers show. It never changes the strategy
 // by itself: the rules are Yorn's, and small samples prove nothing.
 const db = require('./db');
+const { gradeSuggestions } = require('./gradeReview');
 
 const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
@@ -66,6 +67,8 @@ async function reviewPerformance(uid) {
   out.byGrade = group(closed, t => t.grade);
   out.byCategory = group(closed, t => t.category);
   out.byCategoryAndPair = group(closed, t => t.categoryPair);
+
+  out.suggestions = gradeSuggestions(closed.map(t => ({ category: t.category, grade: t.grade, r: rOf(t) })));
 
   // A finding is only reported where a group is big enough and clearly differs from the rest.
   out.findings = [];

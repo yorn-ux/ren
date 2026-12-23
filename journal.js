@@ -1,6 +1,7 @@
 // The journal page: every closed playbook trade in a window, with R results, an equity curve and
 // win rates by strategy. Small samples are labelled as such.
 const db = require('./db');
+const { gradeSuggestions } = require('./gradeReview');
 
 const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10;
@@ -67,10 +68,13 @@ async function journal(uid, days = 30) {
   else if (a && b && a.total >= 5 && b.total >= 5 && a.winRate !== b.winRate) review = `A+ setups won ${a.winRate}% (${a.total} trades) against ${b.winRate}% for B setups (${b.total} trades). ${a.winRate > b.winRate ? 'Consider skipping B setups until the sample is larger.' : 'The extra confirmations are not helping yet.'}`;
   else review = 'No group differs clearly from the rest yet. Keep collecting trades.';
 
+  const suggestions = gradeSuggestions(rows.map(t => ({ category: catOf(t.c), grade: t.c.grade, r: t.r })));
+  if (suggestions.length) review = suggestions.map(s => s.message).join('\n') + '\n' + review;
+
   return {
     days, total, wins, winRate: total ? Math.round((wins / total) * 100) : null,
     avgRR: total ? round1(rows.reduce((x, t) => x + plannedR(t), 0) / total) : null,
-    netR: round1(net), equity, byStrategy, breakdown, review,
+    netR: round1(net), equity, byStrategy, breakdown, suggestions, review,
     recent: rows.slice(-8).reverse().map(t => ({ id: t.id, at: t.closed_at || t.created_at, name: t.name, symbol: t.symbol, direction: t.direction, chips: chips(t.c), r: t.r })),
   };
 }
