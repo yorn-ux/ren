@@ -10,7 +10,23 @@ const COOKIE = 'ren_session';
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
-function scrypt(password, salt) {\n  return new Promise((resolve, reject) => crypto.scrypt(password, salt, 64, (err, key) => err ? reject(err) : resolve(key)));\n}\n\nasync function hashPassword(password) {\n  const salt = crypto.randomBytes(16).toString('hex');\n  return `scrypt${salt}${(await scrypt(password, salt)).toString('hex')}`;\n}\n\nasync function checkPassword(password, stored) {\n  const [kind, salt, hash] = String(stored).split('
+function scrypt(password, salt) {
+  return new Promise((resolve, reject) => crypto.scrypt(password, salt, 64, (err, key) => err ? reject(err) : resolve(key)));
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${(await scrypt(password, salt)).toString('hex')}`;
+}
+
+async function checkPassword(password, stored) {
+  const [kind, salt, hash] = String(stored).split('$');
+  if (kind !== 'scrypt' || !salt || !/^[a-f0-9]{128}$/i.test(hash || '')) return false;
+  const a = await scrypt(password, salt);
+  const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const DUMMY_HASH = hashPassword('not-a-real-password');
 
 const publicUser = u => u && { id: u.id, username: u.username, name: u.name, role: u.role };
 const userCount = async () => (await db.get('SELECT COUNT(*) AS n FROM users')).n;
@@ -51,9 +67,13 @@ function locked(key) {
 
 async function login(username, password, ip = '') {
   const key = `${String(username).toLowerCase()}|${ip}`;
-  if (locked(key)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };\n  if (typeof password !== 'string' || password.length > 128) return { ok: false, error: 'Wrong username or password' };\n  if (failures.size > 10000) for (const [k, v] of failures) if (Date.now() - v.last > 15 * 60000) failures.delete(k);
+  if (locked(key)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
+  if (typeof password !== 'string' || password.length > 128) return { ok: false, error: 'Wrong username or password' };
+  if (failures.size > 10000) for (const [k, v] of failures) if (Date.now() - v.last > 15 * 60000) failures.delete(k);
   const row = await db.get('SELECT * FROM users WHERE username = ?', String(username || '').toLowerCase());
-  const dummy = await DUMMY_HASH;\n  const valid = await checkPassword(password, row ? row.password_hash : dummy);\n  const good = valid && row;
+  const dummy = await DUMMY_HASH;
+  const valid = await checkPassword(password, row ? row.password_hash : dummy);
+  const good = valid && row;
   if (!good) {
     const f = failures.get(key) || { count: 0 };
     failures.set(key, { count: f.count + 1, last: Date.now() });
@@ -145,7 +165,13 @@ module.exports = {
   MAX_USERS, createUser, login, logout, listUsers, getUser, userCount, changePassword, setPassword, deleteUser,
   attachUser, requireUser, requireAdmin, setCookie, clearCookie, readCookie, userFromRequest,
 };
-);\n  if (kind !== 'scrypt' || !salt || !/^[a-f0-9]{128}$/i.test(hash || '')) return false;\n  const a = await scrypt(password, salt);\n  const b = Buffer.from(hash, 'hex');\n  return a.length === b.length && crypto.timingSafeEqual(a, b);\n}\nconst DUMMY_HASH = hashPassword('not-a-real-password');
+);
+  if (kind !== 'scrypt' || !salt || !/^[a-f0-9]{128}$/i.test(hash || '')) return false;
+  const a = await scrypt(password, salt);
+  const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const DUMMY_HASH = hashPassword('not-a-real-password');
 
 const publicUser = u => u && { id: u.id, username: u.username, name: u.name, role: u.role };
 const userCount = async () => (await db.get('SELECT COUNT(*) AS n FROM users')).n;
