@@ -17,6 +17,7 @@ const chips = c => [...new Set((c.tags || []).map(t => LABELS[t]).filter(Boolean
 const GROUPS = [
   ['A+ (every confirmation)', c => c.grade === 'A+'],
   ['B (one thing missing)', c => c.grade === 'B'],
+  ['C (two things missing, low confidence)', c => c.grade === 'C'],
   ['With 15m break of structure', c => (c.tags || []).includes('bos_15m')],
   ['With rejection candle', c => (c.tags || []).includes('rejection')],
   ['Continuation with a sweep', c => (c.tags || []).includes('continuation')],

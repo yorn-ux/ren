@@ -54,6 +54,7 @@ choose settings on one period and confirm on a later period you did not tune on.
 - If stop and target are both touched in one candle, the **stop is assumed first** (there is no lower-timeframe data to know better). A target touched in the same candle as the fill is ignored.
 - Single take profit (TP2, or TP3 for a 1:3 setup, exactly as the live app sets it). The live advice to take partials and move to breakeven is not simulated.
 - Net R = (price result - commission) / planned risk. Costs come from `strategyConfig.js` `costs` and are **placeholders**: put your broker's real numbers there.
+- One position per pair, as live. The live two-trades-at-once cap spans both pairs, so it is not simulated (each pair is replayed on its own); combined drawdown can be worse than either pair alone.
 - The live guards (3 setups/day, -2R day, pause after 3 losses) are applied unless `--no-guards`.
 - **Not applied:** the news filter (needs the calendar at that time) and the rollover/Friday clock filter. Results are therefore a little optimistic on those.
 

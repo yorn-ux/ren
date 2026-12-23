@@ -23,6 +23,7 @@ const DEFAULTS = {
 
   // ---- target and cost validation (all categories) ----
   requireTarget: true,   // a real opposing liquidity target must exist ahead; no target means no trade
+  maxMissing: 2,         // soft confirmations (FVG, 15m BOS, 4h zone) that may be missing: 0 or 1 gives A+/B as before, 2 gives grade C (low confidence)
   minNetRR: 1.5,         // reward to risk AFTER spread, slippage and commission, at the planned take profit
   // Round-trip trading costs in PRICE units. These are PLACEHOLDERS: replace them with your broker's real
   // spread, commission and slippage before relying on the net numbers.
@@ -61,7 +62,7 @@ const DEFAULTS = {
     stopMode: 'structure',     // 'structure' | 'pullback' | 'ob'
     allowPremium: true,
   },
-  momentumGrade: { aPlus: 80, b: 60 }, // score out of 100
+  momentumGrade: { aPlus: 80, b: 60, c: 50 }, // score out of 100
 };
 
 function merge(base, extra) {

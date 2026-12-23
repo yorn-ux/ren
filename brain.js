@@ -5,7 +5,7 @@ const { getActiveMode } = require('./modes');
 const { evaluateStrategies } = require('./strategies');
 const { isMarketOpenFor } = require('./marketHours');
 const { dueSoon } = require('./calendar');
-const { checkRiskGuards } = require('./guards');
+const { checkRiskGuards, RULES } = require('./guards');
 
 const STRATEGY = 'playbook-v3';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
@@ -45,10 +45,13 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
-  // One trade at a time: while one is approved or live, no new setups.
-  const live = await db.get("SELECT name, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open') LIMIT 1", uid);
-  if (live) {
-    const message = `A ${live.direction.toLowerCase()} on ${live.name} is already live. One trade at a time, so I am holding this ${name} setup back.`;
+  // At most RULES.maxOpenTrades live trades at once, and never two on the same pair (that would be a hedge).
+  const liveRows = await db.all("SELECT symbol, name, direction FROM trades WHERE user_id = ? AND status IN ('approved', 'open')", uid);
+  const sameSymbol = liveRows.find(t => t.symbol === symbol);
+  if (sameSymbol || liveRows.length >= RULES.maxOpenTrades) {
+    const message = sameSymbol
+      ? `A ${sameSymbol.direction.toLowerCase()} on ${sameSymbol.name} is already live. One trade per pair, so I am holding this ${name} setup back.`
+      : `${liveRows.length} trades are already live, the maximum of ${RULES.maxOpenTrades}. I am holding this ${name} setup back.`;
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
@@ -71,7 +74,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
         overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
         summary }));
 
-  const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.` : 'Nothing missing.';
+  const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.${s.grade === 'C' ? ' Grade C: two confirmations are missing, so this is a low-confidence setup. Smaller risk or skip is reasonable.' : ''}` : 'Nothing missing.';
   const text = [
     `Pair: ${name}   Direction: ${s.direction}   Type: ${s.category}   Confidence: ${s.confidence}% (rule-of-thumb, not a probability)   Grade: ${s.grade}`,
     `4H context: ${s.biasText}`,
