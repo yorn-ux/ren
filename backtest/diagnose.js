@@ -131,10 +131,12 @@ function main() {
       const key = `${symbol} | ${v.name}`;
       h4Results[key] = { allTrades: r.trades.length, momentumTrades: momentum.length, momentumStats: stats(momentum), allStats: stats(r.trades),
         uniqueMomentumCandidates: (r.momentumCandidates || []).length,
+        uniqueSweepCandidates: (r.setupCandidates || []).length,
+        sweepCandidateLastStates: (r.setupCandidates || []).reduce((acc, c) => { acc[c.reason] = (acc[c.reason] || 0) + 1; return acc; }, {}),
         candidateLastStates: (r.momentumCandidates || []).reduce((acc, c) => { acc[c.reason] = (acc[c.reason] || 0) + 1; return acc; }, {}),
         h4Gate: r.cfg.momentum.h4Gate, h4NetAtr: r.cfg.momentum.h4NetAtr, h4MinEfficiency: r.cfg.momentum.h4MinEfficiency };
       if (v.name === 'current configuration') {
-        candidateDiagnostics[symbol] = { perBarRejections: r.rejections, uniqueCandidates: h4Results[key].uniqueMomentumCandidates, latestCandidateStates: h4Results[key].candidateLastStates };
+        candidateDiagnostics[symbol] = { perBarRejections: r.rejections, uniqueMomentumCandidates: h4Results[key].uniqueMomentumCandidates, momentumLatestStates: h4Results[key].candidateLastStates, uniqueSweepCandidates: h4Results[key].uniqueSweepCandidates, sweepLatestStates: h4Results[key].sweepCandidateLastStates };
         const modes = ['original', 'breakeven1R', 'partial1R', 'trailingAfter1R'];
         const experiments = {};
         experiments.original = { stats: stats(r.trades), trades: r.trades.length, skippedOverlap: 0 };
