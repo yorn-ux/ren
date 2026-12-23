@@ -45,6 +45,9 @@ function main() {
     for (const [k, n] of Object.entries(res.rejections)) rejections[`${symbol} ${k}`] = n;
   });
 
+  // Aggregate portfolio-level statistics in actual exit order across all symbols.
+  all.sort((a, b) => a.closedT - b.closedT || String(a.symbol).localeCompare(String(b.symbol)) || a.id - b.id);
+
   const keyCP = t => `${t.category} | ${t.symbol}`;
   const report = {
     generated: new Date().toISOString(), engine: 'strategies.js (playbook-v3)', regimeDefinitions: REGIME, config, perPair,
