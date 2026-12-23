@@ -111,7 +111,7 @@ function replay(opts) {
   const trades = [], skipped = { expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
   const rejections = {}, signalsSeen = {}, momentumCandidates = new Map(), setupCandidates = new Map();
   const seenOpp = new Set();
-  let pending = null, pos = null;
+  let pending = null, pos = null, nextTradeId = 1;
   const day = { key: null, setups: 0, r: 0 }, streak = { losses: 0, pausedUntil: 0 };
 
   // incremental higher-timeframe buckets
@@ -229,7 +229,7 @@ function replay(opts) {
     const regime = regimeAt(h4done, h1Atr.map(x => x.v));
     const tp = r.ratio === '1:3' ? r.target3R : r.target2R;
     day.setups++;
-    pending = { id: trades.length + 1, direction: r.direction, category: r.category, grade: r.grade, score: r.score ?? null, symbol: opts.symbol, entry: r.entry, stop: r.stopLoss, tp,
+    pending = { id: nextTradeId++, direction: r.direction, category: r.category, grade: r.grade, score: r.score ?? null, symbol: opts.symbol, entry: r.entry, stop: r.stopLoss, tp,
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
       bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i };
   }
