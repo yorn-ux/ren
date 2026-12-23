@@ -7,8 +7,9 @@
     "start": "node index.js",
     "autostart": "node autostart.js",
     "autostart:off": "node autostart.js off",
-    "test": "node test/engine.test.js && node backtest/test.js && node test/auth.test.js",
-    "backtest": "node backtest/run.js"
+    "test": "node --check backtest/diagnose.js && node test/engine.test.js && node backtest/test.js && node test/auth.test.js",
+    "backtest": "node backtest/run.js",
+    "backtest:diagnose": "node backtest/diagnose.js"
   },
   "keywords": [],
   "author": "",

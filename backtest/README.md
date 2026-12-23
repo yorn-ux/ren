@@ -70,5 +70,26 @@ choose settings on one period and confirm on a later period you did not tune on.
 - Engine setups seen vs traded: the difference is orders not filled, duplicates, guards and trades in progress (`skipped` in the report).
 - Costs, data quality (broker vs Twelve Data prices) and the single test period all change the answer. Treat a good result as "worth watching live with small risk", not as proof.
 
+## 5. Diagnostic audit and controlled experiments
+
+Run the diagnostics on the same exported 15-minute candle files:
+
+```
+node backtest/diagnose.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD --m15 data/EURUSD_M15.csv --symbol EUR/USD
+```
+
+Or use `npm run backtest:diagnose -- --m15 ... --symbol ...`.
+
+This writes `backtest/diagnostics/diagnostics.md` and `diagnostics.json`:
+- The current `main` defaults to `h4Gate: either` and `h4NetAtr: 0.75`; the earlier 2.0-ATR net-only rule is included explicitly as the `net-only 2 ATR` comparison. The current baseline is therefore not identical to the earlier report unless the same full configuration is supplied with `--config`.
+- H4 momentum ablation: current settings, net-only thresholds (0.5, 0.75, 1, 1.25, 1.5 and 2 ATR), efficiency-only, both gates, and gate-off diagnostic ceiling. All other rules and the candle data remain fixed.
+- Matched-entry exit experiments: original exits, breakeven after 1R, partial at 1R with the remainder at breakeven, and trailing behind confirmed M15 swings. These reuse the exact baseline fills; if an alternative exit would overlap a later baseline entry, that later entry is skipped and counted.
+- Unique momentum impulse candidates and sweep setup candidates: repeated M15 evaluations are deduplicated by pair, category, direction and the H1 impulse/sweep candle identity. The last observed gate result is reported. Global rejections before an impulse or sweep story exists remain per-bar counts.
+- Exact intraday data-gap timestamps and durations.
+
+The regular `node backtest/run.js ...` report now also includes a trade-by-trade audit, MFE/MAE in R, risk distance, applied cost assumptions and exact data gaps. Excursions use 15m OHLC; the order of intrabar extremes is unknowable. The exit bar therefore records only the conservative known exit-side excursion.
+
+**Important:** H4 ablation is sensitivity analysis, not a search for the best-looking threshold. Exit experiments use a matched baseline entry cohort and can skip later trades to preserve one active position. Neither report proves profitability. Supply enough historical data and verify costs against the actual broker/account before interpreting the results.
+
 ## Running it on the same phone that runs Ren (Termux)
 `cd ren && git pull`, then `node backtest/fetch.js XAU/USD 2026-11-01 2026-11-30 data/XAUUSD_M15.csv`, then `node backtest/run.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD`. No second machine needed. Stop the Ren server first if the phone is slow. `data/` and `backtest/out/` are not committed, so the key and your data stay local.

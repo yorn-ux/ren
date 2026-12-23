@@ -55,9 +55,9 @@ const run = (bars, analyzer, extra = {}) => replay({ candles: bars, symbol: 'XAU
 { const s = stats([{ r: 2 }, { r: -1 }, { r: -1 }, { r: 2 }]); ok(s.trades === 4 && s.winRate === 50 && s.avgR === 0.5 && s.profitFactor === 2 && s.maxDrawdownR === 2 && s.longestLosingStreak === 2 && s.smallSample, 'stats', JSON.stringify(s)); }
 ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('2025.01.06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('1736151300') === 1736151300 && parseTime('1736151300000') === 1736151300, 'time formats');
 { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-')), 'w.csv');
-  fs.writeFileSync(f, 'time,open,high,low,close\n2026-11-06T21:45:00Z,1,2,0.5,1.5\n2026-11-06T22:00:00Z,1,1,1,1\n2026-11-07T10:00:00Z,1,1,1,1\n2026-11-08T21:45:00Z,1,1,1,1\n2026-11-08T22:00:00Z,1,2,0.5,1.5\n');
+  fs.writeFileSync(f, 'time,open,high,low,close\n2026-11-06T21:45:00Z,1,2,0.5,1.5\n2026-11-06T22:00:00Z,1,1,1,1\n2026-11-07T10:00:00Z,1,1,1,1\n2026-11-08T21:45:00Z,1,1,1,1\n2026-11-08T22:00:00Z,1,2,0.5,1.5\n2026-11-09T00:15:00Z,1,1,1,1\n');
   const { loadCsv } = require('./lib'); const r = loadCsv(f);
-  ok(r.candles.length === 2 && r.warnings.some(w => /weekend/.test(w)), 'New York weekend closure candles are dropped', JSON.stringify(r.candles.map(c => c.t))); }
+  ok(r.candles.length === 3 && r.warnings.some(w => /weekend/.test(w)), 'New York weekend closure candles are dropped', JSON.stringify(r.candles.map(c => c.t))); ok(r.gaps.length === 1 && r.gaps[0].durationMinutes === 135, 'normal weekend close is not misreported; true intraday gap metadata is retained', JSON.stringify(r.gaps)); }
 // Forex session boundaries follow New York local time across EST/EDT.
 { const { isForexMarketOpen } = require('../marketHours');
   ok(!isForexMarketOpen(new Date('2026-01-04T21:59:00Z')) && isForexMarketOpen(new Date('2026-01-04T22:00:00Z')), 'winter Sunday Forex open is 17:00 EST');
@@ -71,4 +71,40 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   const r = require('./lib').loadCsv(f);
   ok(r.candles.length === 1 && r.warnings.some(w => /duplicate/.test(w)) && r.warnings.some(w => /inconsistent OHLC/.test(w)) && r.warnings.some(w => /non-numeric/.test(w)), 'CSV validation drops duplicate, invalid-range and non-numeric rows', JSON.stringify(r));
 }
+// Trade excursions: ignore the ambiguous fill candle, then record favourable/adverse movement on later bars.
+{ const b = flat(60); b[12] = { ...b[12], low: 98.7, high: 110 }; b[13] = { ...b[13], high: 100.5, low: 98.8 }; 
+  const r = run(b, mk('BUY', 99, 97, 108), { maxHoldBars: 1 });
+  ok(r.trades.length === 1 && r.trades[0].mfeR > 0 && r.trades[0].mfeR < 1 && r.trades[0].maeR > 0, 'MFE/MAE excludes favourable spike in ambiguous fill candle', JSON.stringify(r.trades[0]));
+  ok(r.trades[0].riskPrice > 0 && r.trades[0].entrySlippageApplied === COST['XAU/USD'].slippage && r.trades[0].commissionApplied === COST['XAU/USD'].commission, 'trade audit includes risk and applied cost assumptions'); }
+{ const b = flat(80); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 102.5 }; b[16] = { ...b[16], low: 96 };
+  const r = run(b, mk('BUY', 99, 97, 108));
+  ok(r.trades.length === 1 && r.trades[0].reason.startsWith('stop') && r.trades[0].mfeR >= 1.5 && r.trades[0].maeR >= 1, 'MFE/MAE records favourable run then adverse stop', JSON.stringify(r.trades[0])); }
+// Commission is a single round-trip price-unit deduction; spread/side checks and slippage are handled separately.
+{ const b = flat(60); b[12] = { ...b[12], low: 98.7 }; b[14] = { ...b[14], high: 105.5 };
+  const r = run(b, mk('BUY', 99, 97, 105), { config: { costs: { 'XAU/USD': { spread: 0.2, slippage: 0.1, commission: 0.5 } } } });
+  const x = r.trades[0];
+  ok(x && Math.abs(x.r - (x.grossR - 0.5 / x.riskPrice)) < 0.002, 'round-trip commission deducted exactly once from net R', JSON.stringify(x)); }
+// Sweep setups are also deduplicated across repeated M15 evaluations.
+{ let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, setupEvents: [
+    { candidateId: 'continuation:BUY:fixed-sweep', category: 'continuation', direction: 'BUY', reason: ++n < 3 ? 'not_retraced' : 'qualified' }
+  ] } });
+  const r = run(flat(40), an);
+  ok(r.setupCandidates.length === 1 && r.setupCandidates[0].reason === 'qualified', 'sweep setup diagnostics deduplicate repeated M15 evaluations', JSON.stringify(r.setupCandidates)); }
+// Repeated 15m evaluations of one H1 impulse collapse to one latest-known candidate state.
+{ let n = 0; const an = () => ({ hasSetup: false, message: 'none', diag: { momentum: {}, candidates: {}, momentumEvents: [
+    { candidateId: 'BUY:fixed-H1-impulse', direction: 'BUY', reason: ++n < 3 ? 'no_pullback' : 'qualified' }
+  ] } });
+  const r = run(flat(40), an);
+  ok(r.momentumCandidates.length === 1 && r.momentumCandidates[0].reason === 'qualified', 'momentum candidate diagnostics deduplicate repeated M15 evaluations', JSON.stringify(r.momentumCandidates)); }
+// The regular report CLI includes the new trade audit and data-quality sections.
+{ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-report-')), csv = path.join(tmp, 'synthetic.csv'), out = path.join(tmp, 'out');
+  execFileSync('node', [path.join(__dirname, 'synth.js'), csv, 'XAU', '90', '3'], { stdio: 'ignore' });
+  execFileSync('node', [path.join(__dirname, 'run.js'), '--m15', csv, '--symbol', 'XAU/USD', '--out', out, '--no-guards'], { stdio: 'ignore' });
+  const report = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8'));
+  ok(fs.existsSync(path.join(out, 'report.md')) && Array.isArray(report.tradeAudit) && typeof report.executionModel.clockFilters === 'string', 'regular backtest CLI writes the expanded audit report'); }
+// The diagnostic CLI executes and writes both report formats on a synthetic harness dataset.
+{ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-diag-')), csv = path.join(tmp, 'synthetic.csv'), out = path.join(tmp, 'out');
+  execFileSync('node', [path.join(__dirname, 'synth.js'), csv, 'XAU', '90', '3'], { stdio: 'ignore' });
+  execFileSync('node', [path.join(__dirname, 'diagnose.js'), '--m15', csv, '--symbol', 'XAU/USD', '--out', out, '--no-guards'], { stdio: 'ignore' });
+  ok(fs.existsSync(path.join(out, 'diagnostics.md')) && fs.existsSync(path.join(out, 'diagnostics.json')), 'diagnostic CLI writes Markdown and JSON reports'); }
 console.log(`${pass} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0;
