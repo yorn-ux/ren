@@ -5,6 +5,7 @@ const { cleanupRejectedTrades, cleanupStalePendingTrades } = require('./cleanup'
 const watchlist = require('./watchlist');
 const { listUsers } = require('./auth');
 const { notifyEach } = require('./push');
+const { announceGradeReviews } = require('./gradeAlerts');
 const { getMarketStatus } = require('./market_hours');
 
 const SCAN_GAP_MS = 14 * 60 * 1000;
@@ -43,6 +44,7 @@ async function runScan(force = false) {
         const lines = outcomes.map(o => ({ userId: o.userId, text: `${o.name} ${o.ratio} ${o.outcome === 'hit_tp' ? 'hit target' : 'hit stop'}` }));
         console.log('Outcomes (approved trades):', lines.map(l => l.text).join('. '));
         await notifyEach(lines, 'outcomes', 'Trade result', '/#trades');
+        try { await announceGradeReviews(outcomes.map(o => o.userId)); } catch (e) { console.log('Grade review check failed:', e.message); }
       } else {
         console.log('No approved trades closed this scan.');
       }
