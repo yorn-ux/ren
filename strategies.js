@@ -386,7 +386,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
   const price = m15.at(-1).close;
   const atr = calcATR(closed15, 14), atr1 = calcATR(closed1, 14), atr4 = calcATR(closed4, 14);
   const checks = { bias: false, zone: false, sweep: false, confirm: false, rr: false };
-  const diag = { momentum: {}, candidates: {}, momentumEvents: [] };
+  const diag = { momentum: {}, candidates: {}, momentumEvents: [], setupEvents: [] };
   const count = (category, reason) => { const k = `${category}:${reason}`; diag.candidates[k] = (diag.candidates[k] || 0) + 1; };
   if (closed15.length < 60 || closed1.length < 40 || closed4.length < 30 || !atr || !atr1) {
     return { hasSetup: false, price, checks, diag, message: `${name}: not enough price history yet.` };
@@ -430,10 +430,18 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
   const results = [];
   for (const [o, story] of candidates) {
     const sign = isBuy(o.direction) ? 1 : -1;
-    const reject = (reason, state) => { count(o.category, reason); if (state) sawStory = state; };
+    const recordSetupCandidate = reason => {
+      if (o.category === 'momentum') return; // momentum has its own impulse-candidate identity above
+      const c = closed1[story.sweepIndex];
+      if (!c) return;
+      const stamp = c.t ?? c.time ?? c.timestamp ?? story.sweepIndex;
+      const candidateId = `${o.category}:${o.direction}:${stamp}:${c.open}:${c.high}:${c.low}:${c.close}`;
+      diag.setupEvents.push({ candidateId, category: o.category, direction: o.direction, anchorTime: c.t ?? c.time ?? c.timestamp ?? null, reason });
+    };
+    const reject = (reason, state) => { count(o.category, reason); recordSetupCandidate(reason); if (state) sawStory = state; };
     sawStory = true;
     // A reversal must sit at an H4 zone. A reversal against a clear trend has no extra rule beyond that.
-    if (o.category === 'reversal' && !story.h4Zone) { count('reversal', 'no_h4_zone'); continue; }
+    if (o.category === 'reversal' && !story.h4Zone) { reject('no_h4_zone'); continue; }
     if (story.type !== 'momentum') checks.sweep = true;
 
     // 3. M15: retrace into the OB/FVG, then confirmation.
@@ -443,16 +451,16 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     for (let i = closed15.length - 1; i >= startH; i--) {
       if (overlaps(closed15[i], area)) { if (visitEnd < 0) visitEnd = i; tap = i; } else if (visitEnd >= 0) break;
     }
-    if (tap < 0) { count(o.category, 'not_retraced'); continue; } // price has not come back yet (the latest visit counts)
+    if (tap < 0) { reject('not_retraced'); continue; } // price has not come back yet (the latest visit counts)
     // Closes through the far side of the OB after the tap: the block failed.
-    if (closed15.slice(tap).some(c => (isBuy(o.direction) ? c.close < area.low : c.close > area.high))) { count(o.category, 'order_block_failed'); continue; }
+    if (closed15.slice(tap).some(c => (isBuy(o.direction) ? c.close < area.low : c.close > area.high))) { reject('order_block_failed'); continue; }
 
     const swings15 = findSwings(closed15);
     const structure = liquidityLevels(swings15, isBuy(o.direction) ? 'SELL' : 'BUY', atr, SETTINGS.swing, tap + 1).at(-1);
     const bosIndex = structure ? closed15.findIndex((c, i) => i > tap && (isBuy(o.direction) ? c.close > structure.price : c.close < structure.price)) : -1;
     const bos = bosIndex > -1;
     const rejection = closed15.slice(tap, visitEnd + 4).some(c => wickShare(c, o.direction) >= SETTINGS.rejectionWick && (isBuy(o.direction) ? c.close > (c.high + c.low) / 2 : c.close < (c.high + c.low) / 2));
-    if (!bos && !rejection) { count(o.category, 'no_confirmation'); continue; } // touching the zone is not enough
+    if (!bos && !rejection) { reject('no_confirmation'); continue; } // touching the zone is not enough
     checks.confirm = true;
 
     const entry = bos ? structure.price : (isBuy(o.direction) ? area.high : area.low);
@@ -463,9 +471,9 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const extreme = story.stopRef !== undefined ? story.stopRef : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
     const stopLoss = extreme - sign * buffer;
     const risk = sign * (entry - stopLoss);
-    if (risk <= 0 || sign * (price - stopLoss) <= 0) { count(o.category, 'stop_not_valid'); continue; }
+    if (risk <= 0 || sign * (price - stopLoss) <= 0) { reject('stop_not_valid'); continue; }
     if (risk > atr1 * SETTINGS.maxRiskAtr1h) { reject('stop_too_wide', 'wide'); continue; }
-    if (sign * (price - entry) >= risk) { count(o.category, 'price_ran_away'); continue; }
+    if (sign * (price - entry) >= risk) { reject('price_ran_away'); continue; }
 
     // 4. Target: the nearest REAL opposing liquidity on 1h/4h (an unbroken swing) or an unbroken opposing 1h zone.
     // No target, a target on the wrong side, or a non-finite price is never accepted.
@@ -533,6 +541,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const high = Math.max(area.high, story.fvg ? story.fvg.high : -Infinity), low = Math.min(area.low, story.fvg ? story.fvg.low : Infinity);
     const target = n => entry + sign * risk * n;
     const unproven = o.category !== 'continuation';
+    recordSetupCandidate('qualified');
     results.push({
       hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : grade === 'C' ? 40 : 55, missing, checklist,
       score, scoreParts,
