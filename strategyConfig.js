@@ -12,7 +12,7 @@ const DEFAULTS = {
   liquidityNearZoneAtr: 1.0,
   maxEntryAtr: 1.0,      // price may be at most this many 15m ATRs from entry
   stopBufferAtr: 0.1,    // room beyond the stop reference (1h ATR)
-  maxRiskAtr1h: 1.5,     // the stop may be at most this many 1h ATRs away
+  maxRiskAtr1h: 2.0,     // the stop may be at most this many 1h ATRs away
   minRR: 2,              // gross reward to risk to the planned take profit; lower is rejected
   rejectionWick: 0.5,    // a rejection candle's wick is at least this share of its range
   swingHtf: 2,           // swing width on 1h and 4h
