@@ -90,4 +90,9 @@ ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parse
   ] } });
   const r = run(flat(40), an);
   ok(r.momentumCandidates.length === 1 && r.momentumCandidates[0].reason === 'qualified', 'momentum candidate diagnostics deduplicate repeated M15 evaluations', JSON.stringify(r.momentumCandidates)); }
+// The diagnostic CLI executes and writes both report formats on a synthetic harness dataset.
+{ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-diag-')), csv = path.join(tmp, 'synthetic.csv'), out = path.join(tmp, 'out');
+  execFileSync('node', [path.join(__dirname, 'synth.js'), csv, 'XAU', '90', '3'], { stdio: 'ignore' });
+  execFileSync('node', [path.join(__dirname, 'diagnose.js'), '--m15', csv, '--symbol', 'XAU/USD', '--out', out, '--no-guards'], { stdio: 'ignore' });
+  ok(fs.existsSync(path.join(out, 'diagnostics.md')) && fs.existsSync(path.join(out, 'diagnostics.json')), 'diagnostic CLI writes Markdown and JSON reports'); }
 console.log(`${pass} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0;
