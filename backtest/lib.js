@@ -4,7 +4,7 @@
 const fs = require('fs');
 const { analyze } = require('../strategies');
 const { resolve, costsFor } = require('../strategyConfig');
-const { clockBlock } = require('../clockFilter');
+const { blockedByClock: clockBlock } = require('../strategies');
 
 const M15 = 15 * 60, H1 = 3600, H4 = 4 * 3600;
 const NY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -112,6 +112,9 @@ function replay(opts) {
   const trades = [], skipped = { clock: 0, weekendClosed: 0, expired: 0, invalidatedBeforeFill: 0, duplicate: 0, guard: 0, busy: 0 };
   const rejections = {}, signalsSeen = {}, momentumCandidates = new Map(), setupCandidates = new Map();
   const seenOpp = new Set();
+  // Optional funnel collector (opts.funnel): unique candidates by furthest stage, and what happened to each qualified opportunity.
+  const fun = opts.funnel ? { candidates: new Map(), gates: new Map(), opps: new Map(), hours: new Set(), evaluations: 0 } : null;
+  const ex = opts.exit || null; // exit management experiments (entries are identical; only what happens after the fill changes)
   let pending = null, pos = null, nextTradeId = 1;
   const day = { key: null, setups: 0, r: 0 }, streak = { losses: 0, pausedUntil: 0 };
 
@@ -127,7 +130,7 @@ function replay(opts) {
   // Bar OHLC cannot reveal the order of intrabar extremes. On exit bars, record only the
   // conservative known exit-side excursion; on ordinary bars, record both high and low.
   const updateExcursion = (p, b, side = 'both', exitPrice = null) => {
-    const risk = Math.abs(p.fill - p.stop);
+    const risk = Math.abs(p.fill - (p.stop0 ?? p.stop));
     if (!risk) return;
     const buy = p.direction === 'BUY';
     if (side === 'both') {
@@ -144,6 +147,29 @@ function replay(opts) {
     p.maeR = p.maePrice / risk;
   };
 
+  // Exit management (experiments only). Called on a bar that did not touch the stop or target, so every change takes
+  // effect from the NEXT bar; if a bar could have done both (reach 1R and hit the stop), the stop is assumed first.
+  const manage = (p, b, idx) => {
+    const buy = p.direction === 'BUY', risk = Math.abs(p.fill - p.stop0);
+    const fav = buy ? b.high - p.fill : p.fill - (b.low + cost.spread);
+    if (ex.partialAtR && !p.partial && fav >= ex.partialAtR * risk) {
+      const frac = ex.partialFrac ?? 0.5;
+      p.partial = { frac, gross: ex.partialAtR };           // closed at +partialAtR (in R of the original risk), costs ignored on the fraction
+      p.stop = p.fill;                                      // remainder is protected at breakeven
+    }
+    if (ex.breakevenAtR && !p.be && fav >= ex.breakevenAtR * risk) { p.be = true; p.stop = buy ? Math.max(p.stop, p.fill) : Math.min(p.stop, p.fill); }
+    if (ex.trailAfterR && fav >= ex.trailAfterR * risk) p.trailing = true;
+    if (p.trailing) {
+      // A confirmed M15 swing (2 candles each side, all closed by this bar) ratchets the stop; it never loosens.
+      for (let j = idx - 2; j > p.openedAt; j--) {
+        const w = bars.slice(j - 2, j + 3); if (w.length < 5) break;
+        const m = w[2];
+        if (buy && w.every((x, q) => q === 2 || x.low > m.low)) { if (m.low > p.stop && m.low < b.close) p.stop = m.low; break; }
+        if (!buy && w.every((x, q) => q === 2 || x.high < m.high)) { if (m.high < p.stop && m.high > b.close) p.stop = m.high; break; }
+      }
+    }
+  };
+
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i], closeT = bar.t + M15;
     // --- 1. manage the order / position using THIS bar (it was created at an earlier bar's close)
@@ -153,7 +179,8 @@ function replay(opts) {
       const stopFirst = buy ? bar.low <= pending.stop : bar.high + cost.spread >= pending.stop;
       if (touched && !stopFirst) {
         const fill = buy ? pending.entry + cost.slippage : pending.entry - cost.slippage;
-        pos = { ...pending, fill, openedAt: i, fillT: bar.t, mfePrice: 0, maePrice: 0, mfeR: 0, maeR: 0 };
+        pos = { ...pending, fill, openedAt: i, fillT: bar.t, stop0: pending.stop, mfePrice: 0, maePrice: 0, mfeR: 0, maeR: 0 };
+        if (ex && ex.tpR) pos.tp = fill + (buy ? 1 : -1) * ex.tpR * Math.abs(pending.entry - pending.stop);
         pending = null;
         // same bar as the fill: only the stop is checked (a target touched in the fill bar is ignored: order unknown)
         const stopped = buy ? bar.low <= pos.stop : bar.high + cost.spread >= pos.stop;
@@ -164,6 +191,7 @@ function replay(opts) {
       const buy = pos.direction === 'BUY';
       const slHit = buy ? bar.low <= pos.stop : bar.high + cost.spread >= pos.stop;
       const tpHit = buy ? bar.high >= pos.tp : bar.low + cost.spread <= pos.tp;
+      if (ex && !slHit && !tpHit) manage(pos, bar, i);
       // If an exit is touched, assume that exit happens before any ambiguous opposite extreme in this bar.
       if (slHit) {
         const exit = pos.stop + (buy ? -cost.slippage : cost.slippage);
@@ -187,9 +215,10 @@ function replay(opts) {
     }
     function close(exit, reason, b) {
       const buy = pos.direction === 'BUY';
-      const risk = Math.abs(pos.fill - pos.stop);
+      const risk = Math.abs(pos.fill - (pos.stop0 ?? pos.stop));
       if (reason.startsWith('stop') && i === pos.openedAt) updateExcursion(pos, b, 'adverse', exit);
-      const gross = (buy ? exit - pos.fill : pos.fill - exit);
+      let gross = (buy ? exit - pos.fill : pos.fill - exit);
+      if (pos.partial) gross = pos.partial.frac * pos.partial.gross * risk + (1 - pos.partial.frac) * gross;
       const r = (gross - cost.commission) / risk;
       const exitSlippageApplied = reason.startsWith('stop') ? cost.slippage : 0;
       trades.push({ ...pos, exit, reason, closedT: b.t, bars: i - pos.openedAt, riskPrice: risk,
@@ -207,11 +236,17 @@ function replay(opts) {
     if (h1Done.length >= 15 && h1.at(-1).n === 4 && (h1Atr.length === 0 || h1Atr.at(-1).t !== h1.at(-1).t)) h1Atr.push({ t: h1.at(-1).t, v: wilderAtr(h1Done.slice(-60)) });
 
     // --- 3. look for a setup at this bar's close
-    if (i < warmup || (opts.from && closeT < opts.from) || (opts.to && closeT > opts.to) || pending || pos) { if ((pending || pos) && i >= warmup) skipped.busy++; continue; }
+    const outOfRange = i < warmup || (opts.from && closeT < opts.from) || (opts.to && closeT > opts.to);
+    const busy = !!(pending || pos);
+    if (outOfRange || busy) { if (busy && i >= warmup) skipped.busy++; if (!fun || outOfRange) continue; }
     const k = new Date((closeT) * 1000), dkey = k.toISOString().slice(0, 10);
     ensureDay(dkey);
-    if (opts.clock !== false && clockBlock(new Date(closeT * 1000))) { skipped.clock++; continue; }
-    if (useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; continue; }
+    let blocked = busy ? 'busy' : null;
+    if (!blocked && opts.clock !== false && clockBlock(new Date(closeT * 1000))) { skipped.clock++; blocked = 'clock'; }
+    if (!blocked && useGuards && (closeT < streak.pausedUntil || day.r <= -2 || day.setups >= 3)) { skipped.guard++; blocked = 'guard'; }
+    // Without the funnel, a blocked bar is not analysed at all (as before). With it, the engine still runs (clock ignored)
+    // so unique candidates and signals inside blocked windows are counted; nothing is ever traded while blocked.
+    if (blocked && !fun) continue;
 
     const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
     const clean = a => a.map(c => ({ t: c.t, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
@@ -220,9 +255,28 @@ function replay(opts) {
     m15w.push(forming(bar));
     if (h1.at(-1).n === 4) h1w.push(forming(h1.at(-1)));
     if (h4.at(-1).n === 16) h4w.push(forming(h4.at(-1)));
-    const r = (opts.analyzer || analyze)({ h4: h4w, h1: h1w, m15: m15w }, opts.name || opts.symbol, new Date(closeT * 1000), { config: opts.config, symbol: opts.symbol });
+    const r = (opts.analyzer || analyze)({ h4: h4w, h1: h1w, m15: m15w }, opts.name || opts.symbol, new Date(closeT * 1000), { config: opts.config, symbol: opts.symbol, ignoreClock: !!fun });
+    if (fun) {
+      fun.evaluations++; fun.hours.add(Math.floor(closeT / 3600));
+      for (const e of (r.diag?.events || [])) {
+        const store = e.gate ? fun.gates : fun.candidates;
+        let c = store.get(e.id);
+        if (!c) { c = { id: e.id, symbol: opts.symbol, direction: e.direction, category: e.category, stages: new Set(), evals: 0, firstT: closeT, lastT: closeT, lastStage: null }; store.set(e.id, c); }
+        if (e.category && !c.category) c.category = e.category;
+        if (e.direction && !c.direction) c.direction = e.direction;
+        c.stages.add(e.stage); c.lastStage = e.stage; c.lastT = closeT; c.evals++;
+      }
+      if (r.hasSetup) {
+        const key = r.opportunityId;
+        const o = fun.opps.get(key) || { id: key, candidateId: r.audit?.candidateId, symbol: opts.symbol, category: r.category, direction: r.direction, grade: r.grade, firstT: closeT, evals: 0, blocked: {}, traded: false, duplicate: 0 };
+        o.evals++; fun.opps.set(key, o);
+        if (blocked) o.blocked[blocked] = (o.blocked[blocked] || 0) + 1;
+        else if (seenOpp.has(key)) o.duplicate++;
+      }
+      if (blocked) continue;
+    }
     for (const [group, counts] of Object.entries(r.diag || {})) {
-      if (group === 'momentumEvents' || group === 'setupEvents' || !counts || Array.isArray(counts)) continue;
+      if (group === 'momentumEvents' || group === 'setupEvents' || group === 'events' || !counts || Array.isArray(counts)) continue;
       for (const [key, n] of Object.entries(counts)) { const kk = group === 'candidates' ? key : `${group}:${key}`; rejections[kk] = (rejections[kk] || 0) + n; }
     }
     for (const event of (r.diag?.momentumEvents || [])) {
@@ -231,6 +285,7 @@ function replay(opts) {
     for (const event of (r.diag?.setupEvents || [])) {
       if (event?.candidateId) setupCandidates.set(event.candidateId, { ...event, symbol: opts.symbol, lastEvaluatedAt: closeT });
     }
+    if (blocked) continue;
     if (!r.hasSetup) continue;
     signalsSeen[r.category] = (signalsSeen[r.category] || 0) + 1;
     if (seenOpp.has(r.opportunityId)) { skipped.duplicate++; continue; }
@@ -239,11 +294,12 @@ function replay(opts) {
     const regime = regimeAt(h4done, h1Atr.map(x => x.v));
     const tp = r.ratio === '1:3' ? r.target3R : r.target2R;
     day.setups++;
+    if (fun) fun.opps.get(r.opportunityId).traded = true;
     pending = { id: nextTradeId++, direction: r.direction, category: r.category, grade: r.grade, score: r.score ?? null, symbol: opts.symbol, entry: r.entry, stop: r.stopLoss, tp,
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
-      bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i };
+      bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i, signalPrice: r.price, audit: r.audit };
   }
-  return { trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], setupCandidates: [...setupCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
+  return { funnel: fun ? { candidates: [...fun.candidates.values()].map(c => ({ ...c, stages: [...c.stages] })), gates: [...fun.gates.values()].map(c => ({ ...c, stages: [...c.stages] })), opportunities: [...fun.opps.values()], evaluations: fun.evaluations, h1Hours: fun.hours.size } : null, trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], setupCandidates: [...setupCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
 }
 
 // ---- statistics -------------------------------------------------------------------------------------------

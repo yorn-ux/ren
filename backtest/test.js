@@ -60,9 +60,41 @@ const run = (bars, analyzer, extra = {}) => replay({ candles: bars, symbol: 'XAU
   const on = run(b, mk('BUY', 99, 90, 120), { warmup: 0, clock: false }), off = run(b, mk('BUY', 99, 90, 120), { warmup: 0, clock: false, holdWeekend: true });
   ok(on.trades.length === 1 && on.trades[0].reason === 'weekend close', 'trade closed before the Friday close', JSON.stringify(on.trades[0])); ok(off.trades.length === 0, 'hold-weekend keeps the trade open'); }
 // Clock filter: no setups in the rollover or late Friday (Nairobi time).
-{ const { clockBlock } = require('../clockFilter');
+{ const { blockedByClock: clockBlock } = require('../strategies');
   ok(clockBlock(new Date('2025-01-07T21:50:00Z')) && clockBlock(new Date('2025-01-07T22:59:00Z')) && !clockBlock(new Date('2025-01-07T23:00:00Z')) && !clockBlock(new Date('2025-01-07T21:30:00Z')), 'rollover 12:45 to 2:00 AM Nairobi blocked');
   ok(clockBlock(new Date('2025-01-10T17:00:00Z')) && !clockBlock(new Date('2025-01-10T16:59:00Z')) && !clockBlock(new Date('2025-01-09T18:00:00Z')), 'Friday from 20:00 Nairobi blocked'); }
+
+// Exit management experiments: same entry, different handling after the fill. Changes act from the next bar; a bar that
+// both reaches 1R and hits the stop counts as a stop (checked first).
+{ const mkb = fn => { const b = flat(60); b[12] = { ...b[12], low: 98.7 }; fn(b); return b; };
+  const base = (fn, ex) => run(mkb(fn), mk('BUY', 99, 97, 108), ex ? { exit: ex } : {});
+  const runUp = b => { b[14] = { ...b[14], high: 101.5 }; b[16] = { ...b[16], low: 96 }; };      // +1R, then back through the stop
+  const plain = base(runUp); ok(plain.trades.length === 1 && plain.trades[0].r < -1, 'baseline: runs 1R then loses', JSON.stringify(plain.trades[0]));
+  const be = base(runUp, { breakevenAtR: 1 }); ok(be.trades.length === 1 && be.trades[0].r > -0.2 && be.trades[0].r < 0, 'breakeven after 1R: the same trade loses only costs', JSON.stringify(be.trades[0]));
+  const pt = base(runUp, { partialAtR: 1, partialFrac: 0.5 }); ok(pt.trades.length === 1 && pt.trades[0].r > 0.4 && pt.trades[0].r < 0.5, 'partial at 1R banks half and protects the rest', JSON.stringify(pt.trades[0]));
+  const rise = b => { b[14] = { ...b[14], high: 103.5 }; b[16] = { ...b[16], low: 96 }; };
+  ok(base(rise).trades[0].r < 0 && base(rise, { tpR: 2 }).trades[0].reason === 'target', 'tp-r 2 takes the target the original 3R/108 target missed');
+  const swing = b => { b[14] = { ...b[14], high: 101.5 }; b[15] = { ...b[15], low: 99.5 }; b[19] = { ...b[19], low: 96 }; };
+  const tr = base(swing, { trailAfterR: 1 }); ok(tr.trades.length === 1 && tr.trades[0].r > 0 && tr.trades[0].r < 0.3, 'trailing stop follows a confirmed M15 swing low', JSON.stringify(tr.trades[0]));
+  // Ambiguity: a bar that reaches 1R and also hits the stop is a plain stop loss, never a breakeven.
+  const amb = base(b => { b[14] = { ...b[14], high: 101.5, low: 96 }; }, { breakevenAtR: 1, partialAtR: 1 }); ok(amb.trades[0].r < -1 && !amb.trades[0].partial, 'same bar reaches 1R and stops: stop first', JSON.stringify(amb.trades[0]));
+}
+// Funnel: does not change which trades are taken, and counts unique candidates, not repeated evaluations.
+{ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-')); const f = path.join(tmp, 'a.csv');
+  execFileSync('node', [path.join(__dirname, 'synth.js'), f, 'XAU', '90', '3'], { stdio: 'ignore' });
+  const { loadCsv } = require('./lib'); const { candles } = loadCsv(f);
+  const cfg = { maxRiskAtr1h: 4, momentum: { h4Gate: 'off', minDepth: 0, maxDepth: 1, minEfficiency: 0, maxLegAtr: null, minSwingProminenceAtr: 0, minPullbackCandles: 0 } };
+  const a = replay({ candles, symbol: 'XAU/USD', config: cfg }), b = replay({ candles, symbol: 'XAU/USD', config: cfg, funnel: true });
+  ok(JSON.stringify(a.trades.map(t => [t.entry, t.r, t.signalT])) === JSON.stringify(b.trades.map(t => [t.entry, t.r, t.signalT])), 'funnel mode takes exactly the same trades');
+  const fn = require('./funnel'); const sum = fn.summarize('XAU/USD', b.funnel, b.trades, b.skipped);
+  const unique = Object.values(sum.categories).reduce((n, g) => n + g.unique, 0);
+  ok(unique > 0 && unique < b.funnel.evaluations, `unique candidates (${unique}) are far fewer than M15 evaluations (${b.funnel.evaluations})`);
+  ok(b.funnel.candidates.every(c => c.stages.length >= 1) && new Set(b.funnel.candidates.map(c => c.id)).size === b.funnel.candidates.length, 'every candidate id is unique');
+  ok(sum.opportunities.uniqueQualified >= b.trades.length, 'every filled trade belongs to a qualified opportunity');
+  ok(sum.opportunities.filled === b.trades.length, 'filled count in the funnel equals the trade count', `${sum.opportunities.filled} vs ${b.trades.length}`);
+  ok(sum.opportunities.uniqueQualified === sum.opportunities.traded + sum.opportunities.neverTradable, 'qualified = ordered + never tradable');
+  ok(!fn.markdown(sum).includes('undefined'), 'markdown renders');
+}
 // Statistics.
 { const s = stats([{ r: 2 }, { r: -1 }, { r: -1 }, { r: 2 }]); ok(s.trades === 4 && s.winRate === 50 && s.avgR === 0.5 && s.profitFactor === 2 && s.maxDrawdownR === 2 && s.longestLosingStreak === 2 && s.smallSample, 'stats', JSON.stringify(s)); }
 ok(parseTime('2025-01-06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('2025.01.06 08:15') === Date.UTC(2025, 0, 6, 8, 15) / 1000 && parseTime('1736151300') === 1736151300 && parseTime('1736151300000') === 1736151300, 'time formats');

@@ -21,6 +21,10 @@ const DEFAULTS = {
   displacementRange: 1.2,// displacement range vs 1h ATR
   maxPriorTests: 1,      // a zone tested more than this many times is skipped
 
+  // ---- ablation switches (backtest experiments; the defaults below ARE the current live behaviour) ----
+  reversalRequiresH4Zone: true,  // false: a reversal sweep does not need to sit at a 4h zone
+  confirmMode: 'either',         // 'either' | 'bos' | 'both' | 'tap' (see strategies.js)
+
   // ---- target and cost validation (all categories) ----
   requireTarget: true,   // a real opposing liquidity target must exist ahead; no target means no trade
   maxMissing: 2,         // soft confirmations (FVG, 15m BOS, 4h zone) that may be missing: 0 or 1 gives A+/B as before, 2 gives grade C (low confidence)
@@ -37,6 +41,7 @@ const DEFAULTS = {
     atrPeriod: 14,
     // 4h momentum gate. 'net' = net close move over h4NetWindow candles, in 4h ATR. 'efficiency' = net/path over
     // h4EfficiencyWindow candles. 'either' / 'both' combine them. 'off' disables the gate (for ablation tests).
+    requireFreshBreak: true,   // false: the impulse may follow a break made by an earlier candle (ablation of break_not_this_impulse)
     h4Gate: 'either',
     h4NetWindow: 6,
     h4NetAtr: 0.75,            // experimental; the first version used 2.0
