@@ -6,11 +6,14 @@
 //   --out dir            where to write report.md, report.json, trades.csv (default backtest/out)
 //   --from 2025-01-01 --to 2025-12-31   evaluation window (UTC). Earlier candles are still used as history.
 //   --pending-bars 8     how many 15m bars a limit order stays valid        --max-hold 192   bars before a timeout exit
+//   --funnel             also count unique candidates per stage and where qualified signals went (slower: analyses blocked bars too)
+//   --tp-r N  --breakeven-at R  --partial-at R [--partial-frac F]  --trail-after R   exit-management experiments (same entries)
 //   --no-guards          do not apply the daily/streak risk guards          --warmup 1600    15m bars of history before the first signal
 // Several --m15/--symbol pairs may be given; they are matched in order.
 const fs = require('fs');
 const path = require('path');
 const { loadCsv, replay, stats, groupBy, REGIME } = require('./lib');
+const funnelLib = require('./funnel');
 
 function parseArgs(argv) {
   const a = { m15: [], symbol: [] };
@@ -18,6 +21,7 @@ function parseArgs(argv) {
     const k = argv[i];
     if (k === '--m15') a.m15.push(argv[++i]); else if (k === '--symbol') a.symbol.push(argv[++i]);
     else if (k === '--no-guards') a.guards = false;
+    else if (k === '--funnel') a.funnel = true;
     else if (k === '--hold-weekend') a.holdWeekend = true; else if (k === '--no-clock') a.clock = false;
     else if (k.startsWith('--')) a[k.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[++i];
   }
@@ -32,6 +36,8 @@ function main() {
   const config = a.config ? JSON.parse(fs.readFileSync(a.config, 'utf8')) : {};
   const out = a.out || path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
   const from = a.from ? Date.parse(a.from + 'T00:00:00Z') / 1000 : null, to = a.to ? Date.parse(a.to + 'T23:59:59Z') / 1000 : null;
+  const exitOpts = (a.tpR || a.breakevenAt || a.partialAt || a.trailAfter) ? { tpR: a.tpR ? +a.tpR : null, breakevenAtR: a.breakevenAt ? +a.breakevenAt : null, partialAtR: a.partialAt ? +a.partialAt : null, partialFrac: a.partialFrac ? +a.partialFrac : 0.5, trailAfterR: a.trailAfter ? +a.trailAfter : null } : null;
+  const funnels = [];
   const all = [], notes = [], rejections = {}, perPair = {}, allMomentumCandidates = [], allSetupCandidates = [];
 
   a.m15.forEach((file, idx) => {
@@ -40,8 +46,9 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
+    if (res.funnel) funnels.push(funnelLib.summarize(symbol, res.funnel, res.trades, res.skipped));
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
     allMomentumCandidates.push(...(res.momentumCandidates || []));
     allSetupCandidates.push(...(res.setupCandidates || []));
@@ -124,8 +131,9 @@ function main() {
     exit: t.exit, exitReason: t.reason, riskPrice: t.riskPrice, grossR: t.grossR, netR: t.r,
     mfeR: t.mfeR, maeR: t.maeR, mfePrice: t.mfePrice, maePrice: t.maePrice, plannedNetRR: t.plannedNetRR, ratio: t.ratio, barsHeld: t.bars, trend: t.trend, volatility: t.vol, sweep: t.sweep,
     entrySlippageApplied: t.entrySlippageApplied, exitSlippageApplied: t.exitSlippageApplied,
-    spreadAssumption: t.spreadAssumption, commissionApplied: t.commissionApplied,
+    spreadAssumption: t.spreadAssumption, commissionApplied: t.commissionApplied, audit: t.audit, signalPrice: t.signalPrice, barsSignalToFill: t.openedAt - t.createdAt,
   }));
+  report.funnel = funnels; report.exitManagement = exitOpts;
   report.executionModel = {
     inputQuotes: 'Bid OHLC candles.',
     entry: 'BUY limit touch uses bid low + spread; SELL limit touch uses bid high. Entry slippage is applied to the fill.',
@@ -136,8 +144,8 @@ function main() {
   };
 
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'riskPrice', 'mfeR', 'maeR', 'mfePrice', 'maePrice', 'r', 'grossR', 'plannedNetRR', 'entrySlippageApplied', 'exitSlippageApplied', 'spreadAssumption', 'commissionApplied', 'trend', 'vol', 'sweep', 'others', 'opportunityId'];
-  fs.writeFileSync(path.join(out, 'trades.csv'), [cols.join(',')].concat(all.map(t => cols.map(c => csvCell(['signalT', 'fillT', 'closedT'].includes(c) ? iso(t[c]) : t[c])).join(','))).join('\n'));
+  const cols = ['id', 'symbol', 'category', 'grade', 'score', 'direction', 'signalT', 'fillT', 'closedT', 'entry', 'stop', 'tp', 'fill', 'exit', 'reason', 'bars', 'riskPrice', 'mfeR', 'maeR', 'mfePrice', 'maePrice', 'r', 'grossR', 'plannedNetRR', 'entrySlippageApplied', 'exitSlippageApplied', 'spreadAssumption', 'commissionApplied', 'trend', 'vol', 'sweep', 'others', 'opportunityId', 'signalPrice', 'barsSignalToFill', 'confirmType', 'riskAtr1h', 'priceVsEntryAtr15', 'tapAgeBars15', 'bosAgeBars15', 'storyAgeH1', 'location', 'h4Efficiency', 'missing', 'targetRoomR'];
+  fs.writeFileSync(path.join(out, 'trades.csv'), [cols.join(',')].concat(all.map(t => cols.map(c => csvCell(['signalT', 'fillT', 'closedT'].includes(c) ? iso(t[c]) : c === 'barsSignalToFill' ? t.openedAt - t.createdAt : ['confirmType', 'riskAtr1h', 'priceVsEntryAtr15', 'tapAgeBars15', 'bosAgeBars15', 'storyAgeH1', 'location', 'h4Efficiency', 'targetRoomR'].includes(c) ? (typeof t.audit?.[c] === 'number' ? Math.round(t.audit[c] * 100) / 100 : t.audit?.[c]) : c === 'missing' ? (t.audit?.missing || []).join(' + ') : t[c])).join(','))).join('\n'));
 
   const row = (k, s) => s.trades ? `| ${k} | ${s.trades}${s.smallSample ? ' ⚠' : ''} | ${s.winRate}% | ${s.avgR} | ${s.netR} | ${s.profitFactor ?? '∞'} | ${s.maxDrawdownR} | ${s.longestLosingStreak} |` : `| ${k} | 0 | | | | | | |`;
   const table = (title, obj) => Object.keys(obj).length ? [`### ${title}`, '', '| Group | Trades | Win rate | Avg R | Net R | Profit factor | Max drawdown (R) | Longest losing streak |', '|---|---|---|---|---|---|---|---|', ...Object.entries(obj).map(([k, s]) => row(k, s)), ''] : [];
@@ -154,8 +162,7 @@ function main() {
     ...table('Momentum: sweep present or not', report.momentumWithSweepContext),
     '### Trade-by-trade audit', '', '| ID | Pair | Category | Direction | Grade | Signal UTC | Fill UTC | Exit UTC | Entry | SL | TP | Exit | Reason | Risk | Gross R | Net R | MFE R | MAE R |', '|---:|---|---|---|---|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|', ...(tradeRows ? tradeRows.split('\\n') : ['| — | — | — | — | — | — | — | — | — | — | — | — | No trades | — | — | — | — | — |']), '',
     '### Excursion diagnostics', '', `- Losing trades: ${report.excursion.losers}/${report.excursion.trades}; ${report.excursion.losersThatReached1R} reached 1R, ${report.excursion.losersThatReachedHalfR} reached 0.5R, ${report.excursion.losersNeverMovedMoreThanQuarterR} never exceeded 0.25R.`, `- Median MFE: ${report.excursion.medianMfeRAll}R overall; ${report.excursion.medianMfeRLosing}R on losers. Median MAE: ${report.excursion.medianMaeRAll}R. Stopped within two bars: ${report.excursion.stoppedWithin2Bars}.`, `- ${report.excursion.caveat}`, '',
-    '### Unique momentum impulse candidates', '', `- ${report.momentumCandidateSummary.uniqueCandidates} unique H1 impulse candidates; ${report.momentumCandidateSummary.qualified} last observed as qualified and ${report.momentumCandidateSummary.rejected} last observed rejected.`, '- These are deduplicated by pair, direction and H1 impulse candle; global gates before an impulse is identified remain in the per-bar counts.', ...Object.entries(candidateReasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`- ${k}: ${n}`), '',
-    '### Unique sweep setup candidates', '', `- ${report.setupCandidateSummary.uniqueCandidates} unique H1 sweep candidates; ${report.setupCandidateSummary.qualified} last observed as qualified and ${report.setupCandidateSummary.rejected} last observed rejected.`, '- Candidate counts deduplicate repeated M15 evaluations by pair, category, direction and sweep-candle identity. Rejections before an H1 sweep story exists remain per-bar counts.', ...Object.entries(setupReasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`- ${k}: ${n}`), '',
+    ...(funnels.length ? ['### Candidate funnel (unique candidates, not repeated M15 evaluations)', '', ...funnels.map(f => funnelLib.markdown(f)), ''] : ['_Run with --funnel for the candidate funnel and unique-signal counts._', '']),
     '### Execution and cost assumptions', '', `- ${report.executionModel.inputQuotes}`, `- ${report.executionModel.entry}`, `- ${report.executionModel.exits}`, `- ${report.executionModel.commission}`, `- ${report.executionModel.ambiguity}`, `- ${report.executionModel.clockFilters}`, ...Object.entries(perPair).map(([symbol,p])=>`- ${symbol}: spread ${p.cost.spread}, slippage ${p.cost.slippage} each side, commission ${p.cost.commission} (price units; verify against broker/account).`), '',
     '### Rejections per 15-minute evaluation (not unique setups)', '', ...Object.entries(rejections).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, n]) => `- ${k}: ${n}`), '',
   ].join('\n');

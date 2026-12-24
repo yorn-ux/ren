@@ -135,5 +135,36 @@ for (const [name, cfg, group, key] of rejects) {
 
 // Unknown symbols must not silently inherit a free/zero-cost assumption.
 { const c = costsFor(resolve(), 'BTC/USD'); ok(c.roundTrip === 0, 'unknown symbol costs remain explicit zero placeholders (not a broker quote)'); }
+
+// 6. BUY/SELL symmetry: mirroring the whole chart around a price must mirror the decision (same category, grade, ratio,
+//    opposite direction, mirrored entry and stop). Catches any direction-specific rule or threshold.
+{ let n = 0, asym = [];
+  for (const [name, d] of cases()) {
+    const a = run(d), b = run(mirrorData(d)); n++;
+    const same = a.hasSetup === b.hasSetup && (!a.hasSetup || (a.category === b.category && a.grade === b.grade && a.ratio === b.ratio && a.direction !== b.direction
+      && Math.abs((4000 - a.entry) - b.entry) < 1e-6 && Math.abs((4000 - a.stopLoss) - b.stopLoss) < 1e-6));
+    if (!same) asym.push(name);
+  }
+  ok(n > 100 && asym.length === 0, `BUY and SELL logic is symmetric on ${n} charts`, asym.slice(0, 5).join(', '));
+}
+
+// 7. Candidate instrumentation: the engine records stable, unique candidate events (the former "0 unique candidates" bug).
+{ const stagesOf = r => { const m = new Map(); for (const e of (r.diag?.events || [])) { if (!m.has(e.id)) m.set(e.id, new Set()); m.get(e.id).add(e.stage); } return m; };
+  const buy = run(buyData());
+  const m = stagesOf(buy), ids = [...m.keys()].filter(k => k.startsWith('momentum:BUY:'));
+  ok(buy.hasSetup && ids.length >= 1, 'a momentum setup has a recorded candidate id', [...m.keys()].join(','));
+  ok(ids.some(id => m.get(id).has('impulse') && m.get(id).has('story') && m.get(id).has('qualified')), 'the same id carries impulse, story and qualified (M15 events attach to the H1 candidate)');
+  ok(buy.audit && buy.audit.candidateId === ids.find(id => m.get(id).has('qualified')), 'the audit block names the candidate');
+  // Same input twice gives identical ids (no run-dependent identity).
+  ok(JSON.stringify(Array.from(stagesOf(run(buyData())).entries(), ([k, v]) => [k, [...v]])) === JSON.stringify(Array.from(m.entries(), ([k, v]) => [k, [...v]])), 'candidate ids are deterministic');
+  // Across the whole chart set: every chart with a recorded candidate event has an id with a stage; any setup has a qualified id.
+  let withSetup = 0, withQualified = 0, withEvents = 0;
+  for (const [, d] of cases()) { const r = run(d); const mm = stagesOf(r); if (mm.size) withEvents++; if (r.hasSetup) { withSetup++; if ([...mm.values()].some(v => v.has('qualified'))) withQualified++; } }
+  ok(withSetup > 50 && withQualified === withSetup, `every accepted setup has a qualified candidate event (${withQualified}/${withSetup})`);
+  ok(withEvents > 100, `candidate events exist on many charts (${withEvents})`);
+  // Events never change decisions: the global momentum gates are reported as gate events, not candidates.
+  const flat = run({ h4: g.mh4(), h1: g.mir(g.mh1Tight()), m15: g.mir(g.mm15(g.mobHigh())) });
+  ok([...stagesOf(flat).keys()].every(k => !k.startsWith('gate:') || stagesOf(flat).get(k).size === 1), 'a gate event has exactly one stage per hour');
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

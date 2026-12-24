@@ -176,7 +176,7 @@ function findFVG(c, k, direction) {
 }
 
 // The H1 story for one direction: sweep, displacement, structure shift, OB, FVG.
-function h1Story(closed1, ctx, h4Zones, atr1, direction) {
+function h1Story(closed1, ctx, h4Zones, atr1, direction, events = []) {
   const sign = isBuy(direction) ? 1 : -1;
   const sw = findSwings(closed1, SETTINGS.swingHtf);
   const levels = liquidityLevels(sw, direction, atr1, SETTINGS.swingHtf);
@@ -185,12 +185,15 @@ function h1Story(closed1, ctx, h4Zones, atr1, direction) {
     const c = closed1[j];
     const hits = levels.filter(l => l.index + SETTINGS.swingHtf < j && (isBuy(direction) ? c.low < l.price && c.close > l.price : c.high > l.price && c.close < l.price));
     for (const level of hits) {
+      const evId = `sweep:${direction}:${c.t ?? j}:${level.price}`;
+      const ev = stage => events.push({ id: evId, stage, sweep: true });
+      ev('sweep');
       // Breakout, not a sweep: a later close back beyond the level.
-      if (closed1.slice(j + 1).some(x => (isBuy(direction) ? x.close < level.price : x.close > level.price))) continue;
+      if (closed1.slice(j + 1).some(x => (isBuy(direction) ? x.close < level.price : x.close > level.price))) { ev('breakout'); continue; }
       // Meaningful: equal highs/lows, or at an H4 swing, or into an H4 zone of the right type.
       const h4Swing = (isBuy(direction) ? ctx.swings.lows : ctx.swings.highs).some(s => Math.abs(s.price - level.price) <= atr1 * 0.75);
       const zone = h4Zones.find(z => z.type === (isBuy(direction) ? 'demand' : 'supply') && level.price <= z.high + atr1 && level.price >= z.low - atr1);
-      if (!(level.equal || h4Swing || zone)) continue;
+      if (!(level.equal || h4Swing || zone)) { ev('not_meaningful'); continue; }
       const bodies = closed1.slice(Math.max(0, j - 20), j).map(body);
       const typical = median(bodies);
       let k = -1;
@@ -199,16 +202,17 @@ function h1Story(closed1, ctx, h4Zones, atr1, direction) {
         const wayUp = isBuy(direction) ? d.close > d.open : d.close < d.open;
         if (wayUp && body(d) >= typical * SETTINGS.displacementBody && d.high - d.low >= atr1 * SETTINGS.displacementRange) { k = i; break; }
       }
-      if (k < 0) continue;
+      if (k < 0) { ev('no_displacement'); continue; }
       // Structure shift: a close beyond the last opposing swing before the sweep.
       const opp = (isBuy(direction) ? sw.highs : sw.lows).filter(s => s.index < j).at(-1);
-      if (!opp) continue;
+      if (!opp) { ev('no_shift'); continue; }
       const shiftAt = closed1.findIndex((x, i) => i >= j && i <= Math.min(last, k + 3) && (isBuy(direction) ? x.close > opp.price : x.close < opp.price));
-      if (shiftAt < 0) continue;
+      if (shiftAt < 0) { ev('no_shift'); continue; }
       const ob = findOB(closed1, k, direction);
-      if (!ob) continue;
+      if (!ob) { ev('no_ob'); continue; }
       // The order block fails when a later 1h close goes through its far side.
-      if (closed1.slice(k + 1).some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) continue;
+      if (closed1.slice(k + 1).some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) { ev('ob_failed'); continue; }
+      ev('story');
       return { sweepIndex: j, level, equal: level.equal, h4Zone: zone || null, displacement: k, shiftAt, shiftLevel: opp.price, ob, fvg: findFVG(closed1, k, direction), sweepExtreme: isBuy(direction) ? c.low : c.high, sign };
     }
   }
@@ -241,11 +245,15 @@ function classifySwings(candles, atr) {
 // A clear 4H trend, a 1H impulse that breaks a MEANINGFUL (external) swing, a controlled pullback, then the usual
 // 15m retrace and confirmation. No sweep is required. All thresholds are experimental: see strategyConfig.js.
 // Every rejection is counted in diag, so a backtest can show which gate removes how many candidates.
-function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag) {
+function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag, events = []) {
   const m = SETTINGS.momentum;
   const sign = isBuy(direction) ? 1 : -1;
   const rej = reason => { diag[reason] = (diag[reason] || 0) + 1; return null; };
-  if (ctx.structure !== (isBuy(direction) ? 'bullish' : 'bearish') || !atr4) return rej('h4_structure');
+  // Every H1 impulse candle is one unique candidate; events record how far it got (see backtest/funnel.js).
+  const ev = (k, stage) => events.push({ id: `momentum:${direction}:${closed1[k].t ?? k}`, stage });
+  const hour = closed1.at(-1).t ?? closed1.length - 1;
+  const gateEv = stage => { events.push({ id: `gate:${direction}:${hour}`, stage, gate: true }); return rej(stage); };
+  if (ctx.structure !== (isBuy(direction) ? 'bullish' : 'bearish') || !atr4) return gateEv('h4_structure');
 
   // 4H momentum. net: close-to-close move over h4NetWindow candles in 4H ATR(period). efficiency: net / path.
   const c4 = closed4, last4 = c4.length - 1;
@@ -258,7 +266,7 @@ function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag) {
   }
   const okNet = netAtr >= m.h4NetAtr, okEff = eff >= m.h4MinEfficiency;
   const gate = { net: okNet, efficiency: okEff, either: okNet || okEff, both: okNet && okEff, off: true }[m.h4Gate];
-  if (!gate) return rej('h4_momentum');
+  if (!gate) return gateEv('h4_momentum');
 
   // No major opposing 4H zone immediately ahead (unbroken zones; tested ones count unless configured otherwise).
   const price = closed1.at(-1).close;
@@ -268,7 +276,7 @@ function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag) {
     const d = sign * ((isBuy(direction) ? z.low : z.high) - price) / atr4;
     if (d > -0.25 && d < oppDist) oppDist = d;
   }
-  if (oppDist < m.opposingZoneAtr) return rej('opposing_zone');
+  if (oppDist < m.opposingZoneAtr) return gateEv('opposing_zone');
 
   const last = closed1.length - 1;
   const sw = findSwings(closed1, SETTINGS.swingHtf);
@@ -281,29 +289,30 @@ function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag) {
     if (!atrPre || !atrNow) continue;
     const impulse = (isBuy(direction) ? d.close > d.open : d.close < d.open) && body(d) >= typical * SETTINGS.displacementBody && d.high - d.low >= atrNow * SETTINGS.displacementRange;
     if (!impulse) continue;
+    ev(k, 'impulse');
 
     // Structure break: a close beyond the last CONFIRMED opposing swing (external unless configured internal).
     const pool = m.bosSwing === 'external' ? majorSwings(closed1.slice(0, k + 1), atrPre) : sw;
     const width = m.bosSwing === 'external' ? m.majorSwingWidth : SETTINGS.swingHtf;
     const opp = (isBuy(direction) ? pool.highs : pool.lows).filter(x => x.index + width < k).at(-1);
-    if (!opp) { reason = 'no_meaningful_swing'; continue; }
+    if (!opp) { reason = 'no_meaningful_swing'; ev(k, 'no_meaningful_swing'); continue; }
     const beyond = x => (isBuy(direction) ? x.close > opp.price : x.close < opp.price);
-    if (closed1.slice(k - 6, k).some(beyond)) { reason = 'break_not_this_impulse'; continue; }
-    if (!beyond(d) && !closed1.slice(k + 1, k + 3).some(beyond)) { reason = 'no_structure_break'; continue; }
+    if (m.requireFreshBreak !== false && closed1.slice(k - 6, k).some(beyond)) { reason = 'break_not_this_impulse'; ev(k, 'break_not_this_impulse'); continue; }
+    if (!beyond(d) && !closed1.slice(k + 1, k + 3).some(beyond)) { reason = 'no_structure_break'; ev(k, 'no_structure_break'); continue; }
 
     const after = closed1.slice(k + 1);
-    if (after.length < m.minPullbackCandles) { reason = 'no_pullback'; continue; }
+    if (after.length < m.minPullbackCandles) { reason = 'no_pullback'; ev(k, 'no_pullback'); continue; }
     const ob = findOB(closed1, k, direction);
-    if (!ob) { reason = 'no_order_block'; continue; }
+    if (!ob) { reason = 'no_order_block'; ev(k, 'no_order_block'); continue; }
 
     // Structural origin: the lowest low (highest high) from the last confirmed 1h swing low (high) before the impulse
     // up to the impulse. Closing beyond it ends the trend idea. This is NOT the order block boundary.
     const base = (isBuy(direction) ? sw.lows : sw.highs).filter(x => x.index + SETTINGS.swingHtf < k).at(-1);
-    if (!base) { reason = 'no_structural_origin'; continue; }
+    if (!base) { reason = 'no_structural_origin'; ev(k, 'no_structural_origin'); continue; }
     const seg = closed1.slice(base.index, k + 1);
     const origin = isBuy(direction) ? Math.min(...seg.map(x => x.low)) : Math.max(...seg.map(x => x.high));
-    if (after.some(x => (isBuy(direction) ? x.close < origin : x.close > origin))) { reason = 'structure_invalidated'; continue; }
-    if (after.some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) { reason = 'order_block_failed'; continue; }
+    if (after.some(x => (isBuy(direction) ? x.close < origin : x.close > origin))) { reason = 'structure_invalidated'; ev(k, 'structure_invalidated'); continue; }
+    if (after.some(x => (isBuy(direction) ? x.close < ob.low : x.close > ob.high))) { reason = 'order_block_failed'; ev(k, 'ob_failed'); continue; }
 
     const extreme = isBuy(direction) ? Math.max(...closed1.slice(k).map(x => x.high)) : Math.min(...closed1.slice(k).map(x => x.low));
     // Impulse leg for the extension and depth checks: from the extreme of the 6 candles before the impulse (and the
@@ -311,27 +320,28 @@ function momentumStory(closed1, closed4, ctx, zones, atr4, direction, diag) {
     const legSeg = closed1.slice(k - m.impulseLookback, k + 1);
     const legStart = isBuy(direction) ? Math.min(...legSeg.map(x => x.low)) : Math.max(...legSeg.map(x => x.high));
     const leg = sign * (extreme - legStart);
-    if (leg <= 0) { reason = 'no_leg'; continue; }
+    if (leg <= 0) { reason = 'no_leg'; ev(k, 'no_leg'); continue; }
     const legAtr = leg / atrPre;
-    if (m.maxLegAtr != null && legAtr > m.maxLegAtr) { reason = 'extended'; continue; }
+    if (m.maxLegAtr != null && legAtr > m.maxLegAtr) { reason = 'extended'; ev(k, 'extended'); continue; }
     const extremeAt = closed1.findIndex((x, i) => i >= k && (isBuy(direction) ? x.high === extreme : x.low === extreme));
     const pb = closed1.slice(extremeAt + 1);
-    if (pb.length < m.minPullbackCandles) { reason = 'no_pullback'; continue; }
+    if (pb.length < m.minPullbackCandles) { reason = 'no_pullback'; ev(k, 'no_pullback_after_extreme'); continue; }
     const pullbackEnd = isBuy(direction) ? Math.min(...pb.map(x => x.low)) : Math.max(...pb.map(x => x.high));
     const depth = sign * (extreme - pullbackEnd) / leg;
-    if (depth < m.minDepth) { reason = 'pullback_too_shallow'; continue; }
-    if (depth > m.maxDepth) { reason = 'pullback_too_deep'; continue; }
+    if (depth < m.minDepth) { reason = 'pullback_too_shallow'; ev(k, 'pullback_too_shallow'); continue; }
+    if (depth > m.maxDepth) { reason = 'pullback_too_deep'; ev(k, 'pullback_too_deep'); continue; }
     // An opposing displacement during the pullback means it is not a controlled retracement.
-    if (pb.some(x => (isBuy(direction) ? x.close < x.open : x.close > x.open) && body(x) >= typical * SETTINGS.displacementBody && x.high - x.low >= atrNow * SETTINGS.displacementRange)) { reason = 'uncontrolled_pullback'; continue; }
+    if (pb.some(x => (isBuy(direction) ? x.close < x.open : x.close > x.open) && body(x) >= typical * SETTINGS.displacementBody && x.high - x.low >= atrNow * SETTINGS.displacementRange)) { reason = 'uncontrolled_pullback'; ev(k, 'uncontrolled_pullback'); continue; }
 
     // Chop: trend efficiency of the candles BEFORE the impulse (or up to and including it, if configured).
     const win = m.atrExcludesImpulse ? closed1.slice(k - m.chopWindow, k) : closed1.slice(k - m.chopWindow + 1, k + 1);
     const path = win.slice(1).reduce((a, x, i) => a + Math.abs(x.close - win[i].close), 0);
     const chopEff = path ? sign * (win.at(-1).close - win[0].close) / path : 0;
-    if (chopEff < m.minEfficiency) { reason = 'choppy'; continue; }
+    if (chopEff < m.minEfficiency) { reason = 'choppy'; ev(k, 'choppy'); continue; }
 
     const stopRef = m.stopMode === 'ob' ? (isBuy(direction) ? Math.min(ob.low, pullbackEnd) : Math.max(ob.high, pullbackEnd))
       : m.stopMode === 'pullback' ? pullbackEnd : origin;
+    ev(k, 'story');
     return {
       type: 'momentum', sweepIndex: k, level: { price: opp.price, equal: false }, equal: false, h4Zone: null, displacement: k, shiftAt: k,
       shiftLevel: opp.price, ob, fvg: findFVG(closed1, k, direction), stopRef, origin, legStart, sweepExtreme: stopRef, sign, depth, legAtr,
@@ -377,7 +387,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
   const price = m15.at(-1).close;
   const atr = calcATR(closed15, 14), atr1 = calcATR(closed1, 14), atr4 = calcATR(closed4, 14);
   const checks = { bias: false, zone: false, sweep: false, confirm: false, rr: false };
-  const diag = { momentum: {}, candidates: {} };
+  const diag = { momentum: {}, candidates: {}, events: [] };
   const count = (category, reason) => { const k = `${category}:${reason}`; diag.candidates[k] = (diag.candidates[k] || 0) + 1; };
   if (closed15.length < 60 || closed1.length < 40 || closed4.length < 30 || !atr || !atr1) {
     return { hasSetup: false, price, checks, diag, message: `${name}: not enough price history yet.` };
@@ -385,7 +395,8 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
   const none = (why, direction = null) => ({ hasSetup: false, price, checks, direction, diag, message: `No setup on ${name}. ${why}` });
   const costs = costsFor(SETTINGS, opts.symbol || name);
 
-  const clock = blockedByClock(now);
+  // opts.ignoreClock is for analysis only (the backtest funnel counts setups that fall inside blocked windows).
+  const clock = opts.ignoreClock ? null : blockedByClock(now);
   if (clock) return none(clock);
 
   // 1. H4 context: structure, location, zones.
@@ -407,24 +418,29 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
   }
   let sawLocationBlock = false, sawStory = false;
   // Is a sweep story present for each direction? Recorded even when the sweep category is not used.
-  const sweepStories = { BUY: h1Story(closed1, ctx, h4Zones, atr1, 'BUY'), SELL: h1Story(closed1, ctx, h4Zones, atr1, 'SELL') };
+  const sweepStories = { BUY: h1Story(closed1, ctx, h4Zones, atr1, 'BUY', diag.events), SELL: h1Story(closed1, ctx, h4Zones, atr1, 'SELL', diag.events) };
   const candidates = [];
   for (const o of options) {
     const st = sweepStories[o.direction];
     if (o.goodSide) { if (st) candidates.push([o, st]); } else sawLocationBlock = true;
     // Continuation without a sweep is its own category; it does not need the discount/premium rule.
     if (o.category === 'continuation' && (o.goodSide || SETTINGS.momentum.allowPremium)) {
-      const ms = momentumStory(closed1, closed4, ctx, barrierZones, atr4, o.direction, diag.momentum);
+      const ms = momentumStory(closed1, closed4, ctx, barrierZones, atr4, o.direction, diag.momentum, diag.events);
       if (ms) candidates.push([{ ...o, category: 'momentum' }, ms]);
     }
   }
   const results = [];
   for (const [o, story] of candidates) {
     const sign = isBuy(o.direction) ? 1 : -1;
-    const reject = (reason, state) => { count(o.category, reason); if (state) sawStory = state; };
+    const stamp = closed1[story.sweepIndex]?.t ?? story.sweepIndex;
+    const candId = o.category === 'momentum' ? `momentum:${o.direction}:${stamp}` : `sweep:${o.direction}:${stamp}:${story.level.price}`;
+    const m15 = stage => diag.events.push({ id: candId, stage, category: o.category, direction: o.direction, m15: true });
+    const count0 = count;
+    const count1 = (category, reason) => { count0(category, reason); m15(reason); };
+    const reject = (reason, state) => { count1(o.category, reason); if (state) sawStory = state; };
     sawStory = true;
     // A reversal must sit at an H4 zone. A reversal against a clear trend has no extra rule beyond that.
-    if (o.category === 'reversal' && !story.h4Zone) { count('reversal', 'no_h4_zone'); continue; }
+    if (SETTINGS.reversalRequiresH4Zone !== false && o.category === 'reversal' && !story.h4Zone) { count1('reversal', 'no_h4_zone'); continue; }
     checks.sweep = true;
 
     // 3. M15: retrace into the OB/FVG, then confirmation.
@@ -434,17 +450,21 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     for (let i = closed15.length - 1; i >= startH; i--) {
       if (overlaps(closed15[i], area)) { if (visitEnd < 0) visitEnd = i; tap = i; } else if (visitEnd >= 0) break;
     }
-    if (tap < 0) { count(o.category, 'not_retraced'); continue; } // price has not come back yet (the latest visit counts)
+    if (tap < 0) { count1(o.category, 'not_retraced'); continue; } // price has not come back yet (the latest visit counts)
     // Closes through the far side of the OB after the tap: the block failed.
-    if (closed15.slice(tap).some(c => (isBuy(o.direction) ? c.close < area.low : c.close > area.high))) { count(o.category, 'order_block_failed'); continue; }
+    if (closed15.slice(tap).some(c => (isBuy(o.direction) ? c.close < area.low : c.close > area.high))) { count1(o.category, 'order_block_failed'); continue; }
 
     const swings15 = findSwings(closed15);
     const structure = liquidityLevels(swings15, isBuy(o.direction) ? 'SELL' : 'BUY', atr, SETTINGS.swing, tap + 1).at(-1);
     const bosIndex = structure ? closed15.findIndex((c, i) => i > tap && (isBuy(o.direction) ? c.close > structure.price : c.close < structure.price)) : -1;
     const bos = bosIndex > -1;
     const rejection = closed15.slice(tap, visitEnd + 4).some(c => wickShare(c, o.direction) >= SETTINGS.rejectionWick && (isBuy(o.direction) ? c.close > (c.high + c.low) / 2 : c.close < (c.high + c.low) / 2));
-    if (!bos && !rejection) { count(o.category, 'no_confirmation'); continue; } // touching the zone is not enough
-    checks.confirm = true;
+    // confirmMode (experiments only; default 'either' = current behaviour): 'either' BOS or rejection, 'bos' BOS only,
+    // 'both' BOS and rejection, 'tap' a touch of the zone is enough (weakest).
+    const mode = SETTINGS.confirmMode || 'either';
+    const confirmed = mode === 'tap' ? true : mode === 'bos' ? bos : mode === 'both' ? bos && rejection : (bos || rejection);
+    if (!confirmed) { count1(o.category, 'no_confirmation'); continue; } // touching the zone is not enough
+    checks.confirm = true; m15('confirmed');
 
     const entry = bos ? structure.price : (isBuy(o.direction) ? area.high : area.low);
     if (Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) { reject('too_far', 'far'); continue; }
@@ -454,9 +474,9 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const extreme = story.stopRef !== undefined ? story.stopRef : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
     const stopLoss = extreme - sign * buffer;
     const risk = sign * (entry - stopLoss);
-    if (risk <= 0 || sign * (price - stopLoss) <= 0) { count(o.category, 'stop_not_valid'); continue; }
+    if (risk <= 0 || sign * (price - stopLoss) <= 0) { count1(o.category, 'stop_not_valid'); continue; }
     if (risk > atr1 * SETTINGS.maxRiskAtr1h) { reject('stop_too_wide', 'wide'); continue; }
-    if (sign * (price - entry) >= risk) { count(o.category, 'price_ran_away'); continue; }
+    if (sign * (price - entry) >= risk) { count1(o.category, 'price_ran_away'); continue; }
 
     // 4. Target: the nearest REAL opposing liquidity on 1h/4h (an unbroken swing) or an unbroken opposing 1h zone.
     // No target, a target on the wrong side, or a non-finite price is never accepted.
@@ -477,7 +497,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const nearest = targetPoint ? Math.abs(targetPoint.price - entry) : Infinity;
     const room = nearest / risk;
     if (room < SETTINGS.minRR) { reject('rr_too_low', 'rr'); continue; }
-    checks.rr = true;
+    checks.rr = true; m15('rr_ok');
     const ratio = room >= 3 ? '1:3' : '1:2';
     // Net reward to risk at the planned take profit, after spread, slippage and commission (costs are placeholders).
     const tpDistance = (ratio === '1:3' ? 3 : 2) * risk;
@@ -524,6 +544,7 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const high = Math.max(area.high, story.fvg ? story.fvg.high : -Infinity), low = Math.min(area.low, story.fvg ? story.fvg.low : Infinity);
     const target = n => entry + sign * risk * n;
     const unproven = o.category !== 'continuation';
+    m15('qualified');
     results.push({
       hasSetup: true, price, checks, direction: o.direction, category: o.category, unproven, grade, confidence: grade === 'A+' ? 80 : grade === 'C' ? 40 : 55, missing, checklist,
       score, scoreParts,
@@ -539,6 +560,15 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
       invalidAt: o.category === 'momentum' ? story.origin : (isBuy(o.direction) ? area.low : area.high),
       obBoundary: isBuy(o.direction) ? area.low : area.high,
       opportunityId: opportunityId(o.direction, story.ob),
+      // Facts known at signal time, for the entry-by-entry audit (nothing here is used to decide anything).
+      audit: {
+        candidateId: candId, atr15: atr, atr1h: atr1, atr4h: atr4, riskPrice: risk, riskAtr1h: risk / atr1, riskAtr15: risk / atr,
+        priceVsEntryAtr15: sign * (price - entry) / atr, confirmType: bos ? (rejection ? 'bos+rejection' : 'bos') : 'rejection',
+        tapAgeBars15: closed15.length - 1 - tap, bosAgeBars15: bos ? closed15.length - 1 - bosIndex : null,
+        storyAgeH1: closed1.length - 1 - story.sweepIndex, structure: ctx.structure, location: ctx.location,
+        h4Efficiency: story.h4Efficiency ?? null, h4NetAtr: story.h4NetAtr ?? null, depth: story.depth ?? null, legAtr: story.legAtr ?? null,
+        missing, targetSource: targetPoint ? targetPoint.source : null, targetRoomR: room,
+      },
       _signals: { sweep: !!sweepStories[o.direction], fvg: !!story.fvg, bos_h1: o.category !== 'reversal', choch: o.category === 'reversal', bos_15m: bos, rejection, h4_zone: !!story.h4Zone, bosSwing: story.bosSwing || 'internal' },
     });
   }

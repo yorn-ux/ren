@@ -95,3 +95,10 @@ The regular `node backtest/run.js ...` report now also includes a trade-by-trade
 
 ## Running it on the same phone that runs Ren (Termux)
 `cd ren && git pull`, then `node backtest/fetch.js XAU/USD 2026-11-01 2026-11-30 data/XAUUSD_M15.csv`, then `node backtest/run.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD`. No second machine needed. Stop the Ren server first if the phone is slow. `data/` and `backtest/out/` are not committed, so the key and your data stay local.
+
+## Investigation tools (entry logic)
+
+- `--funnel` (run.js): counts **unique candidates** (one H1 sweep or one H1 momentum impulse candle) by the furthest stage each reached, per pair and category, the global momentum gates as unique H1 hours blocked, and what happened to each qualified signal (ordered, filled, blocked by clock/guard/busy). Trades are identical with or without it; it is slower because blocked bars are analysed too.
+- `trades.csv` now has audit columns: signal price, bars from signal to fill, confirmation type, stop size in 1h ATR, distance of price from the entry (15m ATR), age of the tap/BOS/story, 4h location and efficiency, missing items, target room.
+- Exit experiments in run.js: `--tp-r N`, `--breakeven-at R`, `--partial-at R [--partial-frac F]`, `--trail-after R`. Entries stay identical; changes act from the next bar; a bar that reaches the trigger and the stop counts as a stop.
+- `ablate.js`: one setting changed per experiment on identical data (`--list`, `--exp a,b`, `--common-range`). It never picks a "best" setting; treat anything under 30 trades as noise.
