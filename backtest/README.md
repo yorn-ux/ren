@@ -102,3 +102,8 @@ The regular `node backtest/run.js ...` report now also includes a trade-by-trade
 - `trades.csv` now has audit columns: signal price, bars from signal to fill, confirmation type, stop size in 1h ATR, distance of price from the entry (15m ATR), age of the tap/BOS/story, 4h location and efficiency, missing items, target room.
 - Exit experiments in run.js: `--tp-r N`, `--breakeven-at R`, `--partial-at R [--partial-frac F]`, `--trail-after R`. Entries stay identical; changes act from the next bar; a bar that reaches the trigger and the stop counts as a stop.
 - `ablate.js`: one setting changed per experiment on identical data (`--list`, `--exp a,b`, `--common-range`). It never picks a "best" setting; treat anything under 30 trades as noise.
+
+## Validation tools
+
+- `validate.js`: configurations A (original), B (`maxMissing` 1), C (15m BOS required), D (BOS and rejection required), cost stress (x2, zero) and stop-placement experiments, sliced by pair, year, half-year, direction, category and an optional development/validation/final split (`--dev-end`, `--val-end`). Each configuration is replayed once over the full file and trades are sliced by signal time; results are cached per configuration so an interrupted run resumes.
+- `dataaudit.js`: independent data audit (ordering, duplicates, OHLC validity, filler candles, every gap classified).

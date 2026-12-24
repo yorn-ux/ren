@@ -166,5 +166,20 @@ for (const [name, cfg, group, key] of rejects) {
   const flat = run({ h4: g.mh4(), h1: g.mir(g.mh1Tight()), m15: g.mir(g.mm15(g.mobHigh())) });
   ok([...stagesOf(flat).keys()].every(k => !k.startsWith('gate:') || stagesOf(flat).get(k).size === 1), 'a gate event has exactly one stage per hour');
 }
+
+// 8. What maxMissing 1 does and does not do: it removes setups missing two soft items (grade C), it does NOT require a 15m BOS.
+{ let rejB = 0, rejBkept = 0, cRemoved = 0, cTotal = 0, momentumSame = 0, momentumTotal = 0;
+  for (const [, d] of cases()) {
+    const a = run(d), b = run(d, { maxMissing: 1 });
+    if (!a.hasSetup) { ok(!b.hasSetup, 'maxMissing 1 never creates a setup'); continue; }
+    if (a.category === 'momentum') { momentumTotal++; if (b.hasSetup && b.entry === a.entry && b.grade === a.grade) momentumSame++; continue; }
+    if (a.grade === 'C') { cTotal++; if (!b.hasSetup || b.grade !== 'C') cRemoved++; }
+    if (a.grade === 'B' && a.missing.length === 1 && /15m break of structure/.test(a.missing[0])) { rejB++; if (b.hasSetup && b.grade === 'B') rejBkept++; }
+    if (b.hasSetup) ok(b.missing.length <= 1 || b.category === 'momentum', 'a setup accepted under maxMissing 1 misses at most one item');
+  }
+  ok(cTotal > 0 && cRemoved === cTotal, `every grade C setup disappears under maxMissing 1 (${cRemoved}/${cTotal})`);
+  ok(momentumTotal === momentumSame, `momentum setups are unaffected by maxMissing (${momentumSame}/${momentumTotal})`);
+  ok(rejB === rejBkept, `grade B setups that only lack the 15m BOS are kept by maxMissing 1 (${rejBkept}/${rejB}) -- B does not require a BOS`);
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

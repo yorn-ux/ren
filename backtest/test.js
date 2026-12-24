@@ -79,6 +79,19 @@ const run = (bars, analyzer, extra = {}) => replay({ candles: bars, symbol: 'XAU
   // Ambiguity: a bar that reaches 1R and also hits the stop is a plain stop loss, never a breakeven.
   const amb = base(b => { b[14] = { ...b[14], high: 101.5, low: 96 }; }, { breakevenAtR: 1, partialAtR: 1 }); ok(amb.trades[0].r < -1 && !amb.trades[0].partial, 'same bar reaches 1R and stops: stop first', JSON.stringify(amb.trades[0]));
 }
+
+// Stop-placement experiment: same entry and target price, stop pushed away by N x 15m ATR; R is measured against the new stop.
+{ const withAtr = (dir, e, sl, tp) => { let used = false; return () => used ? { hasSetup: false, message: 'x' } : (used = true, { hasSetup: true, direction: dir, category: 'continuation', grade: 'B', entry: e, stopLoss: sl, target2R: tp, target3R: tp, ratio: '1:2', netRR: 2, opportunityId: dir + ':z', signals: {}, price: 100, audit: { atr15: 1, confirmType: 'rejection' } }); };
+  const bars = fn => { const b = flat(60); b[12] = { ...b[12], low: 98.7 }; fn(b); return b; };
+  const hit = b => { b[15] = { ...b[15], low: 96.5 }; };
+  const base = run(bars(hit), withAtr('BUY', 99, 97, 105)).trades[0], wide = run(bars(hit), withAtr('BUY', 99, 97, 105), { stopExtraAtr15: 1 }).trades[0];
+  ok(base.reason.startsWith('stop'), 'baseline stop is hit by a 96.5 low');
+  ok(!wide || !wide.reason.startsWith('stop') || wide.bars > base.bars, 'a stop 1 ATR further away survives the same candle');
+  const win = b => { b[15] = { ...b[15], high: 105.5 }; };
+  const w0 = run(bars(win), withAtr('BUY', 99, 97, 105)).trades[0], w1 = run(bars(win), withAtr('BUY', 99, 97, 105), { stopExtraAtr15: 1 }).trades[0];
+  ok(w0.reason === 'target' && w1.reason === 'target' && w1.r < w0.r, 'same target price pays fewer R against the wider stop', `${w0.r} vs ${w1.r}`);
+  ok(Math.abs(w1.entry - w0.entry) < 1e-9 && w1.tp === w0.tp, 'entry and target price are unchanged');
+}
 // Funnel: does not change which trades are taken, and counts unique candidates, not repeated evaluations.
 { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-')); const f = path.join(tmp, 'a.csv');
   execFileSync('node', [path.join(__dirname, 'synth.js'), f, 'XAU', '90', '3'], { stdio: 'ignore' });

@@ -293,9 +293,12 @@ function replay(opts) {
     const h4done = h4.slice(0, h4.at(-1).n === 16 ? undefined : -1);
     const regime = regimeAt(h4done, h1Atr.map(x => x.v));
     const tp = r.ratio === '1:3' ? r.target3R : r.target2R;
+    // Stop-placement experiment (opts.stopExtraAtr15): same entry and target PRICE, stop pushed further away by N x 15m ATR.
+    // R is then measured against the wider stop, so every trade still risks 1R (the position would simply be smaller).
+    const widen = x => (opts.stopExtraAtr15 && x.audit?.atr15 ? x.stopLoss - (x.direction === 'BUY' ? 1 : -1) * opts.stopExtraAtr15 * x.audit.atr15 : x.stopLoss);
     day.setups++;
     if (fun) fun.opps.get(r.opportunityId).traded = true;
-    pending = { id: nextTradeId++, direction: r.direction, category: r.category, grade: r.grade, score: r.score ?? null, symbol: opts.symbol, entry: r.entry, stop: r.stopLoss, tp,
+    pending = { id: nextTradeId++, direction: r.direction, category: r.category, grade: r.grade, score: r.score ?? null, symbol: opts.symbol, entry: r.entry, stop: widen(r), tp,
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
       bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i, signalPrice: r.price, audit: r.audit };
   }

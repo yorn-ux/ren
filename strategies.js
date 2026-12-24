@@ -563,6 +563,8 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
       // Facts known at signal time, for the entry-by-entry audit (nothing here is used to decide anything).
       audit: {
         candidateId: candId, atr15: atr, atr1h: atr1, atr4h: atr4, riskPrice: risk, riskAtr1h: risk / atr1, riskAtr15: risk / atr,
+        structureDistAtr15: structure ? sign * (structure.price - entry) / atr : null, // how far the unbroken 15m structure level is beyond the entry
+        obHeightAtr15: (area.high - area.low) / atr, entryToSweepExtremeAtr15: Math.abs(entry - story.sweepExtreme) / atr,
         priceVsEntryAtr15: sign * (price - entry) / atr, confirmType: bos ? (rejection ? 'bos+rejection' : 'bos') : 'rejection',
         tapAgeBars15: closed15.length - 1 - tap, bosAgeBars15: bos ? closed15.length - 1 - bosIndex : null,
         storyAgeH1: closed1.length - 1 - story.sweepIndex, structure: ctx.structure, location: ctx.location,
