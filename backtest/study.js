@@ -66,11 +66,11 @@ function run(symbol, bars, cost, candidates, opts = {}) {
     // Controls use the same stop distance (in price) as the candidate.
     const dist = Math.abs(g.entry - g.stop), buy = direction === 'BUY';
     const inv = simulate(bars, g.i, { direction: buy ? 'SELL' : 'BUY', entry: 0, stop: buy ? g.price + dist : g.price - dist }, cost, 'market');
-    if (inv.filled) controls.inverse.push({ ...inv, symbol, category: rows.at(-1).category });
+    if (inv.filled) controls.inverse.push({ ...inv, symbol, direction: buy ? 'SELL' : 'BUY', category: rows.at(-1).category });
     for (let k = 0; k < 4; k++) {
       const j = warm + Math.floor(rand() * (bars.length - warm - MAX_HOLD - 5)); const px = bars[j].close;
       const r = simulate(bars, j, { direction, entry: 0, stop: buy ? px - dist : px + dist }, cost, 'market');
-      if (r.filled) controls.random.push({ ...r, symbol, category: rows.at(-1).category });
+      if (r.filled) controls.random.push({ ...r, symbol, direction, category: rows.at(-1).category });
     }
   }
   return { rows, controls };
@@ -97,6 +97,13 @@ function markdown(all) {
   L.push('| Group | ' + COLS + ' |', '|---|---|', `| ALL candidates that reached geometry | ${line(rows)} |`, `| controls: random time, same direction and stop size | ${line(all.flatMap(a => a.controls.random))} |`, `| controls: opposite direction at signal time, same stop size | ${line(all.flatMap(a => a.controls.inverse))} |`, '');
   const mt = (title, keyFn) => { L.push(`**${title}**`, '', '| Group | ' + COLS + ' |', '|---|---|'); for (const k of [...new Set(mrows.map(keyFn))].sort()) L.push(`| ${k} | ${line(mrows.filter(r => keyFn(r) === k))} |`); L.push(''); };
   L.push('**Does waiting for the limit price hurt? The same candidates (same stop, 2R target) entered at market at the next open**', '', '| Group | ' + COLS + ' |', '|---|---|', `| market entry, all candidates | ${line(mrows)} |`, `| market entry, candidates whose limit order DID fill | ${line(mrows.filter(r => r.limitFilled))} |`, `| market entry, candidates whose limit order NEVER filled | ${line(mrows.filter(r => !r.limitFilled))} |`, '');
+  // Drift check: a market that mostly rose makes BUYs look better than SELLs for ANY entry rule. The random-time control
+  // has the same direction mix as the candidates, so compare each row with its control.
+  const rnd = all.flatMap(a => a.controls.random);
+  L.push('**Drift check: Ren candidates against random-time entries in the same direction and pair**', '', '| Group | Ren candidates | random-time control | market entry at the signal |', '|---|---|---|---|');
+  for (const [name, f] of [['BUY', r => r.direction === 'BUY'], ['SELL', r => r.direction === 'SELL'], ...[...new Set(rows.map(r => r.symbol))].flatMap(sy => [[`${sy} BUY`, r => r.symbol === sy && r.direction === 'BUY'], [`${sy} SELL`, r => r.symbol === sy && r.direction === 'SELL']])])
+    L.push(`| ${name} | ${line(rows.filter(f))} | ${line(rnd.filter(f))} | ${line(rows.filter(f).map(r => r.mkt).filter(Boolean))} |`);
+  L.push('');
   mt('Market entry by confirmation', r => r.confirmType); mt('Market entry by category', r => r.category);
   table('By what Ren did with it', r => r.outcome, (a, b) => a.localeCompare(b));
   table('By pair', r => r.symbol, (a, b) => a.localeCompare(b));
