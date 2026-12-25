@@ -27,7 +27,7 @@ const DEFAULTS = {
 
   // ---- target and cost validation (all categories) ----
   requireTarget: true,   // a real opposing liquidity target must exist ahead; no target means no trade
-  maxMissing: 2,         // soft confirmations (FVG, 15m BOS, 4h zone) that may be missing: 0 or 1 gives A+/B as before, 2 gives grade C (low confidence)
+  maxMissing: 1,         // soft confirmations (FVG, 15m BOS, 4h zone) that may be missing. 1 = grade A+ and B only. Set 2 to allow grade C again (two missing, low confidence). Grade C was switched off after backtests showed it losing in both halves of 2025-2026 (see PR notes).
   minNetRR: 1.5,         // reward to risk AFTER spread, slippage and commission, at the planned take profit
   // Round-trip trading costs in PRICE units. These are PLACEHOLDERS: replace them with your broker's real
   // spread, commission and slippage before relying on the net numbers.
