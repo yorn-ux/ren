@@ -24,6 +24,7 @@ function simulate(bars, i0, order, cost, mode) {
         if (!touched) { if (i - i0 >= PENDING_BARS) return { filled: false, why: 'expired' }; continue; }
         fillAt = buy ? order.entry + cost.slippage : order.entry - cost.slippage;
       }
+      if (buy ? order.stop >= fillAt : order.stop <= fillAt) return { filled: false, why: 'bad' };
       const risk = Math.abs(fillAt - order.stop); if (!(risk > 0)) return { filled: false, why: 'bad' };
       pos = { fill: fillAt, risk, tp: fillAt + (buy ? 1 : -1) * TP_R * risk, i };
       const stopped = buy ? bar.low <= order.stop : bar.high + cost.spread >= order.stop;
@@ -59,7 +60,9 @@ function run(symbol, bars, cost, candidates, opts = {}) {
     const res = simulate(bars, g.i, { direction, entry: g.entry, stop: g.stop }, cost, 'limit');
     const stages = new Set(c.stages);
     const outcome = stages.has('qualified') ? 'qualified (signal)' : stages.has('rr_ok') ? 'rejected after RR check (net RR, grade, missing)' : stages.has('too_far') ? 'rejected: too_far' : stages.has('stop_too_wide') ? 'rejected: stop_too_wide' : stages.has('rr_too_low') ? 'rejected: rr_too_low' : (stages.has('stop_not_valid') || stages.has('price_ran_away') || stages.has('no_target')) ? 'rejected: other geometry' : 'other';
-    rows.push({ symbol, id: c.id, category: c.category || c.id.split(':')[0], direction, confirmType: g.confirmType, rejOnly: g.confirmType === 'rejection', location: g.location, regime: g.regime?.trend, vol: g.regime?.vol, outcome, t: g.t, ...res });
+    // Same candidate, same stop, but entered at market at the next open instead of waiting for the limit price.
+    const mkt = simulate(bars, g.i, { direction, entry: 0, stop: g.stop }, cost, 'market');
+    rows.push({ mkt, symbol, id: c.id, category: c.category || c.id.split(':')[0], direction, confirmType: g.confirmType, rejOnly: g.confirmType === 'rejection', location: g.location, regime: g.regime?.trend, vol: g.regime?.vol, outcome, t: g.t, ...res });
     // Controls use the same stop distance (in price) as the candidate.
     const dist = Math.abs(g.entry - g.stop), buy = direction === 'BUY';
     const inv = simulate(bars, g.i, { direction: buy ? 'SELL' : 'BUY', entry: 0, stop: buy ? g.price + dist : g.price - dist }, cost, 'market');
@@ -90,7 +93,11 @@ function markdown(all) {
     L.push(`**${title}**`, '', '| Group | ' + COLS + ' |', '|---|---|');
     const keys = [...new Set(rows.map(keyFn))].sort(order); for (const k of keys) L.push(`| ${k} | ${line(rows.filter(r => keyFn(r) === k))} |`); L.push('');
   };
+  const mrows = rows.filter(r => r.mkt).map(r => ({ ...r.mkt, category: r.category, confirmType: r.confirmType, limitFilled: r.filled }));
   L.push('| Group | ' + COLS + ' |', '|---|---|', `| ALL candidates that reached geometry | ${line(rows)} |`, `| controls: random time, same direction and stop size | ${line(all.flatMap(a => a.controls.random))} |`, `| controls: opposite direction at signal time, same stop size | ${line(all.flatMap(a => a.controls.inverse))} |`, '');
+  const mt = (title, keyFn) => { L.push(`**${title}**`, '', '| Group | ' + COLS + ' |', '|---|---|'); for (const k of [...new Set(mrows.map(keyFn))].sort()) L.push(`| ${k} | ${line(mrows.filter(r => keyFn(r) === k))} |`); L.push(''); };
+  L.push('**Does waiting for the limit price hurt? The same candidates (same stop, 2R target) entered at market at the next open**', '', '| Group | ' + COLS + ' |', '|---|---|', `| market entry, all candidates | ${line(mrows)} |`, `| market entry, candidates whose limit order DID fill | ${line(mrows.filter(r => r.limitFilled))} |`, `| market entry, candidates whose limit order NEVER filled | ${line(mrows.filter(r => !r.limitFilled))} |`, '');
+  mt('Market entry by confirmation', r => r.confirmType); mt('Market entry by category', r => r.category);
   table('By what Ren did with it', r => r.outcome, (a, b) => a.localeCompare(b));
   table('By pair', r => r.symbol, (a, b) => a.localeCompare(b));
   table('By category', r => r.category, (a, b) => a.localeCompare(b));
