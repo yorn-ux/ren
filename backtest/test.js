@@ -92,6 +92,20 @@ const run = (bars, analyzer, extra = {}) => replay({ candles: bars, symbol: 'XAU
   ok(w0.reason === 'target' && w1.reason === 'target' && w1.r < w0.r, 'same target price pays fewer R against the wider stop', `${w0.r} vs ${w1.r}`);
   ok(Math.abs(w1.entry - w0.entry) < 1e-9 && w1.tp === w0.tp, 'entry and target price are unchanged');
 }
+
+// Candidate outcome study: the stand-alone simulation follows the same fill and exit rules as the replay.
+{ const st = require('./study'); const cost = { spread: 0, slippage: 0, commission: 0 };
+  const bars = flat(40);
+  const buyOrder = { direction: 'BUY', entry: 99, stop: 97 };
+  let b = bars.map(x => ({ ...x })); b[10] = { ...b[10], low: 98.9 }; b[12] = { ...b[12], high: 103.5 };
+  let r = st.simulate(b, 8, buyOrder, cost, 'limit'); ok(r.filled && r.reason === 'target' && Math.abs(r.r - 2) < 1e-9, 'limit order fills when touched and reaches the 2R target', JSON.stringify(r));
+  b = bars.map(x => ({ ...x })); r = st.simulate(b, 8, buyOrder, cost, 'limit'); ok(!r.filled && r.why === 'expired', 'an order that is never touched expires');
+  b = bars.map(x => ({ ...x })); b[10] = { ...b[10], low: 96 }; r = st.simulate(b, 8, buyOrder, cost, 'limit'); ok(!r.filled && r.why === 'invalidated', 'price through the stop before the fill cancels the order');
+  b = bars.map(x => ({ ...x })); b[10] = { ...b[10], low: 98.9 }; b[11] = { ...b[11], low: 96.5, high: 104 }; r = st.simulate(b, 8, buyOrder, cost, 'limit'); ok(r.reason === 'stop' && Math.abs(r.r + 1) < 1e-9, 'a candle that touches both stop and target counts as a stop');
+  const sell = { direction: 'SELL', entry: 101, stop: 103 }; b = bars.map(x => ({ ...x })); b[10] = { ...b[10], high: 101.1 }; b[12] = { ...b[12], low: 96.5 };
+  r = st.simulate(b, 8, sell, cost, 'limit'); ok(r.reason === 'target' && Math.abs(r.r - 2) < 1e-9, 'SELL mirror: target reached');
+  const w = st.wilson(2, 21); ok(w[0] < 0.03 && w[1] > 0.25 && w[1] < 0.35, 'Wilson interval for 2 of 21', JSON.stringify(w));
+}
 // Funnel: does not change which trades are taken, and counts unique candidates, not repeated evaluations.
 { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-')); const f = path.join(tmp, 'a.csv');
   execFileSync('node', [path.join(__dirname, 'synth.js'), f, 'XAU', '90', '3'], { stdio: 'ignore' });

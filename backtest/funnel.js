@@ -15,7 +15,7 @@ const RANK = {};
   'uncontrolled_pullback', 'choppy',                                                          // momentum checks
   'story',
   // M15 stage (all categories), in the order the engine applies the checks
-  'no_h4_zone', 'not_retraced', 'order_block_failed', 'no_confirmation', 'confirmed', 'too_far', 'stop_not_valid', 'stop_too_wide',
+  'no_h4_zone', 'not_retraced', 'order_block_failed', 'no_confirmation', 'confirmed', 'geometry', 'too_far', 'stop_not_valid', 'stop_too_wide',
   'price_ran_away', 'no_target', 'rr_too_low', 'rr_ok', 'net_rr_too_low', 'shallow_needs_bos', 'score_too_low', 'too_much_missing', 'qualified',
 ].forEach((s, i) => { RANK[s] = i + 1; });
 const MILESTONES = [['story', 'H1 story complete'], ['not_retraced', 'reached the M15 retrace check'], ['confirmed', 'M15 confirmation'], ['rr_ok', 'stop, target and RR ok'], ['qualified', 'qualified (a signal)']];

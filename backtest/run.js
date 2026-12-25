@@ -7,6 +7,7 @@
 //   --from 2025-01-01 --to 2025-12-31   evaluation window (UTC). Earlier candles are still used as history.
 //   --pending-bars 8     how many 15m bars a limit order stays valid        --max-hold 192   bars before a timeout exit
 //   --funnel             also count unique candidates per stage and where qualified signals went (slower: analyses blocked bars too)
+//   --study              candidate outcome study: stand-alone fixed-2R outcomes for EVERY confirmed candidate, with random and wrong-way controls (implies --funnel)
 //   --tp-r N  --breakeven-at R  --partial-at R [--partial-frac F]  --trail-after R   exit-management experiments (same entries)
 //   --no-guards          do not apply the daily/streak risk guards          --warmup 1600    15m bars of history before the first signal
 // Several --m15/--symbol pairs may be given; they are matched in order.
@@ -14,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadCsv, replay, stats, groupBy, REGIME } = require('./lib');
 const funnelLib = require('./funnel');
+const studyLib = require('./study');
 
 function parseArgs(argv) {
   const a = { m15: [], symbol: [] };
@@ -22,6 +24,7 @@ function parseArgs(argv) {
     if (k === '--m15') a.m15.push(argv[++i]); else if (k === '--symbol') a.symbol.push(argv[++i]);
     else if (k === '--no-guards') a.guards = false;
     else if (k === '--funnel') a.funnel = true;
+    else if (k === '--study') { a.study = true; a.funnel = true; }
     else if (k === '--hold-weekend') a.holdWeekend = true; else if (k === '--no-clock') a.clock = false;
     else if (k.startsWith('--')) a[k.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = argv[++i];
   }
@@ -37,7 +40,7 @@ function main() {
   const out = a.out || path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
   const from = a.from ? Date.parse(a.from + 'T00:00:00Z') / 1000 : null, to = a.to ? Date.parse(a.to + 'T23:59:59Z') / 1000 : null;
   const exitOpts = (a.tpR || a.breakevenAt || a.partialAt || a.trailAfter) ? { tpR: a.tpR ? +a.tpR : null, breakevenAtR: a.breakevenAt ? +a.breakevenAt : null, partialAtR: a.partialAt ? +a.partialAt : null, partialFrac: a.partialFrac ? +a.partialFrac : 0.5, trailAfterR: a.trailAfter ? +a.trailAfter : null } : null;
-  const funnels = [];
+  const funnels = [], studies = [];
   const all = [], notes = [], rejections = {}, perPair = {}, allMomentumCandidates = [], allSetupCandidates = [];
 
   a.m15.forEach((file, idx) => {
@@ -48,6 +51,7 @@ function main() {
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
     const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
+    if (a.study && res.funnel) studies.push(studyLib.run(symbol, res.bars, res.cost, res.funnel.candidates));
     if (res.funnel) funnels.push(funnelLib.summarize(symbol, res.funnel, res.trades, res.skipped));
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
     allMomentumCandidates.push(...(res.momentumCandidates || []));
@@ -133,6 +137,7 @@ function main() {
     entrySlippageApplied: t.entrySlippageApplied, exitSlippageApplied: t.exitSlippageApplied,
     spreadAssumption: t.spreadAssumption, commissionApplied: t.commissionApplied, audit: t.audit, signalPrice: t.signalPrice, barsSignalToFill: t.openedAt - t.createdAt,
   }));
+  if (studies.length) fs.writeFileSync(path.join(out, 'study.csv'), ['symbol,id,category,direction,confirmType,location,regime,outcome,filled,reason,r,mfeR,bars', ...studies.flatMap(s => s.rows).map(x => [x.symbol, x.id, x.category, x.direction, x.confirmType, x.location, x.regime, x.outcome, x.filled, x.reason || x.why, x.r != null ? Math.round(x.r * 1000) / 1000 : '', x.mfeR != null ? Math.round(x.mfeR * 100) / 100 : '', x.bars ?? ''].join(','))].join('\n'));
   report.funnel = funnels; report.exitManagement = exitOpts;
   report.executionModel = {
     inputQuotes: 'Bid OHLC candles.',
@@ -162,6 +167,7 @@ function main() {
     ...table('Momentum: sweep present or not', report.momentumWithSweepContext),
     '### Trade-by-trade audit', '', '| ID | Pair | Category | Direction | Grade | Signal UTC | Fill UTC | Exit UTC | Entry | SL | TP | Exit | Reason | Risk | Gross R | Net R | MFE R | MAE R |', '|---:|---|---|---|---|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|', ...(tradeRows ? tradeRows.split('\\n') : ['| — | — | — | — | — | — | — | — | — | — | — | — | No trades | — | — | — | — | — |']), '',
     '### Excursion diagnostics', '', `- Losing trades: ${report.excursion.losers}/${report.excursion.trades}; ${report.excursion.losersThatReached1R} reached 1R, ${report.excursion.losersThatReachedHalfR} reached 0.5R, ${report.excursion.losersNeverMovedMoreThanQuarterR} never exceeded 0.25R.`, `- Median MFE: ${report.excursion.medianMfeRAll}R overall; ${report.excursion.medianMfeRLosing}R on losers. Median MAE: ${report.excursion.medianMaeRAll}R. Stopped within two bars: ${report.excursion.stoppedWithin2Bars}.`, `- ${report.excursion.caveat}`, '',
+    ...(studies.length ? [studyLib.markdown(studies), ''] : []),
     ...(funnels.length ? ['### Candidate funnel (unique candidates, not repeated M15 evaluations)', '', ...funnels.map(f => funnelLib.markdown(f)), ''] : ['_Run with --funnel for the candidate funnel and unique-signal counts._', '']),
     '### Execution and cost assumptions', '', `- ${report.executionModel.inputQuotes}`, `- ${report.executionModel.entry}`, `- ${report.executionModel.exits}`, `- ${report.executionModel.commission}`, `- ${report.executionModel.ambiguity}`, `- ${report.executionModel.clockFilters}`, ...Object.entries(perPair).map(([symbol,p])=>`- ${symbol}: spread ${p.cost.spread}, slippage ${p.cost.slippage} each side, commission ${p.cost.commission} (price units; verify against broker/account).`), '',
     '### Rejections per 15-minute evaluation (not unique setups)', '', ...Object.entries(rejections).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, n]) => `- ${k}: ${n}`), '',

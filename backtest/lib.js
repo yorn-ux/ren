@@ -265,6 +265,7 @@ function replay(opts) {
         if (e.category && !c.category) c.category = e.category;
         if (e.direction && !c.direction) c.direction = e.direction;
         c.stages.add(e.stage); c.lastStage = e.stage; c.lastT = closeT; c.evals++;
+        if (e.geo && !c.geo) { const h4d = h4.slice(0, h4.at(-1).n === 16 ? undefined : -1); c.geo = { ...e.geo, t: closeT, i, regime: regimeAt(h4d, h1Atr.map(x => x.v)) }; }
       }
       if (r.hasSetup) {
         const key = r.opportunityId;
@@ -302,7 +303,7 @@ function replay(opts) {
       plannedNetRR: r.netRR, ratio: r.ratio, opportunityId: r.opportunityId, others: (r.signals.others || []).map(o => o.category).join('+'), sweep: r.signals.sweep, fvg: r.signals.fvg,
       bos: r.signals.bos_h1, trend: regime.trend, vol: regime.vol, signalT: closeT, createdAt: i, signalPrice: r.price, audit: r.audit };
   }
-  return { funnel: fun ? { candidates: [...fun.candidates.values()].map(c => ({ ...c, stages: [...c.stages] })), gates: [...fun.gates.values()].map(c => ({ ...c, stages: [...c.stages] })), opportunities: [...fun.opps.values()], evaluations: fun.evaluations, h1Hours: fun.hours.size } : null, trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], setupCandidates: [...setupCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
+  return { bars, cost, funnel: fun ? { candidates: [...fun.candidates.values()].map(c => ({ ...c, stages: [...c.stages] })), gates: [...fun.gates.values()].map(c => ({ ...c, stages: [...c.stages] })), opportunities: [...fun.opps.values()], evaluations: fun.evaluations, h1Hours: fun.hours.size } : null, trades, skipped, rejections, signalsSeen, momentumCandidates: [...momentumCandidates.values()], setupCandidates: [...setupCandidates.values()], cost, cfg, openAtEnd: !!(pos || pending) };
 }
 
 // ---- statistics -------------------------------------------------------------------------------------------
