@@ -18,9 +18,21 @@ function isForexMarketOpen(at = new Date()) {
   return true;
 }
 
+// US stock market: Monday to Friday, 9:30 to 16:00 New York time (DST handled). Holidays are not listed.
+function isUsStockMarketOpen(at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', weekday: 'short', hour: '2-digit',
+    minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  const minutes = Number(p.hour) * 60 + Number(p.minute);
+  return !['Sat', 'Sun'].includes(p.weekday) && minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+}
+
 function isMarketOpenFor(symbol) {
   if (isBinanceSupported(symbol)) return true; // crypto: always open
+  if (String(symbol).toUpperCase() === 'QQQ') return isUsStockMarketOpen();
   return isForexMarketOpen(); // forex/gold: subject to weekend closure
 }
 
-module.exports = { isMarketOpenFor, isForexMarketOpen };
+module.exports = { isMarketOpenFor, isForexMarketOpen, isUsStockMarketOpen };

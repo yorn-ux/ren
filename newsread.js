@@ -15,7 +15,7 @@ async function writeRead(events) {
   if (!soon.length) return '';
   const list = soon.map(e => `${clock(e.ts)} ${e.currency} ${e.title} (${e.impact}) forecast ${e.forecast || '-'} previous ${e.previous || '-'}`).join('\n');
   const reply = await callGroq([
-    { role: 'system', content: 'You are Ren, a calm, formal trading assistant. Using only the events listed, write at most 45 words on what matters for Gold and EURUSD around them. Name practical cautions such as wide spreads and fake sweeps. Do not predict a direction as fact and do not invent figures. Plain text, no lists.' },
+    { role: 'system', content: 'You are Ren, a calm, formal trading assistant. Using only the events listed, write at most 45 words on what matters for Gold, EURUSD and the Nasdaq around them. Name practical cautions such as wide spreads and fake sweeps. Do not predict a direction as fact and do not invent figures. Plain text, no lists.' },
     { role: 'user', content: `Upcoming events (Nairobi time):\n${list}` },
   ], { reasoningEffort: 'low', maxTokens: 400 });
   return String(reply.content || '').replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -23,8 +23,8 @@ async function writeRead(events) {
 
 async function findHeadlines() {
   const reply = await callGroq([
-    { role: 'system', content: 'Search the web. Find 3 current headlines from reputable sites, published in the last 24 hours, about gold or the euro and US dollar. Reply with ONLY a JSON array like [{"title":"...","url":"https://..."}]. Never invent a headline or link. If you find none, reply [].' },
-    { role: 'user', content: 'Latest gold and EURUSD market headlines.' },
+    { role: 'system', content: 'Search the web. Find 3 current headlines from reputable sites, published in the last 24 hours, about gold, the euro and US dollar, or the Nasdaq. Reply with ONLY a JSON array like [{"title":"...","url":"https://..."}]. Never invent a headline or link. If you find none, reply [].' },
+    { role: 'user', content: 'Latest gold, EURUSD and Nasdaq market headlines.' },
   ], { model: 'openai/gpt-oss-20b', tools: [{ type: 'browser_search' }], toolChoice: 'required', reasoningEffort: 'low', maxTokens: 1500, fallback: false });
   const m = String(reply.content || '').match(/\[[\s\S]*\]/);
   if (!m) return [];

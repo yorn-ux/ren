@@ -7,6 +7,8 @@ const { isMarketOpenFor } = require('./marketHours');
 const { dueSoon, getCalendar } = require('./calendar');
 const { checkRiskGuards, RULES } = require('./guards');
 
+const watchlist = require('./watchlist');
+
 const STRATEGY = 'playbook-v3';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
@@ -16,8 +18,8 @@ db.ready.then(() => db.run("UPDATE trades SET status = 'expired', closed_at = CU
 const price = v => v.toFixed(v > 100 ? 2 : 5);
 
 async function getTradeRecommendation(uid, symbol, name = symbol) {
-  if (!['XAU/USD', 'EUR/USD'].includes(String(symbol).toUpperCase())) {
-    const message = `Unsupported symbol ${symbol}. Ren only has configured strategy costs and watchlist support for XAU/USD and EUR/USD.`;
+  if (!watchlist.some(a => a.symbol === String(symbol).toUpperCase())) {
+    const message = `Unsupported symbol ${symbol}. Ren only has configured strategy costs and watchlist support for ${watchlist.map(a => a.symbol).join(', ')}.`;
     return { hasSetup: false, unsupportedSymbol: true, message, text: message };
   }
   if (!isMarketOpenFor(symbol)) {

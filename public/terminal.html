@@ -118,7 +118,7 @@ const link = t => esc(t).replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, u => '<a hr
 
 const screen = $('screen'), input = $('input');
 let busy = false;
-const ASSETS = { gold: ['XAU/USD', 'Gold'], xau: ['XAU/USD', 'Gold'], eur: ['EUR/USD', 'EUR/USD'], eurusd: ['EUR/USD', 'EUR/USD'], 'eur/usd': ['EUR/USD', 'EUR/USD'] };
+const ASSETS = { gold: ['XAU/USD', 'Gold'], xau: ['XAU/USD', 'Gold'], eur: ['EUR/USD', 'EUR/USD'], eurusd: ['EUR/USD', 'EUR/USD'], 'eur/usd': ['EUR/USD', 'EUR/USD'], nasdaq: ['QQQ', 'Nasdaq'], qqq: ['QQQ', 'Nasdaq'] };
 
 async function api(url, options = {}) {
   // Never let one slow request freeze the prompt.
@@ -177,11 +177,11 @@ const tradeLine = t => `[${t.id}] ${t.name} ${t.direction}  entry ${money(t.entr
 const HELP = [
   'commands',
   '  status                 markets, scanner and counts',
-  '  scan                   scan Gold and EUR/USD now',
-  '  analyze gold|eur       check one market now',
+  '  scan                   scan Gold, EUR/USD and Nasdaq now',
+  '  analyze gold|eur|nasdaq check one market now',
   '  pending                setups waiting for your decision',
   '  open                   approved trades still running',
-  '  approve|reject <id|gold|eur>',
+  '  approve|reject <id|gold|eur|nasdaq>',
   '  history                recent closed trades',
   '  stats                  win rate by ratio',
   '  review                 what Ren has learned from its own trades',
@@ -217,7 +217,7 @@ async function handle(raw) {
       const s = await api('/api/status');
       print(`brain     ${s.ai?.provider ? s.ai.provider : 'not used yet'}${s.ai?.fallbackReady ? '  (Gemini backup ready)' : '  (no Gemini backup)'}`, 'sys');
       print(`scanner   ${s.scanning ? 'scanning now' : 'idle (scans every 15 minutes)'}`, 'sys');
-      for (const a of ['XAU/USD', 'EUR/USD']) {
+      for (const a of ['XAU/USD', 'EUR/USD', 'QQQ']) {
         const m = await api('/api/market-status/' + encodeURIComponent(a));
         print(`${a.padEnd(9)} ${m.open ? 'open ' : 'closed'}  ${m.reason}`, m.open ? 'ok' : 'warn');
       }
@@ -226,7 +226,7 @@ async function handle(raw) {
     case 'scan': await post('/api/scan'); refresh(); return print('scan started. watch the live log.', 'ok');
     case 'analyze': {
       const a = ASSETS[arg];
-      if (!a) return print('usage: analyze gold | analyze eur', 'warn');
+      if (!a) return print('usage: analyze gold | analyze eur | analyze nasdaq', 'warn');
       print(`reading ${a[1]} on 4h / 1h / 15m ...`, 'sys');
       const r = await post(`/api/analyze/${encodeURIComponent(a[0])}/${encodeURIComponent(a[1])}`);
       refresh();
@@ -239,7 +239,7 @@ async function handle(raw) {
       return list.forEach(t => print(tradeLine(t), t.direction === 'BUY' ? 'buy' : 'sell'));
     }
     case 'approve': case 'reject': {
-      if (!arg) return print(`usage: ${cmd} <id|gold|eur>`, 'warn');
+      if (!arg) return print(`usage: ${cmd} <id|gold|eur|nasdaq>`, 'warn');
       const t = await findPending(arg);
       if (!t) return print('no matching pending setup.', 'warn');
       await post(`/api/trades/${t.id}/${cmd.toLowerCase()}`);
@@ -377,8 +377,8 @@ async function refresh() {
     const trades = await api('/api/trades');
     $('npending').textContent = trades.filter(t => t.status === 'pending_approval').length;
     $('nopen').textContent = trades.filter(t => t.status === 'open').length;
-    const ms = await Promise.all(['XAU/USD', 'EUR/USD'].map(a => api('/api/market-status/' + encodeURIComponent(a))));
-    $('markets').innerHTML = ['GOLD', 'EUR/USD'].map((n, i) => `${n} <b>${ms[i].open ? 'open' : 'closed'}</b>`).join('  ');
+    const ms = await Promise.all(['XAU/USD', 'EUR/USD', 'QQQ'].map(a => api('/api/market-status/' + encodeURIComponent(a))));
+    $('markets').innerHTML = ['GOLD', 'EUR/USD', 'NASDAQ'].map((n, i) => `${n} <b>${ms[i].open ? 'open' : 'closed'}</b>`).join('  ');
   } catch (e) {
     $('scandot').className = 'dot';
     $('scanstate').textContent = 'offline';

@@ -1,5 +1,5 @@
 // Shared market-status API. Forex session boundaries come from marketHours.js so DST is consistent everywhere.
-const { isForexMarketOpen } = require('./marketHours');
+const { isForexMarketOpen, isUsStockMarketOpen } = require('./marketHours');
 
 const MARKETS = {
   CRYPTO: 'crypto',
@@ -8,9 +8,6 @@ const MARKETS = {
 };
 
 // --- helpers ---
-function nowUtc() { return new Date(); }
-function utcDay(d = nowUtc()) { return d.getUTCDay(); }
-function utcHour(d = nowUtc()) { return d.getUTCHours() + d.getUTCMinutes() / 60; }
 
 // --- Crypto: 24/7, always open ---
 function isCryptoOpen() {
@@ -22,19 +19,10 @@ function isForexOpen(at = new Date()) {
   const open = isForexMarketOpen(at);
   return { open, reason: open ? 'Forex open' : 'Forex closed — weekend session' };
 }
-// --- Stocks: rough approximation (US market hours) ---
-// Monday–Friday, 14:30 – 21:00 UTC (roughly NYSE 9:30–16:00 ET, ignoring DST nuance)
-function isStocksOpen() {
-  const day = utcDay();
-  const hour = utcHour();
-
-  if (day === 0 || day === 6) {
-    return { open: false, reason: 'Stocks closed — weekend' };
-  }
-  if (hour < 14.5 || hour >= 21) {
-    return { open: false, reason: 'Stocks closed — outside US market hours' };
-  }
-  return { open: true, reason: 'Stocks open' };
+// --- Stocks: regular US session, from marketHours.js so DST is right ---
+function isStocksOpen(at = new Date()) {
+  const open = isUsStockMarketOpen(at);
+  return { open, reason: open ? 'Stocks open' : 'Stocks closed — outside US market hours' };
 }
 
 // --- Infer market from symbol / name ---

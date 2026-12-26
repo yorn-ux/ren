@@ -286,8 +286,8 @@ app.get('/api/trades', async (req, res) => {
 
 app.post('/api/analyze/:symbol/:name', async (req, res) => {
   const { symbol, name } = req.params;
-  if (!['XAU/USD', 'EUR/USD'].includes(String(symbol).toUpperCase())) {
-    return res.status(400).json({ hasSetup: false, unsupportedSymbol: true, error: 'Ren supports analysis only for XAU/USD and EUR/USD.' });
+  if (!watchlist.some(a => a.symbol === String(symbol).toUpperCase())) {
+    return res.status(400).json({ hasSetup: false, unsupportedSymbol: true, error: `Ren supports analysis only for ${watchlist.map(a => a.symbol).join(', ')}.` });
   }
   try {
     res.json(await getTradeRecommendation(req.user.id, symbol, name));
