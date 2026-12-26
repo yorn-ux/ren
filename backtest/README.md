@@ -107,3 +107,7 @@ The regular `node backtest/run.js ...` report now also includes a trade-by-trade
 
 - `validate.js`: configurations A (original), B (`maxMissing` 1), C (15m BOS required), D (BOS and rejection required), cost stress (x2, zero) and stop-placement experiments, sliced by pair, year, half-year, direction, category and an optional development/validation/final split (`--dev-end`, `--val-end`). Each configuration is replayed once over the full file and trades are sliced by signal time; results are cached per configuration so an interrupted run resumes.
 - `dataaudit.js`: independent data audit (ordering, duplicates, OHLC validity, filler candles, every gap classified).
+
+## Day-trading playbook (research)
+
+`--playbook intraday` replays `intraday.js` instead of the 4h/1h structure playbook: session-liquidity sweep or 1h-trend pullback, then a 15m break of structure; London/New York hours only; stop beyond the sweep/pullback extreme; fixed 2R; everything flat by 20:00 UTC (`--flat-hour N`). Add `--study` for the random-time and wrong-way controls. It is not wired into the live brain. No edge is claimed until it beats the random-time control in both 2023-24 and 2025-26.

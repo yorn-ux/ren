@@ -1,0 +1,118 @@
+// Ren day-trading playbook ("intraday"): 4h and 1h give the bias, the 15m chart gives the entry, every trade is closed the same day.
+// Two setups, both built on the 15m break of structure that the backtests say must be present:
+//   sweep    : a 15m candle takes the Asian-session high/low or the previous day's high/low and closes back inside (a liquidity
+//              grab), then a 15m candle breaks the last swing the other way. Entry after the break, stop beyond the sweep.
+//   pullback : the 1h structure is up (or down), the 15m pulls back, then breaks the last lower high (higher low) in the
+//              direction of the trend. Entry after the break, stop beyond the pullback extreme.
+// Signals only inside the London and New York hours (UTC). Nothing here places an order: Ren still only suggests.
+// This module is RESEARCH until the backtests and the unseen-period test support it; it is not wired into the live brain.
+const { findSwings } = require('./strategies');
+
+const DEFAULTS = {
+  setups: ['sweep', 'pullback'],
+  startHour: 7, endHour: 16,        // UTC: signals only from 07:00 to 16:00 (London and New York)
+  lastEntryHour: 15.5,
+  sweepLookback: 10,                // the sweep candle may be at most this many 15m bars old
+  bosWindow: 8,                     // the break of structure must be at most this many bars old
+  minSweepAtr: 0.05,                // wick beyond the level, in 15m ATR
+  bias: 'h1',                       // 'off' | 'h1' | 'h4': the sweep setup must agree with this structure; 'pullback' always needs one ('h1' unless 'h4')
+  stopBufferAtr: 0.15,              // beyond the stop reference, in 15m ATR
+  minRiskAtr: 0.6, maxRiskAtr: 3.0, // stop size window, in 15m ATR (day-trading stops stay small)
+  maxEntryAtr: 1.5,                 // price may be this far (15m ATR) from the entry
+  entryMode: 'market',              // 'market' (enter at the signal) | 'retest' (limit at the broken swing)
+  pullbackMinAtr: 1.0, pullbackLookback: 40,
+};
+
+const day = t => Math.floor(t / 86400);
+const atrOf = c => { const n = 14; if (c.length < n + 1) return 0; let a = 0; for (let i = 1; i <= n; i++) a += Math.max(c[i].high - c[i].low, Math.abs(c[i].high - c[i - 1].close), Math.abs(c[i].low - c[i - 1].close)) / n;
+  for (let i = n + 1; i < c.length; i++) a = (a * (n - 1) + Math.max(c[i].high - c[i].low, Math.abs(c[i].high - c[i - 1].close), Math.abs(c[i].low - c[i - 1].close))) / n; return a; };
+
+function structureOf(candles) {
+  const s = findSwings(candles, 2); const h = s.highs.slice(-2), l = s.lows.slice(-2);
+  if (h.length < 2 || l.length < 2) return 'range';
+  if (h[1].price > h[0].price && l[1].price > l[0].price) return 'bullish';
+  if (h[1].price < h[0].price && l[1].price < l[0].price) return 'bearish';
+  return 'range';
+}
+
+function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) {
+  const C = { ...DEFAULTS, ...((opts.config && opts.config.intraday) || {}) };
+  const events = []; const diag = { momentum: {}, candidates: {}, events };
+  const closed = m15.slice(0, -1), closed1 = h1.slice(0, -1), closed4 = h4.slice(0, -1);
+  const none = why => ({ hasSetup: false, diag, message: `No setup on ${name}. ${why}` });
+  if (closed.length < 120 || !closed.at(-1).t) return none('Not enough 15m candles.');
+  const n = closed.length, last = closed[n - 1], price = last.close, closeT = last.t + 900;
+  const hour = (closeT % 86400) / 3600;
+  if (hour < C.startHour || hour >= C.endHour) return none('Outside the London and New York hours.');
+  if (hour >= C.lastEntryHour) return none('Too late in the session for a new entry.');
+  const atr = atrOf(closed.slice(-80)), atr1 = atrOf(closed1.slice(-60));
+  if (!atr) return none('No volatility reading.');
+  const bias = { h1: structureOf(closed1.slice(-120)), h4: structureOf(closed4.slice(-80)) };
+  const biasDir = C.bias === 'off' ? null : bias[C.bias];
+  const agrees = dir => C.bias === 'off' || (biasDir === (dir === 'BUY' ? 'bullish' : 'bearish'));
+
+  // Key levels of the current UTC day
+  const today = day(closeT - 1), prevDays = [...new Set(closed.map(c => day(c.t)))].filter(d => d < today).sort((a, b) => b - a);
+  const asian = closed.filter(c => day(c.t) === today && (c.t % 86400) < 7 * 3600), prev = prevDays.length ? closed.filter(c => day(c.t) === prevDays[0]) : [];
+  const levels = [];
+  if (asian.length >= 8) levels.push({ k: 'asianHigh', price: Math.max(...asian.map(c => c.high)), side: 'SELL' }, { k: 'asianLow', price: Math.min(...asian.map(c => c.low)), side: 'BUY' });
+  if (prev.length >= 40) levels.push({ k: 'prevDayHigh', price: Math.max(...prev.map(c => c.high)), side: 'SELL' }, { k: 'prevDayLow', price: Math.min(...prev.map(c => c.low)), side: 'BUY' });
+
+  const cands = [];
+  const consider = (category, dir, stamp, key, entryRef, stopRef, bosAge) => {
+    const sign = dir === 'BUY' ? 1 : -1;
+    const id = `${category}:${dir}:${stamp}`, push = (stage, extra) => events.push({ id, stage, category, direction: dir, m15: true, ...extra });
+    const buffer = atr * C.stopBufferAtr, stop = stopRef - sign * buffer, entry = C.entryMode === 'retest' ? entryRef : price;
+    const oppId = `${category}:${dir}:${key}:${stamp}`;
+    push('geometry', { geo: { entry, stop, price, atr15: atr, atr1h: atr1, confirmType: 'bos', location: '-', structure: bias.h1, oppId } });
+    const risk = sign * (entry - stop);
+    if (Math.abs(price - entry) > atr * C.maxEntryAtr) { push('too_far'); return; }
+    if (risk < atr * C.minRiskAtr || sign * (price - stop) <= 0) { push('stop_not_valid'); return; }
+    if (risk > atr * C.maxRiskAtr) { push('stop_too_wide'); return; }
+    push('qualified');
+    cands.push({ category, dir, id, oppId, entry, stop, risk, key, bosAge });
+  };
+
+  // Setup 1: session liquidity sweep, then a 15m break of structure
+  if (C.setups.includes('sweep')) for (const dir of ['SELL', 'BUY']) {
+    if (!agrees(dir)) continue; const sign = dir === 'BUY' ? 1 : -1;
+    for (const lv of levels.filter(l => l.side === dir)) {
+      for (let j = n - 1; j >= Math.max(5, n - C.sweepLookback); j--) {
+        const c = closed[j];
+        const swept = dir === 'SELL' ? c.high > lv.price + C.minSweepAtr * atr && c.close < lv.price : c.low < lv.price - C.minSweepAtr * atr && c.close > lv.price;
+        if (!swept) continue;
+        if (closed.slice(j + 1).some(x => (dir === 'SELL' ? x.close > lv.price : x.close < lv.price))) break;     // broke out instead: not a sweep
+        const sw = findSwings(closed.slice(0, j + 1), 2), ref = (dir === 'SELL' ? sw.lows : sw.highs).filter(s => s.index <= j - 2).at(-1);
+        if (!ref) break;
+        let k = -1; for (let q = j + 1; q < n; q++) if (dir === 'SELL' ? closed[q].close < ref.price : closed[q].close > ref.price) { k = q; break; }
+        if (k < 0 || n - 1 - k > C.bosWindow) break;
+        const extreme = dir === 'SELL' ? Math.max(...closed.slice(j).map(x => x.high)) : Math.min(...closed.slice(j).map(x => x.low));
+        consider('intraday-sweep', dir, closed[j].t, lv.k, ref.price, extreme, n - 1 - k); break;
+      }
+    }
+  }
+  // Setup 2: pullback in the direction of the 1h (or 4h) structure, then a 15m break of structure
+  if (C.setups.includes('pullback')) for (const dir of ['BUY', 'SELL']) {
+    const want = dir === 'BUY' ? 'bullish' : 'bearish', st = C.bias === 'h4' ? bias.h4 : bias.h1; if (st !== want) continue;
+    const win = closed.slice(-C.pullbackLookback), off = n - win.length, sw = findSwings(win, 2);
+    const legs = dir === 'BUY' ? sw.highs : sw.lows, pulls = dir === 'BUY' ? sw.lows : sw.highs; if (!legs.length) continue;
+    const H = legs.at(-1), P = pulls.filter(s => s.index > H.index).at(-1); if (!P) continue;
+    const depth = dir === 'BUY' ? H.price - P.price : P.price - H.price; if (depth < C.pullbackMinAtr * atr) continue;
+    const mid = legs.filter(s => s.index > H.index && s.index < P.index).at(-1);   // a lower high (higher low) inside the pullback, if any
+    const level = mid ? mid.price : H.price;
+    let k = -1; for (let q = P.index + 1; q < win.length; q++) if (dir === 'BUY' ? win[q].close > level : win[q].close < level) { k = q; break; }
+    if (k < 0 || win.length - 1 - k > C.bosWindow) continue;
+    consider('intraday-pullback', dir, win[P.index].t, 'pullback', level, P.price, win.length - 1 - k);
+  }
+  if (!cands.length) return none('No intraday setup yet.');
+  const c = cands[0], sign = c.dir === 'BUY' ? 1 : -1;
+  return {
+    hasSetup: true, direction: c.dir, category: c.category, grade: 'B', confidence: 55, price,
+    entry: c.entry, stopLoss: c.stop, target2R: c.entry + sign * 2 * c.risk, target3R: c.entry + sign * 3 * c.risk, ratio: '1:2',
+    opportunityId: c.oppId, missing: [], signals: {}, diag,
+    audit: { candidateId: c.id, atr15: atr, atr1h: atr1, riskAtr15: c.risk / atr, riskAtr1h: atr1 ? c.risk / atr1 : null, confirmType: 'bos', priceVsEntryAtr15: sign * (price - c.entry) / atr, bosAgeBars15: c.bosAge, location: '-', structure: bias.h1, missing: [], level: c.key },
+    message: `${c.dir} (${c.category}) on ${name}: stop ${c.stop.toFixed(5)}, entry ${c.entry.toFixed(5)}.`,
+  };
+}
+
+module.exports = { analyze, DEFAULTS, structureOf };

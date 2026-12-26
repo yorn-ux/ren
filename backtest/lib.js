@@ -205,6 +205,11 @@ function replay(opts) {
         close(buy ? bar.close : bar.close + cost.spread, 'timeout', bar);
       } else updateExcursion(pos, bar, 'both');
     }
+    // Day trading: everything is flat by opts.flatHourUtc (an open trade closes at the bar close, a pending order is cancelled).
+    if (opts.flatHourUtc != null && new Date(closeT * 1000).getUTCHours() >= opts.flatHourUtc) {
+      if (pending) { pending = null; skipped.dayEnd = (skipped.dayEnd || 0) + 1; }
+      if (pos && i > pos.openedAt) close(pos.direction === 'BUY' ? bar.close : bar.close + cost.spread, 'day end close', bar);
+    }
     // Weekend: like the live reminder, a trade is closed before the Friday market close (unless opts.holdWeekend).
     if (!opts.holdWeekend) {
       const wk = new Date(closeT * 1000);
@@ -248,7 +253,7 @@ function replay(opts) {
     // so unique candidates and signals inside blocked windows are counted; nothing is ever traded while blocked.
     if (blocked && !fun) continue;
 
-    const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
+    const m15w = bars.slice(Math.max(0, i - 399), i + 1).map(c => ({ t: c.t, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
     const clean = a => a.map(c => ({ t: c.t, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0 }));
     let h1w = clean(h1.slice(-300)), h4w = clean(h4.slice(-200));
     // a completed bucket gets a dummy forming candle after it, so the engine never treats an unfinished candle as closed

@@ -7,7 +7,7 @@
     "start": "node index.js",
     "autostart": "node autostart.js",
     "autostart:off": "node autostart.js off",
-    "test": "node --check backtest/diagnose.js && node --check backtest/ablate.js && node --check backtest/validate.js && node --check backtest/dataaudit.js && node --check backtest/funnel.js && node --check backtest/study.js && node test/engine.test.js && node backtest/test.js && node test/auth.test.js",
+    "test": "node --check backtest/diagnose.js && node --check backtest/ablate.js && node --check backtest/validate.js && node --check backtest/dataaudit.js && node --check backtest/funnel.js && node --check backtest/study.js && node test/engine.test.js && node test/intraday.test.js && node backtest/test.js && node test/auth.test.js",
     "backtest": "node backtest/run.js",
     "backtest:diagnose": "node backtest/diagnose.js"
   },

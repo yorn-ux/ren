@@ -8,6 +8,7 @@
 //   --pending-bars 8     how many 15m bars a limit order stays valid        --max-hold 192   bars before a timeout exit
 //   --funnel             also count unique candidates per stage and where qualified signals went (slower: analyses blocked bars too)
 //   --study              candidate outcome study: stand-alone fixed-2R outcomes for EVERY confirmed candidate, with random and wrong-way controls (implies --funnel)
+//   --playbook intraday  run the day-trading playbook (intraday.js) instead of the 4h/1h structure playbook; flat by 20:00 UTC unless --flat-hour N
 //   --tp-r N  --breakeven-at R  --partial-at R [--partial-frac F]  --trail-after R   exit-management experiments (same entries)
 //   --no-guards          do not apply the daily/streak risk guards          --warmup 1600    15m bars of history before the first signal
 // Several --m15/--symbol pairs may be given; they are matched in order.
@@ -49,7 +50,7 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, analyzer: a.playbook === 'intraday' ? require('../intraday').analyze : undefined, flatHourUtc: a['flat-hour'] != null ? +a['flat-hour'] : (a.playbook === 'intraday' ? 20 : undefined), exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
     if (a.study && res.funnel) studies.push(studyLib.run(symbol, res.bars, res.cost, res.funnel.candidates));
     if (res.funnel) funnels.push(funnelLib.summarize(symbol, res.funnel, res.trades, res.skipped));
