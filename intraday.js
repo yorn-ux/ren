@@ -9,7 +9,8 @@
 const { findSwings } = require('./strategies');
 
 const DEFAULTS = {
-  setups: ['sweep', 'pullback'],
+  setups: ['zone'],                 // 'zone' (supply/demand zones and order blocks, the rule) | 'sweep' | 'pullback' (older experiments)
+  zoneTf: ['h1', 'h4'], zoneRecent: 3, zoneLookback: { h1: 200, h4: 100 },
   startHour: 7, endHour: 16,        // UTC: signals only from 07:00 to 16:00 (London and New York)
   lastEntryHour: 15.5,
   sweepLookback: 10,                // the sweep candle may be at most this many 15m bars old
@@ -22,6 +23,21 @@ const DEFAULTS = {
   entryMode: 'market',              // 'market' (enter at the signal) | 'retest' (limit at the broken swing)
   pullbackMinAtr: 1.0, pullbackLookback: 40,
 };
+
+// Supply/demand zones on one timeframe (same detector as the main engine), the tightest of each overlapping group.
+function zonesOf(candles, findZones) {
+  const raw = findZones(candles), kept = [];
+  for (const z of raw) { const tw = kept.find(k => k.type === z.type && Math.abs(k.formed - z.formed) <= 8 && k.low <= z.high && k.high >= z.low);
+    if (!tw) kept.push(z); else if (z.high - z.low < tw.high - tw.low) kept[kept.indexOf(tw)] = z; }
+  return kept;
+}
+// A zone fails when a candle closes beyond its far edge; it then flips (failed demand = supply). Closing back across cancels the failure.
+function zoneDirection(candles, z) {
+  const demand = z.type === 'demand'; let broken = -1;
+  for (let i = z.formed + 1; i < candles.length; i++) { const c = candles[i];
+    if (broken < 0) { if (demand ? c.close < z.low : c.close > z.high) broken = i; } else if (demand ? c.close > z.high : c.close < z.low) return null; }
+  return { failed: broken >= 0, direction: demand === (broken < 0) ? 'BUY' : 'SELL' };
+}
 
 const day = t => Math.floor(t / 86400);
 const atrOf = c => { const n = 14; if (c.length < n + 1) return 0; let a = 0; for (let i = 1; i <= n; i++) a += Math.max(c[i].high - c[i].low, Math.abs(c[i].high - c[i - 1].close), Math.abs(c[i].low - c[i - 1].close)) / n;
@@ -103,6 +119,25 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     let k = -1; for (let q = P.index + 1; q < win.length; q++) if (dir === 'BUY' ? win[q].close > level : win[q].close < level) { k = q; break; }
     if (k < 0 || win.length - 1 - k > C.bosWindow) continue;
     consider('intraday-pullback', dir, win[P.index].t, 'pullback', level, P.price, win.length - 1 - k);
+  }
+  // Setup 3 (the rule): price comes back into a 4h/1h supply or demand zone, the 15m wicks into it and a 15m candle closes away from it.
+  if (C.setups.includes('zone')) {
+    const { findZones } = require('./strategies'), recent = closed.slice(-C.zoneRecent), seen = new Set();
+    for (const tf of C.zoneTf) {
+      const src = (tf === 'h1' ? closed1 : closed4).slice(-C.zoneLookback[tf]); if (src.length < 40) continue;
+      for (const z of zonesOf(src, findZones)) {
+        const zd = zoneDirection(src, z); if (!zd) continue; const dir = zd.direction, sign = dir === 'BUY' ? 1 : -1;
+        const near = dir === 'BUY' ? z.high : z.low, far = dir === 'BUY' ? z.low : z.high;
+        if (closed.at(-1).t <= src[z.formed].t + (tf === 'h1' ? 3600 : 14400)) continue;
+        const touch = recent.filter(c => c.low <= z.high && c.high >= z.low); if (!touch.length) continue;
+        const lastBar = closed.at(-1);
+        if (!(sign * (lastBar.close - lastBar.open) > 0 && sign * (lastBar.close - near) > 0)) continue;       // closes away from the zone, in the trade direction
+        if (recent.some(c => sign * (c.close - far) < 0)) continue;                                           // no close through the far edge
+        const extreme = dir === 'BUY' ? Math.min(...touch.map(c => c.low)) : Math.max(...touch.map(c => c.high));
+        const key = `${tf}${z.type}${z.formed}`; if (seen.has(`${dir}${Math.round(near * 1e4)}`)) continue; seen.add(`${dir}${Math.round(near * 1e4)}`);
+        consider(`intraday-zone-${tf}`, dir, src[z.formed].t, key, price, Math.abs(extreme - far) < 1e-9 ? extreme : extreme, 0);
+      }
+    }
   }
   if (!cands.length) return none('No intraday setup yet.');
   const c = cands[0], sign = c.dir === 'BUY' ? 1 : -1;
