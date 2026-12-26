@@ -470,13 +470,13 @@ function analyzeCore({ h4, h1, m15 }, name, now, opts) {
     const buffer = atr1 * SETTINGS.stopBufferAtr;
     // The stop is computed here (pure arithmetic, no decision) so that the geometry of every confirmed candidate can be
     // recorded for the candidate outcome study, including candidates rejected next for being too far or too wide.
-    const extremeG = story.stopRef !== undefined ? story.stopRef : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
+    const extremeG = story.stopRef !== undefined ? story.stopRef : SETTINGS.sweepStopMode === 'ob' ? (isBuy(o.direction) ? area.low : area.high) : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
     diag.events.push({ id: candId, stage: 'geometry', m15: true, category: o.category, direction: o.direction,
       geo: { entry, stop: extremeG - sign * buffer, price, atr15: atr, atr1h: atr1, confirmType: bos ? (rejection ? 'bos+rejection' : 'bos') : 'rejection', location: ctx.location, structure: ctx.structure, oppId: opportunityId(o.direction, story.ob) } });
     if (Math.abs(price - entry) > atr * SETTINGS.maxEntryAtr) { reject('too_far', 'far'); continue; }
     // Stop: momentum uses its structural invalidation point (see strategyConfig stopMode); the sweep categories
     // keep the original rule (beyond the sweep wick or the order block, whichever is farther).
-    const extreme = story.stopRef !== undefined ? story.stopRef : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
+    const extreme = story.stopRef !== undefined ? story.stopRef : SETTINGS.sweepStopMode === 'ob' ? (isBuy(o.direction) ? area.low : area.high) : (isBuy(o.direction) ? Math.min(story.sweepExtreme, area.low) : Math.max(story.sweepExtreme, area.high));
     const stopLoss = extreme - sign * buffer;
     const risk = sign * (entry - stopLoss);
     if (risk <= 0 || sign * (price - stopLoss) <= 0) { count1(o.category, 'stop_not_valid'); continue; }

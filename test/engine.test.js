@@ -181,5 +181,16 @@ for (const [name, cfg, group, key] of rejects) {
   ok(momentumTotal === momentumSame, `momentum setups are unaffected by maxMissing (${momentumSame}/${momentumTotal})`);
   ok(rejB === rejBkept, `grade B setups that only lack the 15m BOS are kept by maxMissing 1 (${rejBkept}/${rejB}) -- B does not require a BOS`);
 }
+
+// 10. sweepStopMode 'ob' (experiment): the stop sits beyond the order block only, never farther than the default stop.
+{ let n = 0, tighter = 0, same = 0;
+  for (const [, d] of cases()) {
+    const a = run(d), b = run(d, { sweepStopMode: 'ob' });
+    if (!a.hasSetup || a.category === 'momentum' || !b.hasSetup) continue;
+    n++; const ra = Math.abs(a.entry - a.stopLoss), rb = Math.abs(b.entry - b.stopLoss);
+    ok(rb <= ra + 1e-9, 'ob stop is never farther than the default stop'); if (rb < ra - 1e-9) tighter++; else same++;
+  }
+  ok(n > 20, `compared ${n} sweep setups (${tighter} tighter, ${same} the same)`);
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

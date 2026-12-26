@@ -23,6 +23,7 @@ const DEFAULTS = {
 
   // ---- ablation switches (backtest experiments; the defaults below ARE the current live behaviour) ----
   reversalRequiresH4Zone: true,  // false: a reversal sweep does not need to sit at a 4h zone
+  sweepStopMode: 'sweep',        // 'sweep' (stop beyond the sweep wick or the order block, whichever is farther) | 'ob' (beyond the order block only: tighter stop; experiment)
   confirmMode: 'either',         // 'either' | 'bos' | 'both' | 'tap' (see strategies.js)
 
   // ---- target and cost validation (all categories) ----
