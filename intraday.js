@@ -10,6 +10,9 @@ const { findSwings } = require('./strategies');
 
 const DEFAULTS = {
   setups: ['model'],                // 'model' (4h zone -> 1h BOS -> 15m confirmation -> entry at the created order block/FVG) | 'zone' | 'sweep' | 'pullback'
+  modelTrend: false,                // true: the 1h structure must already run in the trade direction (BOS = your direction), so the 15m break is a pullback ending
+  modelTarget: 'fixed',             // 'fixed' (2R) | 'liquidity' (nearest old 1h swing high/low that is 2R to maxTargetR away)
+  maxTargetR: 6,
   modelStop: 'origin',              // 'origin' (beyond the start of the 15m move) | 'zone' (also beyond the 4h zone's far edge)
   modelH1Window: 16, modelM15Window: 12, modelTouchBars: 24,                 // 'zone' (supply/demand zones and order blocks, the rule) | 'sweep' | 'pullback' (older experiments)
   zoneTf: ['h1', 'h4'], zoneRecent: 3, zoneLookback: { h1: 200, h4: 100 },
@@ -77,7 +80,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   if (prev.length >= 40) levels.push({ k: 'prevDayHigh', price: Math.max(...prev.map(c => c.high)), side: 'SELL' }, { k: 'prevDayLow', price: Math.min(...prev.map(c => c.low)), side: 'BUY' });
 
   const cands = [];
-  const consider = (category, dir, stamp, key, entryRef, stopRef, bosAge, retest) => {
+  const consider = (category, dir, stamp, key, entryRef, stopRef, bosAge, retest, tgt) => {
     const sign = dir === 'BUY' ? 1 : -1;
     const id = `${category}:${dir}:${stamp}`, push = (stage, extra) => events.push({ id, stage, category, direction: dir, m15: true, ...extra });
     const buffer = atr * C.stopBufferAtr, stop = stopRef - sign * buffer, entry = (retest || C.entryMode === 'retest') ? entryRef : price;
@@ -87,8 +90,9 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     if (Math.abs(price - entry) > atr * C.maxEntryAtr) { push('too_far'); return; }
     if (risk < atr * C.minRiskAtr || sign * (price - stop) <= 0) { push('stop_not_valid'); return; }
     if (risk > atr * C.maxRiskAtr) { push('stop_too_wide'); return; }
+    if (tgt != null && (sign * (tgt - entry) < 2 * risk || sign * (tgt - entry) > C.maxTargetR * risk)) { push(sign * (tgt - entry) < 2 * risk ? 'rr_too_low' : 'target_too_far'); return; }
     push('qualified');
-    cands.push({ category, dir, id, oppId, entry, stop, risk, key, bosAge });
+    cands.push({ category, dir, id, oppId, entry, stop, risk, key, bosAge, tgt });
   };
 
   // Setup 1: session liquidity sweep, then a 15m break of structure
@@ -151,7 +155,9 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
         const usable = poi.filter(p => sign * (price - p.near) > 0).sort((a, b) => sign * (a.near - b.near)); if (!usable.length) continue;
         const pick = usable.at(-1);                                                          // the one closest to price
         const stopRef = C.modelStop === 'zone' ? (buy ? Math.min(seg[lo].low, z.low) : Math.max(seg[lo].high, z.high)) : (buy ? seg[lo].low : seg[lo].high), sig = `${dir}${Math.round(pick.near * 1e4)}`; if (seen.has(sig)) continue; seen.add(sig);
-        consider('intraday-model', dir, seg[k].t, `${pick.kind}`, pick.near, stopRef, seg.length - 1 - k, true);
+        if (C.modelTrend && bias.h1 !== (buy ? 'bullish' : 'bearish')) continue;
+        let tgt; if (C.modelTarget === 'liquidity') { const rk = Math.abs(pick.near - (stopRef - sign * atr * C.stopBufferAtr)); const pool = (buy ? sw1.highs : sw1.lows).map(x => x.price).filter(p => sign * (p - pick.near) >= 2 * rk).sort((a, b) => sign * (a - b)); if (!pool.length) tgt = pick.near + sign * 1e9; else tgt = pool[0]; }
+        consider('intraday-model', dir, seg[k].t, `${pick.kind}`, pick.near, stopRef, seg.length - 1 - k, true, tgt);
       }
     }
   }
@@ -178,7 +184,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const c = cands[0], sign = c.dir === 'BUY' ? 1 : -1;
   return {
     hasSetup: true, direction: c.dir, category: c.category, grade: 'B', confidence: 55, price,
-    entry: c.entry, stopLoss: c.stop, target2R: c.entry + sign * 2 * c.risk, target3R: c.entry + sign * 3 * c.risk, ratio: '1:2',
+    entry: c.entry, stopLoss: c.stop, target2R: c.tgt != null ? c.tgt : c.entry + sign * 2 * c.risk, target3R: c.entry + sign * 3 * c.risk, ratio: c.tgt != null ? `1:${Math.round(Math.abs(c.tgt - c.entry) / c.risk * 10) / 10}` : '1:2',
     opportunityId: c.oppId, missing: [], signals: {}, diag,
     audit: { candidateId: c.id, atr15: atr, atr1h: atr1, riskAtr15: c.risk / atr, riskAtr1h: atr1 ? c.risk / atr1 : null, confirmType: 'bos', priceVsEntryAtr15: sign * (price - c.entry) / atr, bosAgeBars15: c.bosAge, location: '-', structure: bias.h1, missing: [], level: c.key },
     message: `${c.dir} (${c.category}) on ${name}: stop ${c.stop.toFixed(5)}, entry ${c.entry.toFixed(5)}.`,
