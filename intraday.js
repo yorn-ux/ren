@@ -10,6 +10,7 @@ const { findSwings } = require('./strategies');
 
 const DEFAULTS = {
   setups: ['model'],                // 'model' (4h zone -> 1h BOS -> 15m confirmation -> entry at the created order block/FVG) | 'zone' | 'sweep' | 'pullback'
+  modelStop: 'origin',              // 'origin' (beyond the start of the 15m move) | 'zone' (also beyond the 4h zone's far edge)
   modelH1Window: 16, modelM15Window: 12, modelTouchBars: 24,                 // 'zone' (supply/demand zones and order blocks, the rule) | 'sweep' | 'pullback' (older experiments)
   zoneTf: ['h1', 'h4'], zoneRecent: 3, zoneLookback: { h1: 200, h4: 100 },
   startHour: 7, endHour: 16,        // UTC: signals only from 07:00 to 16:00 (London and New York)
@@ -149,7 +150,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
         for (let j = k - 1; j >= Math.max(0, lo - 2); j--) if (buy ? seg[j].close < seg[j].open : seg[j].close > seg[j].open) { poi.push({ kind: 'ob', near: buy ? seg[j].high : seg[j].low }); break; }
         const usable = poi.filter(p => sign * (price - p.near) > 0).sort((a, b) => sign * (a.near - b.near)); if (!usable.length) continue;
         const pick = usable.at(-1);                                                          // the one closest to price
-        const stopRef = buy ? seg[lo].low : seg[lo].high, sig = `${dir}${Math.round(pick.near * 1e4)}`; if (seen.has(sig)) continue; seen.add(sig);
+        const stopRef = C.modelStop === 'zone' ? (buy ? Math.min(seg[lo].low, z.low) : Math.max(seg[lo].high, z.high)) : (buy ? seg[lo].low : seg[lo].high), sig = `${dir}${Math.round(pick.near * 1e4)}`; if (seen.has(sig)) continue; seen.add(sig);
         consider('intraday-model', dir, seg[k].t, `${pick.kind}`, pick.near, stopRef, seg.length - 1 - k, true);
       }
     }
