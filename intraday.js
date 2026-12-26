@@ -9,7 +9,8 @@
 const { findSwings } = require('./strategies');
 
 const DEFAULTS = {
-  setups: ['zone'],                 // 'zone' (supply/demand zones and order blocks, the rule) | 'sweep' | 'pullback' (older experiments)
+  setups: ['model'],                // 'model' (4h zone -> 1h BOS -> 15m confirmation -> entry at the created order block/FVG) | 'zone' | 'sweep' | 'pullback'
+  modelH1Window: 16, modelM15Window: 12, modelTouchBars: 24,                 // 'zone' (supply/demand zones and order blocks, the rule) | 'sweep' | 'pullback' (older experiments)
   zoneTf: ['h1', 'h4'], zoneRecent: 3, zoneLookback: { h1: 200, h4: 100 },
   startHour: 7, endHour: 16,        // UTC: signals only from 07:00 to 16:00 (London and New York)
   lastEntryHour: 15.5,
@@ -75,10 +76,10 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   if (prev.length >= 40) levels.push({ k: 'prevDayHigh', price: Math.max(...prev.map(c => c.high)), side: 'SELL' }, { k: 'prevDayLow', price: Math.min(...prev.map(c => c.low)), side: 'BUY' });
 
   const cands = [];
-  const consider = (category, dir, stamp, key, entryRef, stopRef, bosAge) => {
+  const consider = (category, dir, stamp, key, entryRef, stopRef, bosAge, retest) => {
     const sign = dir === 'BUY' ? 1 : -1;
     const id = `${category}:${dir}:${stamp}`, push = (stage, extra) => events.push({ id, stage, category, direction: dir, m15: true, ...extra });
-    const buffer = atr * C.stopBufferAtr, stop = stopRef - sign * buffer, entry = C.entryMode === 'retest' ? entryRef : price;
+    const buffer = atr * C.stopBufferAtr, stop = stopRef - sign * buffer, entry = (retest || C.entryMode === 'retest') ? entryRef : price;
     const oppId = `${category}:${dir}:${key}:${stamp}`;
     push('geometry', { geo: { entry, stop, price, atr15: atr, atr1h: atr1, confirmType: 'bos', location: '-', structure: bias.h1, oppId } });
     const risk = sign * (entry - stop);
@@ -119,6 +120,39 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     let k = -1; for (let q = P.index + 1; q < win.length; q++) if (dir === 'BUY' ? win[q].close > level : win[q].close < level) { k = q; break; }
     if (k < 0 || win.length - 1 - k > C.bosWindow) continue;
     consider('intraday-pullback', dir, win[P.index].t, 'pullback', level, P.price, win.length - 1 - k);
+  }
+  // Setup 4 (Yorn's model): 4h supply/demand zone -> 1h break of structure away from it -> 15m confirmation (15m BOS) -> limit entry
+  // at the order block or fair value gap created by that 15m move. Stop beyond the origin of the move.
+  if (C.setups.includes('model')) {
+    const { findZones } = require('./strategies'), src4 = closed4.slice(-100), h1w = closed1.slice(-140);
+    if (src4.length >= 40 && h1w.length >= 60) {
+      const sw1 = findSwings(h1w, 2), seen = new Set();
+      for (const z of zonesOf(src4, findZones)) {
+        const zd = zoneDirection(src4, z); if (!zd) continue; const dir = zd.direction, sign = dir === 'BUY' ? 1 : -1, buy = dir === 'BUY';
+        if (h1w.at(-1).t <= src4[z.formed].t + 14400) continue;
+        let touch = -1; for (let i = h1w.length - 1; i >= Math.max(0, h1w.length - C.modelTouchBars); i--) if (h1w[i].low <= z.high && h1w[i].high >= z.low) { touch = i; break; }
+        if (touch < 1) continue;
+        const refs = (buy ? sw1.highs : sw1.lows).filter(s => s.index < touch); if (!refs.length) continue; const ref1 = refs.at(-1);
+        let bos = -1; for (let i = touch; i < h1w.length; i++) if (buy ? h1w[i].close > ref1.price : h1w[i].close < ref1.price) { bos = i; break; }
+        if (bos < 0 || h1w.length - 1 - bos > C.modelH1Window) continue;
+        const far = buy ? z.low : z.high; if (h1w.slice(touch).some(c => sign * (c.close - far) < 0)) continue;       // zone must hold
+        // 15m: the move after the zone touch
+        const tTouch = h1w[touch].t, first = closed.findIndex(c => c.t >= h1w[Math.max(0, touch - 8)].t); if (first < 0) continue;
+        const seg = closed.slice(first), extremeIdx = seg.reduce((b, c, i) => c.t < tTouch ? b : b < 0 || (buy ? c.low < seg[b].low : c.high > seg[b].high) ? i : b, -1);
+        if (extremeIdx < 0) continue;
+        const lo = extremeIdx; if (seg.length - 1 - lo < 3) continue;
+        const sw15 = findSwings(seg, 2), pre = (buy ? sw15.highs : sw15.lows).filter(s => s.index < lo); if (!pre.length) continue; const ref15 = pre.at(-1);
+        let k = -1; for (let i = lo + 1; i < seg.length; i++) if (buy ? seg[i].close > ref15.price : seg[i].close < ref15.price) { k = i; break; }
+        if (k < 0 || seg.length - 1 - k > C.modelM15Window || seg[k].t < h1w[bos].t) continue;
+        const poi = [];
+        for (let j = lo + 1; j < k; j++) { const g = buy ? seg[j + 1].low > seg[j - 1].high : seg[j + 1].high < seg[j - 1].low; if (g) poi.push({ kind: 'fvg', near: buy ? seg[j + 1].low : seg[j + 1].high }); }
+        for (let j = k - 1; j >= Math.max(0, lo - 2); j--) if (buy ? seg[j].close < seg[j].open : seg[j].close > seg[j].open) { poi.push({ kind: 'ob', near: buy ? seg[j].high : seg[j].low }); break; }
+        const usable = poi.filter(p => sign * (price - p.near) > 0).sort((a, b) => sign * (a.near - b.near)); if (!usable.length) continue;
+        const pick = usable.at(-1);                                                          // the one closest to price
+        const stopRef = buy ? seg[lo].low : seg[lo].high, sig = `${dir}${Math.round(pick.near * 1e4)}`; if (seen.has(sig)) continue; seen.add(sig);
+        consider('intraday-model', dir, seg[k].t, `${pick.kind}`, pick.near, stopRef, seg.length - 1 - k, true);
+      }
+    }
   }
   // Setup 3 (the rule): price comes back into a 4h/1h supply or demand zone, the 15m wicks into it and a 15m candle closes away from it.
   if (C.setups.includes('zone')) {
