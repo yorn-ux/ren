@@ -583,7 +583,7 @@ function renderOverview() {
     $('suggest').innerHTML = '<h2>Ren suggestion</h2><p class="empty">Nothing to approve right now. Ren checks Gold, EURUSD and Nasdaq every 15 minutes and speaks up only when a setup passes every rule.</p>';
   } else {
     const c = ctx(t), isPending = t.status === 'pending_approval';
-    const conf = c.confidence ? ' · confidence ' + c.confidence + '%' : '';
+    const conf = ''; // a rule score is not a win probability, so none is shown
     $('suggest').innerHTML = '<h2>Ren suggestion · ' + (isPending ? 'awaiting your approval' : 'live trade') + '</h2>'
       + '<div class="sug"><div><h3><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span> ' + esc(SHORT[t.symbol] || t.name) + conf + '</h3>'
       + '<p>' + esc(c.summary || (c.confirmations || []).join(' + ') || '') + '</p>'
@@ -603,7 +603,7 @@ function renderOverview() {
 }
 
 // ---------- Trades ----------
-const TAGCHIP = { liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal', momentum: 'momentum', no_sweep: 'no sweep' };
+const TAGCHIP = { ifvg: 'iFVG', liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal', momentum: 'momentum', no_sweep: 'no sweep' };
 const chipsOf = t => [...new Set((ctx(t).tags || []).map(x => TAGCHIP[x]).filter(Boolean))];
 const round1 = n => Math.round(n * 10) / 10;
 const resultOf = t => (t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
@@ -624,7 +624,7 @@ function tradeCard(t) {
   const c = ctx(t);
   return '<button type="button" class="tcard' + (t.id === sel ? ' sel' : '') + '" data-sel="' + t.id + '"><div class="tr"><span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span> <span class="nm">' + esc(symOf(t)) + '</span></span>'
     + (c.grade ? '<span class="grade' + (c.grade === 'A+' ? '' : ' b') + '">' + esc(c.grade) + '</span>' : '') + '</div>'
-    + '<p>' + (c.confidence ? 'Confidence ' + c.confidence + '% · ' : '') + 'RR 1:' + round1(rr(t)) + ' · ' + esc(statusText(t)) + '</p>'
+    + '<p>' + 'RR 1:' + round1(rr(t)) + ' · ' + esc(statusText(t)) + '</p>'
     + '<div class="tgs">' + chipsOf(t).map(x => '<span class="tg">' + esc(x) + '</span>').join('') + '</div></button>';
 }
 
@@ -801,7 +801,7 @@ function renderNews() {
 }
 
 // ---------- Memory ----------
-const BUILTIN_RULES = ['Only liquidity sweeps, S/D zones, BOS and trendlines', 'Entry only at 15m zones, small stops', 'Minimum 1:2 risk to reward', 'Buy in uptrends, sell in downtrends'];
+const BUILTIN_RULES = ['4H trend, 1H BOS, 15m CHoCH', 'Entry at 15m FVG, order block, iFVG or S/D zone', 'A+ needs a liquidity sweep; B risks half', 'Minimum 1:2 risk to reward', 'Maximum 3 open trades'];
 const BUILTIN_WATCH = ['Gold', 'EURUSD', 'Nasdaq', 'Timeframes: 15m, 1H, 4H'];
 let editing = null;
 function classify(text) {

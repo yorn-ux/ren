@@ -2,6 +2,7 @@
 // Replay backtester CLI.
 //   node backtest/run.js --m15 data/XAUUSD_M15.csv --symbol XAU/USD [--m15 data/EURUSD_M15.csv --symbol EUR/USD ...]
 // Options:
+//   --engine v4          test playbook.js (the live rules) instead of the old playbook-v3
 //   --config file.json   override any value of strategyConfig.js (same shape as DEFAULTS)
 //   --out dir            where to write report.md, report.json, trades.csv (default backtest/out)
 //   --from 2025-01-01 --to 2025-12-31   evaluation window (UTC). Earlier candles are still used as history.
@@ -46,7 +47,7 @@ function main() {
     if (candles.length < 2000) notes.push(`${symbol}: only ${candles.length} 15m candles; that is too little history for a meaningful test.`);
     warnings.forEach(w => notes.push(`${symbol}: ${w}`));
     console.log(`${symbol}: ${candles.length} candles ${iso(candles[0].t)} to ${iso(candles.at(-1).t)}; replaying...`);
-    const res = replay({ candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
+    const res = replay({ analyzer: a.engine === 'v4' ? require('../playbook').analyze : undefined, candles, symbol, name: symbol, config, from, to, guards: a.guards, clock: a.clock, funnel: a.funnel, exit: exitOpts, holdWeekend: a.holdWeekend, pendingBars: a.pendingBars ? +a.pendingBars : undefined, maxHoldBars: a.maxHold ? +a.maxHold : undefined, warmup: a.warmup ? +a.warmup : undefined });
     all.push(...res.trades);
     if (res.funnel) funnels.push(funnelLib.summarize(symbol, res.funnel, res.trades, res.skipped));
     perPair[symbol] = { candles: candles.length, from: iso(candles[0].t), to: iso(candles.at(-1).t), signals: res.signalsSeen, skipped: res.skipped, cost: res.cost, gaps: gaps.map(g => ({ from: iso(g.from), to: iso(g.to), durationMinutes: g.durationMinutes })), openAtEnd: res.openAtEnd };
@@ -60,7 +61,7 @@ function main() {
 
   const keyCP = t => `${t.category} | ${t.symbol}`;
   const report = {
-    generated: new Date().toISOString(), engine: 'strategies.js (playbook-v3)', regimeDefinitions: REGIME, config, perPair,
+    generated: new Date().toISOString(), engine: a.engine === 'v4' ? 'playbook.js (playbook-v4)' : 'strategies.js (playbook-v3)', regimeDefinitions: REGIME, config, perPair,
     overall: stats(all),
     byCategoryPair: {}, byCategoryPairGrade: {}, byCategoryPairDirection: {}, byCategoryPairTrend: {}, byCategoryPairVolatility: {},
     momentumWithSweepContext: {}, rejectionsPerBarEvaluation: rejections, uniqueMomentumCandidateRejections: {}, momentumCandidateSummary: {}, uniqueSetupCandidateRejections: {}, setupCandidateSummary: {}, tradeAudit: [], executionModel: {}, notes,

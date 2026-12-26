@@ -7,7 +7,7 @@ const RULES = {
   dailyLossR: -2,            // stop suggesting once today's closed trades total this many R or worse
   consecutiveLosses: 3,      // pause for 24 hours after this many losing trades in a row
   minRR: 2,                  // reward to risk, never lower
-  maxOpenTrades: 2,          // approved or live trades at once (never two on the same pair, so no hedging)
+  maxOpenTrades: 3,          // approved or live trades at once (never two on the same pair, so no hedging)
 };
 
 const NAIROBI_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' });

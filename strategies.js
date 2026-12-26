@@ -611,4 +611,4 @@ async function evaluateStrategies(symbol, name = symbol) {
   return analyze({ h4, h1, m15 }, name, new Date(), { symbol });
 }
 
-module.exports = { evaluateStrategies, analyze, blockedByClock, findSwings, findBOS, findTrendline, findZones, majorSwings, classifySwings };
+module.exports = { evaluateStrategies, analyze, blockedByClock, findSwings, findBOS, findTrendline, findZones, majorSwings, classifySwings, h4Context, findOB, findFVG, distinctZones, zoneState };

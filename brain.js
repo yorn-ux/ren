@@ -2,7 +2,7 @@
 // Every number comes from strategies.js; no AI is involved in the decision.
 const db = require('./db');
 const { getActiveMode } = require('./modes');
-const { evaluateStrategies } = require('./strategies');
+const { evaluateStrategies } = require('./playbook');
 const { isMarketOpenFor } = require('./marketHours');
 const { dueSoon, getCalendar } = require('./calendar');
 const { checkRiskGuards, RULES } = require('./guards');
@@ -10,7 +10,8 @@ const { checkRiskGuards, RULES } = require('./guards');
 const watchlist = require('./watchlist');
 const { getCandles } = require('./indicators');
 
-const STRATEGY = 'playbook-v3';
+const STRATEGY = 'playbook-v4';
+const RISK = { 'A+': '0.5%', B: '0.25%' };
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -63,7 +64,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
 
   const s = await evaluateStrategies(symbol, name);
   const tick = ok => (ok ? 'yes' : 'no');
-  console.log(`${name}: 4h trend ${tick(s.checks.bias)} | 4h zone ${tick(s.checks.zone)} | 1h sweep+displacement+shift ${tick(s.checks.sweep)} | 15m confirmation ${tick(s.checks.confirm)} | 1:2 room ${tick(s.checks.rr)}`);
+  console.log(`${name}: 4h trend ${tick(s.checks.bias)} | fresh 1h zone ${tick(s.checks.zone)} | 15m CHoCH ${tick(s.checks.confirm)} | sweep ${tick(s.checks.sweep)} | 1:2 room ${tick(s.checks.rr)}`);
 
   if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
 
@@ -87,14 +88,11 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
   const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
 
-  const momentum = s.category === 'momentum';
-  const summary = momentum
-    ? `Momentum continuation without a sweep: strong 4h trend, 1h impulse broke structure${s.tags.includes('fvg') ? ' leaving a fair value gap' : ''}, controlled pullback into the order block; 15m ${s.tags.includes('bos_15m') ? 'break of structure' : 'rejection'}. Unproven until backtested separately.`
-    : `${s.category === 'reversal' ? 'Reversal' : 'Continuation'}: 1h sweep of ${s.liquidity.kind}, displacement, ${s.category === 'reversal' ? 'change of character' : 'break of structure'}, order block${s.tags.includes('fvg') ? ' with a fair value gap' : ''}${s.tags.includes('h4_zone') ? ' at a 4h zone' : ''}; 15m ${s.tags.includes('bos_15m') ? 'break of structure' : 'rejection'} on the retrace.${s.unproven ? ' Reversals are unproven until backtested.' : ''}`;
-
+  const sweep = s.signals.sweep;
+  const summary = `${s.grade}: with the 4h trend, 1h break of structure, ${sweep ? 'liquidity swept' : 'no liquidity sweep'}, 15m CHoCH, entry at the ${s.entryKinds.join(' + ')}. Not backtested.`;
   const context = JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
     bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
-    invalidIf: `1H closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (${momentum ? 'the structural origin of the move' : 'the order block'})`,
+    invalidIf: `15M closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (the zone)`,
     pair: symbol, opportunityId: s.opportunityId, target: s.target, netRR: s.netRR, costs: s.costs, score: s.score, scoreParts: s.scoreParts,
     signals: s.signals, otherSignals: (s.signals && s.signals.others) || [], obBoundary: s.obBoundary,
     overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
@@ -114,22 +112,19 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   });
   if (!reservation.ok) return { hasSetup: false, duplicateBlocked: true, message: reservation.message, text: reservation.message };
 
-  const missing = s.missing.length ? `Missing: ${s.missing.join('; ')}.${s.grade === 'C' ? ' Grade C: two confirmations are missing, so this is a low-confidence setup. Smaller risk or skip is reasonable.' : ''}` : 'Nothing missing.';
   const text = [
-    `Pair: ${name}   Direction: ${s.direction}   Type: ${s.category}   Confidence: ${s.confidence}% (rule-of-thumb, not a probability)   Grade: ${s.grade}`,
-    `4H context: ${s.biasText}`,
-    momentum ? `1H event: no sweep needed. An impulse broke 1h structure at ${price(s.liquidity.price)}, then price pulled back in a controlled way` : `1H event: swept ${price(s.liquidity.price)} (${s.liquidity.kind}) about ${Math.round(s.liquidity.minutesAgo / 60)}h ago, then displacement and ${s.category === 'reversal' ? 'a change of character' : 'a break of structure'}`,
-    `Order block${s.tags.includes('fvg') ? ' and fair value gap' : ''}: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
-    `15m trigger: ${s.confirmation}`,
+    `Pair: ${name}   Direction: ${s.direction}   Grade: ${s.grade}   Liquidity sweep: ${sweep ? 'yes' : 'no'}`,
+    `4H: ${s.biasText}`,
+    `1H: break of structure at ${price(s.bosLevel)}${sweep ? `, liquidity taken at ${price(s.liquidity.price)} (${s.liquidity.kind})` : ''}`,
+    `Zone: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
+    `15M: ${s.confirmation}`,
     `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,
-    `Target: ${s.target ? `${price(s.target.price)} (${s.target.source})` : 'none'} | Net reward to risk after estimated costs: ${s.netRR != null ? s.netRR : 'n/a'}${momentum && s.score != null ? ` | Momentum score ${s.score}/100` : ''}`,
-    s.signals && s.signals.others && s.signals.others.length ? `Also qualified (recorded, not traded twice): ${s.signals.others.map(o => `${o.category} ${o.grade}`).join(', ')}. Sweep present: ${s.signals.sweep ? 'yes' : 'no'}.` : `Sweep present: ${s.signals && s.signals.sweep ? 'yes' : 'no'}.`,
+    `Target liquidity: ${price(s.target.price)} (${s.target.source}) | Net reward to risk after estimated costs: ${s.netRR}`,
     `Strategies used: [${s.strategiesUsed.join(', ')}]`,
-    `Tags: ${s.tags.join(', ')}`,
-    `${missing}${s.unproven ? ` This is a ${s.category}: unproven, needs its own backtesting before you trust it.` : ''} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
-    `Position size: use the risk % you chose and your broker's real contract specs for this pair; I never assume them and never see your balance.`,
-    `What would invalidate: a 1H close beyond ${price(s.invalidAt)}, or a close back beyond ${price(s.stopLoss)}. Check the News page for high-impact events.`,
-    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles.`,
+    s.missing.length ? `Not present: ${s.missing.join('; ')}.` : 'Every extra is present.',
+    `Risk: at most ${RISK[s.grade]} of your account. At 1:1.5 close half and move the stop to entry. Close by 11pm.`,
+    `Invalid if a 15M candle closes beyond ${price(s.invalidAt)}.`,
+    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles. These rules are not backtested, so use demo.`,
     'Awaiting your approval.',
   ].join('\n');
 

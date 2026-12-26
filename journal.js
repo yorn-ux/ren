@@ -11,22 +11,23 @@ const plannedR = t => { const risk = Math.abs(t.entry - t.stop_loss); return ris
 const resultR = t => (t.status === 'hit_sl' ? -1 : Math.round(plannedR(t) * 10) / 10);
 const round1 = n => Math.round(n * 10) / 10;
 
-const LABELS = { liq_sweep_ssl: 'sweep', liq_sweep_bsl: 'sweep', sd_zone_fresh: 'S/D', sd_zone_tested: 'S/D', sd_zone_failed: 'S/D', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'OB', fvg: 'FVG', h4_zone: '4h zone' };
+const LABELS = { liq_sweep_ssl: 'sweep', liq_sweep_bsl: 'sweep', sd_zone_fresh: 'S/D', sd_zone_tested: 'S/D', sd_zone_failed: 'S/D', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ifvg: 'iFVG', ob: 'OB', fvg: 'FVG', h4_zone: '4h zone' };
 const chips = c => [...new Set((c.tags || []).map(t => LABELS[t]).filter(Boolean))];
 
 // Each group answers one question: did trades with this feature win more often?
 const GROUPS = [
   ['A+ (every confirmation)', c => c.grade === 'A+'],
-  ['B (one thing missing)', c => c.grade === 'B'],
+  ['B (fewer extras, or no sweep)', c => c.grade === 'B'],
   ['C (two things missing, low confidence)', c => c.grade === 'C'],
   ['With 15m break of structure', c => (c.tags || []).includes('bos_15m')],
   ['With rejection candle', c => (c.tags || []).includes('rejection')],
   ['Continuation with a sweep', c => (c.tags || []).includes('continuation')],
   ['Momentum, no sweep (unproven)', c => (c.tags || []).includes('momentum')],
+  ['Entry involved an iFVG', c => (c.tags || []).includes('ifvg')],
   ['Reversal (unproven)', c => (c.tags || []).includes('reversal')],
   ['With fair value gap', c => (c.tags || []).includes('fvg')],
   ['At a 4h zone', c => (c.tags || []).includes('h4_zone')],
-  ['With trendline (old rules)', c => (c.tags || []).includes('trendline')],
+  ['With trendline', c => (c.tags || []).includes('trendline')],
   ['Failed zone flip (old rules)', c => (c.tags || []).includes('sd_zone_failed')],
   ['Fresh zone (old rules)', c => (c.tags || []).includes('sd_zone_fresh')],
 ];

@@ -1,7 +1,9 @@
 # Ren
 
-A personal assistant with memory, and a market research agent for Gold (XAU/USD)
-and EUR/USD. Ren follows the liquidity-sweep playbook in `knowledge/liquidity-sweeps.md` on the 4h, 1h and 15m charts: 4h bias, a 1h/4h supply or demand zone, a 15m sweep into it, and a 15m break of structure or rejection. Setups are graded A+ or B and are rare.
+A personal assistant with memory, and a market research agent for Gold (XAU/USD), EUR/USD and the Nasdaq 100 (US100).
+Ren follows the day-trading playbook in `knowledge/liquidity-sweeps.md` (`playbook.js`) on the 4h, 1h and 15m charts:
+4h trend, 1h break of structure, 15m change of character. Setups are graded A+ or B. The rules are not backtested;
+compare them with the old engine using `node backtest/run.js --engine v4 ...`.
 It suggests only; it places no trades.
 
 ## Run it

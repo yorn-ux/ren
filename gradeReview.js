@@ -17,6 +17,7 @@ function gradeSuggestions(rows) {
     const fact = `${who}: ${rs.length} closed trades, ${Math.round((wins / rs.length) * 100)}% wins, ${f(avg)}R on average (negative).`;
     let advice;
     if (grade === 'C') advice = 'Suggestion: stop taking grade C. Set maxMissing to 1 in strategyConfig.js, or simply skip C setups.';
+    else if (category === 'momentum' && grade === 'B') advice = 'Suggestion: stop taking B setups without a liquidity sweep.';
     else if (category === 'momentum') advice = `Suggestion: raise the momentum grade threshold (momentumGrade.${grade === 'B' ? 'b' : 'aPlus'} in strategyConfig.js) or tighten the momentum gates again, then re-test on candle data.`;
     else if (grade === 'B') advice = 'Suggestion: take only A+ for now, or find which missing confirmation the losers share.';
     else advice = 'Suggestion: even the strictest grade is losing. Check the stop width (maxRiskAtr1h), the costs, and run the backtester before trusting this category.';
