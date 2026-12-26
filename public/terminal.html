@@ -118,7 +118,7 @@ const link = t => esc(t).replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, u => '<a hr
 
 const screen = $('screen'), input = $('input');
 let busy = false;
-const ASSETS = { gold: ['XAU/USD', 'Gold'], xau: ['XAU/USD', 'Gold'], eur: ['EUR/USD', 'EUR/USD'], eurusd: ['EUR/USD', 'EUR/USD'], 'eur/usd': ['EUR/USD', 'EUR/USD'], nasdaq: ['QQQ', 'Nasdaq'], qqq: ['QQQ', 'Nasdaq'] };
+const ASSETS = { gold: ['XAU/USD', 'Gold'], xau: ['XAU/USD', 'Gold'], eur: ['EUR/USD', 'EUR/USD'], eurusd: ['EUR/USD', 'EUR/USD'], 'eur/usd': ['EUR/USD', 'EUR/USD'], nasdaq: ['US100', 'Nasdaq'], us100: ['US100', 'Nasdaq'] };
 
 async function api(url, options = {}) {
   // Never let one slow request freeze the prompt.
@@ -217,7 +217,7 @@ async function handle(raw) {
       const s = await api('/api/status');
       print(`brain     ${s.ai?.provider ? s.ai.provider : 'not used yet'}${s.ai?.fallbackReady ? '  (Gemini backup ready)' : '  (no Gemini backup)'}`, 'sys');
       print(`scanner   ${s.scanning ? 'scanning now' : 'idle (scans every 15 minutes)'}`, 'sys');
-      for (const a of ['XAU/USD', 'EUR/USD', 'QQQ']) {
+      for (const a of ['XAU/USD', 'EUR/USD', 'US100']) {
         const m = await api('/api/market-status/' + encodeURIComponent(a));
         print(`${a.padEnd(9)} ${m.open ? 'open ' : 'closed'}  ${m.reason}`, m.open ? 'ok' : 'warn');
       }
@@ -377,7 +377,7 @@ async function refresh() {
     const trades = await api('/api/trades');
     $('npending').textContent = trades.filter(t => t.status === 'pending_approval').length;
     $('nopen').textContent = trades.filter(t => t.status === 'open').length;
-    const ms = await Promise.all(['XAU/USD', 'EUR/USD', 'QQQ'].map(a => api('/api/market-status/' + encodeURIComponent(a))));
+    const ms = await Promise.all(['XAU/USD', 'EUR/USD', 'US100'].map(a => api('/api/market-status/' + encodeURIComponent(a))));
     $('markets').innerHTML = ['GOLD', 'EUR/USD', 'NASDAQ'].map((n, i) => `${n} <b>${ms[i].open ? 'open' : 'closed'}</b>`).join('  ');
   } catch (e) {
     $('scandot').className = 'dot';

@@ -34,7 +34,7 @@ const DEFAULTS = {
   costs: {
     'XAU/USD': { spread: 0.30, slippage: 0.10, commission: 0 },
     'EUR/USD': { spread: 0.00010, slippage: 0.00003, commission: 0.00007 },
-    'QQQ': { spread: 0.02, slippage: 0.02, commission: 0 },
+    'US100': { spread: 2.0, slippage: 1.0, commission: 0 },
   },
 
   // ---- momentum continuation without a sweep ----
@@ -88,7 +88,7 @@ const resolve = overrides => (overrides ? merge(LIVE, overrides) : LIVE);
 // Costs for a symbol or a display name ("Gold", "EURUSD"). Unknown markets get zero costs.
 function costsFor(cfg, symbol = '') {
   const s = String(symbol).toUpperCase();
-  const key = /XAU|GOLD/.test(s) ? 'XAU/USD' : /EUR/.test(s) ? 'EUR/USD' : /QQQ|NASDAQ/.test(s) ? 'QQQ' : null;
+  const key = /XAU|GOLD/.test(s) ? 'XAU/USD' : /EUR/.test(s) ? 'EUR/USD' : /US100|NASDAQ/.test(s) ? 'US100' : null;
   const c = key && cfg.costs[key];
   return c ? { ...c, roundTrip: c.spread + 2 * c.slippage + c.commission } : { spread: 0, slippage: 0, commission: 0, roundTrip: 0 };
 }

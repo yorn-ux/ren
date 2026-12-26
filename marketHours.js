@@ -29,10 +29,21 @@ function isUsStockMarketOpen(at = new Date()) {
   return !['Sat', 'Sun'].includes(p.weekday) && minutes >= 9 * 60 + 30 && minutes < 16 * 60;
 }
 
+// Nasdaq index quotes run almost around the clock: Sunday 18:00 to Friday 17:00 New York time,
+// with a break from 17:00 to 18:00 each day. brain.js also refuses old candles, which covers holidays.
+function isIndexMarketOpen(at = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' }).format(at));
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(at);
+  if (day === 'Sat') return false;
+  if (day === 'Sun') return hour >= 18;
+  if (day === 'Fri') return hour < 17;
+  return hour !== 17;
+}
+
 function isMarketOpenFor(symbol) {
   if (isBinanceSupported(symbol)) return true; // crypto: always open
-  if (String(symbol).toUpperCase() === 'QQQ') return isUsStockMarketOpen();
+  if (String(symbol).toUpperCase() === 'US100') return isIndexMarketOpen();
   return isForexMarketOpen(); // forex/gold: subject to weekend closure
 }
 
-module.exports = { isMarketOpenFor, isForexMarketOpen, isUsStockMarketOpen };
+module.exports = { isMarketOpenFor, isForexMarketOpen, isUsStockMarketOpen, isIndexMarketOpen };

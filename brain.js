@@ -8,6 +8,7 @@ const { dueSoon, getCalendar } = require('./calendar');
 const { checkRiskGuards, RULES } = require('./guards');
 
 const watchlist = require('./watchlist');
+const { getCandles } = require('./indicators');
 
 const STRATEGY = 'playbook-v3';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
@@ -25,6 +26,15 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   if (!isMarketOpenFor(symbol)) {
     const message = `${name}'s market is closed right now.`;
     return { hasSetup: false, marketClosed: true, message, text: message };
+  }
+
+  // The index has holidays and early closes that the clock rule does not know, so old candles mean closed.
+  if (symbol === 'US100') {
+    const latest = (await getCandles(symbol, '15m', 300)).at(-1);
+    if (Date.now() / 1000 - latest.time > 30 * 60) {
+      const message = `${name} has no fresh prices, so I am treating its market as closed.`;
+      return { hasSetup: false, marketClosed: true, message, text: message };
+    }
   }
 
   // News filter: no new setups in the 30 minutes before a high-impact USD or EUR event.
@@ -119,7 +129,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     `${missing}${s.unproven ? ` This is a ${s.category}: unproven, needs its own backtesting before you trust it.` : ''} Take partials at TP1 to TP3 and move the stop to breakeven after TP1.`,
     `Position size: use the risk % you chose and your broker's real contract specs for this pair; I never assume them and never see your balance.`,
     `What would invalidate: a 1H close beyond ${price(s.invalidAt)}, or a close back beyond ${price(s.stopLoss)}. Check the News page for high-impact events.`,
-    `Feed: Twelve Data candles.`,
+    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles.`,
     'Awaiting your approval.',
   ].join('\n');
 

@@ -471,7 +471,7 @@ const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g
 const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings'], ['admin', 'Admin']];
 let isAdmin = false;
 const TABS = { Pending: ['pending_approval'], Approved: ['open', 'approved'], Closed: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
-const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD', 'QQQ': 'Nasdaq' };
+const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD', 'US100': 'Nasdaq' };
 
 let view = 'overview', tab = 'Pending', assets = [], open = {}, charts = {}, trades = [], tasks = [], watches = [];
 let scanning = false, online = true, busy = false, review = null, facts = [];
@@ -516,9 +516,9 @@ addEventListener('hashchange', () => { const v = hashView(); if (v) go(v); });
 $('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
 
 // ---------- Formatting ----------
-const decimals = sym => (sym === 'XAU/USD' ? 1 : sym === 'QQQ' ? 2 : 5);
+const decimals = sym => (sym === 'XAU/USD' ? 1 : sym === 'US100' ? 2 : 5);
 const fmt = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: decimals(sym), maximumFractionDigits: decimals(sym) });
-const fmtLevel = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: sym === 'XAU/USD' || sym === 'QQQ' ? 2 : 5, maximumFractionDigits: sym === 'XAU/USD' || sym === 'QQQ' ? 2 : 5 });
+const fmtLevel = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: sym === 'XAU/USD' || sym === 'US100' ? 2 : 5, maximumFractionDigits: sym === 'XAU/USD' || sym === 'US100' ? 2 : 5 });
 const ctx = t => { try { return JSON.parse(t.context || '{}'); } catch (e) { return {}; } };
 const rr = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk ? Math.abs(t.take_profit - t.entry) / risk : 0; };
 
@@ -807,7 +807,7 @@ let editing = null;
 function classify(text) {
   if (/broker|watchlist|exness|fxpro|mt5|ctrader|account size/i.test(text)) return 'watch';
   if (/project|building|built|\bapp\b|\bbot\b|repo|github|klip|website|startup|business|client|tutor|freelanc|^ren:/i.test(text)) return 'projects';
-  if (/trad|liquidity|sweep|zone|stop loss|entry|risk|reward|\bbos\b|structure|trendline|\bbuy\b|\bsell\b|gold|eurusd|nasdaq|qqq|forex|\blot\b|pip|chart|timeframe|strateg/i.test(text)) return 'trading';
+  if (/trad|liquidity|sweep|zone|stop loss|entry|risk|reward|\bbos\b|structure|trendline|\bbuy\b|\bsell\b|gold|eurusd|nasdaq|us100|forex|\blot\b|pip|chart|timeframe|strateg/i.test(text)) return 'trading';
   return 'about';
 }
 const mrow = f => editing === f.id

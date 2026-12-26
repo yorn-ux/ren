@@ -1,5 +1,5 @@
 // Shared market-status API. Forex session boundaries come from marketHours.js so DST is consistent everywhere.
-const { isForexMarketOpen, isUsStockMarketOpen } = require('./marketHours');
+const { isForexMarketOpen, isUsStockMarketOpen, isIndexMarketOpen } = require('./marketHours');
 
 const MARKETS = {
   CRYPTO: 'crypto',
@@ -31,6 +31,7 @@ function isStocksOpen(at = new Date()) {
 //   AAPL, TSLA, NVDA  → stocks
 function inferMarket(symbol, name = '') {
   const s = String(symbol || '').toUpperCase();
+  if (s === 'US100') return 'index';
   const n = String(name || '').toUpperCase();
 
   const fiatCodes = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'KES', 'ZAR', 'XAU'];
@@ -49,6 +50,7 @@ function getMarketStatus(symbol, name = '') {
 
   switch (market) {
     case MARKETS.CRYPTO: return { market, ...isCryptoOpen() };
+    case 'index': { const open = isIndexMarketOpen(); return { market, open, reason: open ? 'Index open' : 'Index closed' }; }
     case MARKETS.FOREX:  return { market, ...isForexOpen()  };
     default:             return { market, ...isStocksOpen() };
   }

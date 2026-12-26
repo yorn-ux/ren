@@ -1,6 +1,7 @@
 require('dotenv').config();
 const { waitForSlot } = require('./rateLimiter');
 const { isBinanceSupported, getBinanceCandles } = require('./binanceSource');
+const { isDerivSupported, getDerivCandles } = require('./derivSource');
 
 // Ren reads only three charts: 15m, 1h and 4h. Candles are cached so the free
 // Twelve Data allowance (800 calls a day) lasts.
@@ -24,6 +25,8 @@ async function withRetry(job) {
 
 async function fetchCandles(pair, interval, outputsize) {
   if (isBinanceSupported(pair)) return await getBinanceCandles(pair, interval, outputsize);
+
+  if (isDerivSupported(pair)) return await getDerivCandles(pair, interval, outputsize);
 
   await waitForSlot();
   const apiInterval = { '15m': '15min', '1h': '1h', '4h': '4h' }[interval];
