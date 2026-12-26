@@ -23,7 +23,7 @@ const DEFAULTS = {
 
   // ---- ablation switches (backtest experiments; the defaults below ARE the current live behaviour) ----
   reversalRequiresH4Zone: true,  // false: a reversal sweep does not need to sit at a 4h zone
-  confirmMode: 'either',         // 'either' | 'bos' | 'both' | 'tap' (see strategies.js)
+  confirmMode: 'bos',            // 'either' | 'bos' | 'both' | 'tap' (see strategies.js). 'bos' = a 15m break of structure is required; a rejection candle alone is no longer enough. 'either' restores the old behaviour.
 
   // ---- target and cost validation (all categories) ----
   requireTarget: true,   // a real opposing liquidity target must exist ahead; no target means no trade
