@@ -1,6 +1,7 @@
 const db = require('./db');
 const { getCandles, getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
+const { costsFor, resolve } = require('./strategyConfig');
 
 // --- Thresholds — must match strategies.js -------------------------------
 const MAX_ENTRY_DISTANCE_PCT = 3.0;   // entry >3% from current price = too far
@@ -8,19 +9,44 @@ const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too l
 
 // Evaluate OHLC candles opened after the position became active. A candle that began before
 // approval is excluded because its high/low may have occurred before the position existed.
-function candleOutcome(trade, candles, prefix = '') {
+//
+// Rules (same as backtest/lib.js, so live scoring and backtests agree):
+//  - an approved/open trade only starts once price has actually TOUCHED the entry; a target reached
+//    before that is not a win ("expired", the trade never existed);
+//  - on the candle that fills the entry only the stop can be judged (the target is not counted,
+//    because the order of high and low inside the candle is unknown);
+//  - if one candle reaches both stop and target, the stop is assumed first;
+//  - spread is applied: buys fill at the ask and exit at the bid, sells the reverse.
+// Pending (missed_) outcomes keep the old rule: no entry needed, they only record what price did.
+function candleOutcome(trade, candles, prefix = '', spread = 0) {
   const startTime = trade.opened_at || trade.created_at;
   const created = Date.parse(String(startTime || '').replace(' ', 'T') + (String(startTime || '').endsWith('Z') ? '' : 'Z'));
   if (!Number.isFinite(created)) return null;
+  const buy = trade.direction === 'BUY', entry = Number(trade.entry), stop = Number(trade.stop_loss), target = Number(trade.take_profit);
+  const needsFill = !prefix && Number.isFinite(entry) && entry > 0;
+  let filled = !needsFill;
+  const done = (sl, candle) => {
+    const outcome = prefix ? `${prefix}${sl ? 'sl' : 'tp'}` : `hit_${sl ? 'sl' : 'tp'}`;
+    return { outcome, candle, hitPrice: sl ? stop : target };
+  };
   for (const candle of candles) {
     if (!Number.isFinite(candle.time) || candle.time * 1000 < created) continue;
-    const buy = trade.direction === 'BUY';
-    const sl = buy ? candle.low <= Number(trade.stop_loss) : candle.high >= Number(trade.stop_loss);
-    const tp = buy ? candle.high >= Number(trade.take_profit) : candle.low <= Number(trade.take_profit);
+    const sl = buy ? candle.low <= stop : candle.high + spread >= stop;
+    const tp = buy ? candle.high >= target : candle.low + spread <= target;
+    if (!filled) {
+      const touched = buy ? candle.low + spread <= entry && candle.high >= entry : candle.high >= entry && candle.low + spread <= entry;
+      if (!touched) {
+        if (tp && !sl) return { outcome: 'expired', candle, hitPrice: target, notFilled: true };   // target came first: never entered
+        if (sl && !tp) return { outcome: 'expired', candle, hitPrice: stop, notFilled: true };
+        continue;
+      }
+      filled = true;
+      if (sl) return done(true, candle);       // fill candle: only the stop can be judged
+      continue;
+    }
     if (!sl && !tp) continue;
     // Without lower-timeframe/tick data, conservatively assume the stop was reached first.
-    const outcome = prefix ? `${prefix}${sl ? 'sl' : 'tp'}` : `hit_${sl ? 'sl' : 'tp'}`;
-    return { outcome, candle, hitPrice: sl ? Number(trade.stop_loss) : Number(trade.take_profit) };
+    return done(sl, candle);
   }
   return null;
 }
@@ -32,8 +58,8 @@ async function checkOpenTrades() {
   for (const trade of openTrades) {
     if (!isMarketOpenFor(trade.symbol)) continue;
     try {
-      const candles = await getCandles(trade.symbol, '15m', 300);
-      const hit = candleOutcome(trade, candles);
+      const candles = await getCandles(trade.symbol, '15m', 600);
+      const hit = candleOutcome(trade, candles, '', costsFor(resolve(), trade.symbol).spread);
       if (!hit) continue;
       const changed = await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('approved', 'open')", hit.outcome, trade.id);
       if (changed.changes) results.push({ id: trade.id, userId: trade.user_id, name: trade.name, ratio: trade.ratio, outcome: hit.outcome, currentPrice: hit.candle.close, hitPrice: hit.hitPrice, candleTime: hit.candle.time });
@@ -49,7 +75,7 @@ async function checkPendingOutcomes() {
   for (const trade of pending) {
     if (!isMarketOpenFor(trade.symbol)) continue;
     try {
-      const candles = await getCandles(trade.symbol, '15m', 300);
+      const candles = await getCandles(trade.symbol, '15m', 600);
       const hit = candleOutcome(trade, candles, 'missed_');
       if (!hit) continue;
       const changed = await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending_approval'", hit.outcome, trade.id);
@@ -165,6 +191,7 @@ async function getPerformanceByCategory(uid) {
 }
 
 module.exports = {
+  candleOutcome,
   getPerformanceByCategory,
   checkOpenTrades,
   checkPendingOutcomes,
