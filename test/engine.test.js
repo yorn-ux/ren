@@ -1,5 +1,8 @@
 // Engine tests: momentum (bullish and bearish), rejections, target validation, net RR, swing causality, overlap.
 //   node test/engine.test.js
+// The legacy fixtures below were written for the old confirmation rule (BOS or rejection). The live default is now
+// 'bos', so this suite pins the old rule through the env override and tests the default separately at the end.
+process.env.REN_STRATEGY_CONFIG = JSON.stringify({ confirmMode: 'either' });
 const { analyze, majorSwings, findSwings } = require('../strategies');
 const { costsFor, resolve } = require('../strategyConfig');
 const { cases, NOW } = require('./baseline');
@@ -166,6 +169,20 @@ for (const [name, cfg, group, key] of rejects) {
   // Events never change decisions: the global momentum gates are reported as gate events, not candidates.
   const flat = run({ h4: g.mh4(), h1: g.mir(g.mh1Tight()), m15: g.mir(g.mm15(g.mobHigh())) });
   ok([...stagesOf(flat).keys()].every(k => !k.startsWith('gate:') || stagesOf(flat).get(k).size === 1), 'a gate event has exactly one stage per hour');
+}
+
+// 9. Default confirmation rule: a 15m break of structure is required (a rejection candle alone is not enough).
+{ const { DEFAULTS } = require('../strategyConfig');
+  ok(DEFAULTS.confirmMode === 'bos', 'the default confirmMode is bos');
+  let rejOnly = 0, rejOnlyGone = 0, bosKept = 0, bosTotal = 0;
+  for (const [, d] of cases()) {
+    const a = run(d), b = run(d, { confirmMode: 'bos' });
+    if (!a.hasSetup || a.category === 'momentum') continue;
+    const bosAt = !a.missing.some(m => /15m break of structure/.test(m));
+    if (!bosAt) { rejOnly++; if (!b.hasSetup) rejOnlyGone++; } else { bosTotal++; if (b.hasSetup && b.entry === a.entry) bosKept++; }
+  }
+  ok(rejOnly > 0 && rejOnlyGone === rejOnly, `rejection-only setups are refused under confirmMode bos (${rejOnlyGone}/${rejOnly})`);
+  ok(bosTotal > 0 && bosKept === bosTotal, `setups with a 15m BOS are unchanged (${bosKept}/${bosTotal})`);
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;
