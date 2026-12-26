@@ -41,7 +41,7 @@ async function runScan(force = false) {
     try {
       const outcomes = await checkOpenTrades();
       if (outcomes.length > 0) {
-        const lines = outcomes.map(o => ({ userId: o.userId, text: `${o.name} ${o.ratio} ${o.outcome === 'hit_tp' ? 'hit target' : 'hit stop'}` }));
+        const lines = outcomes.map(o => ({ userId: o.userId, text: `${o.name} ${o.ratio} ${o.outcome === 'hit_tp' ? 'hit target' : o.outcome === 'expired' ? 'never reached its entry, so it was not taken' : 'hit stop'}` }));
         console.log('Outcomes (approved trades):', lines.map(l => l.text).join('. '));
         await notifyEach(lines, 'outcomes', 'Trade result', '/#trades');
         try { await announceGradeReviews(outcomes.map(o => o.userId)); } catch (e) { console.log('Grade review check failed:', e.message); }
