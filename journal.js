@@ -23,6 +23,7 @@ const GROUPS = [
   ['With rejection candle', c => (c.tags || []).includes('rejection')],
   ['Continuation with a sweep', c => (c.tags || []).includes('continuation')],
   ['Momentum, no sweep (unproven)', c => (c.tags || []).includes('momentum')],
+  ['1h bias (4h unclear)', c => (c.tags || []).includes('bias_1h')],
   ['Entry involved an iFVG', c => (c.tags || []).includes('ifvg')],
   ['Reversal (unproven)', c => (c.tags || []).includes('reversal')],
   ['With fair value gap', c => (c.tags || []).includes('fvg')],

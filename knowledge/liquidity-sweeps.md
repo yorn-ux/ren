@@ -14,7 +14,8 @@ Markets: Gold (XAU/USD), EUR/USD, Nasdaq 100 (US100). Charts: 4h, 1h, 15m only. 
 - Liquidity sweep: a wick beyond such a level that closes back, and starts the move.
 
 ## Steps (buy; reverse for a sell)
-1. 4h: HH/HL. LH/LL means sells only. Unclear means no trade.
+1. 4h: HH/HL. LH/LL means sells only. If the 4h is unclear, the 1h HH/HL or LH/LL sets the bias (grade B
+   at most). A clear 4h always wins.
 2. 1h: price breaks structure with a strong candle. Mark the order block inside the demand zone, and any FVG.
 3. Any fresh 1h supply or demand zone can also be traded. A failed zone flips: a 1h close through demand makes it
    supply, and the reverse. Flipped zones are traded with the 4h trend only. The zone must be fresh: only the current return.

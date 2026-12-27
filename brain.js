@@ -114,7 +114,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
 
   const text = [
     `Pair: ${name}   Direction: ${s.direction}   Grade: ${s.grade}   Liquidity sweep: ${sweep ? 'yes' : 'no'}`,
-    `4H: ${s.biasText}`,
+    `Bias: ${s.biasText}`,
     `1H: ${s.setupText} at ${price(s.bosLevel)}${sweep ? `, liquidity taken at ${price(s.liquidity.price)} (${s.liquidity.kind})` : ''}`,
     `Zone: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
     `15M: ${s.confirmation}`,

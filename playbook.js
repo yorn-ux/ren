@@ -17,6 +17,7 @@ const RULES = {
   chochRecent: 8,    // the 15m CHoCH must be within the last N closed 15m candles
   extrasForAPlus: 3,
   // Looser options, off by default. backtest/variants.js measures what each one changes.
+  bias1h: true,                // when the 4h trend is unclear, follow the 1h trend (B at most)
   zones1h: true,               // any 1h supply/demand zone can be traded, not only the zone of a break of structure
   failedZones: true,           // a 1h zone that price closes through flips: failed demand sells, failed supply buys
   counterTrendFlips: false,    // true: failed zones may also be traded against the 4h trend
@@ -174,7 +175,12 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     const last = findBOS(closed4, findSwings(closed4, cfg.swingHtf), cfg.swingHtf, cfg.htfBosRecent);
     if (last) ctx.structure = last.direction === 'BUY' ? 'bullish' : 'bearish';
   }
-  if (!ctx || ctx.structure === 'ranging') return none('The 4h trend is not clear.', 'no_bias');
+  let from1h = false;
+  if (ctx && ctx.structure === 'ranging' && RULES.bias1h) {
+    const lower = h4Context(closed1, price); // the same HH/HL reading, on the 1h chart
+    if (lower && lower.structure !== 'ranging') { ctx.structure = lower.structure; from1h = true; }
+  }
+  if (!ctx || ctx.structure === 'ranging') return none('Neither the 4h nor the 1h trend is clear.', 'no_bias');
   checks.bias = true;
   const direction = ctx.structure === 'bullish' ? 'BUY' : 'SELL';
   const buy = direction === 'BUY', sign = buy ? 1 : -1;
@@ -270,7 +276,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     ['Room for 1:3', room >= 3],
   ];
   if (!sweep && !s.fvg) return fail('No liquidity sweep, and the 1h break left no FVG, so it does not qualify as a B.', 'no_sweep_no_fvg');
-  const grade = sweep && extras.filter(x => x[1]).length >= RULES.extrasForAPlus ? 'A+' : 'B';
+  const grade = !from1h && sweep && extras.filter(x => x[1]).length >= RULES.extrasForAPlus ? 'A+' : 'B';
   const category = sweep ? 'continuation' : 'momentum';
   const trendline = !!findTrendline(closed1, findSwings(closed1, RULES.swing1h), direction);
   const sweepTag = buy ? 'liq_sweep_ssl' : 'liq_sweep_bsl';
@@ -279,18 +285,18 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const kinds = area.kinds.join(' + ');
 
   return {
-    hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: !sweep || direction !== (ctx.structure === 'bullish' ? 'BUY' : 'SELL'), grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
-    checklist: [['4h bias read', true], [what, true], ['Fresh zone', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
+    hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: from1h || !sweep || direction !== (ctx.structure === 'bullish' ? 'BUY' : 'SELL'), grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
+    checklist: [[from1h ? '1h bias (4h unclear)' : '4h bias', true], [what, true], ['Fresh zone', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
     score: null, scoreParts: null,
     entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
     target: targetPoint, netRR: Math.round(netRR * 100) / 100, costs,
     zoneKind: 'respected', zoneType: buy ? 'demand' : 'supply', zoneTf: '1h', zoneHigh: zone.high, zoneLow: zone.low, fresh: true,
     liquidity: { price: sweep ? sweep.price : s.level, kind: sweep ? (sweep.major ? 'major liquidity' : buy ? 'swing low' : 'swing high') : 'no sweep', minutesAgo: (closed1.length - (sweep1 ? sweep1.index : s.k)) * 60 },
     confirmation: `15m CHoCH at ${fmt(pivot.price)}; entry at the ${kinds}`,
-    biasText: `4h ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})`,
+    biasText: `${from1h ? '4h unclear, 1h' : '4h'} ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})`,
     bosLevel: s.level, zoneSource: s.source, setupText: what, entryKinds: area.kinds,
-    tags: [sweep && 'h1_sweep', sweep && sweepTag, !sweep && 'no_sweep', 'displacement', s.source === 'bos' ? 'bos_h1' : flip ? 'sd_zone_failed' : 'sd_zone_fresh', 'ob', s.fvg && 'fvg', area.kinds.includes('iFVG') && 'ifvg', 'choch', trendline && 'trendline', category, grade === 'A+' && 'a_plus'].filter(Boolean),
-    strategiesUsed: ['4h trend', what, 'Order block / supply-demand', s.fvg && 'Fair value gap', sweep && 'Liquidity sweep', '15m CHoCH', `Entry: ${kinds}`].filter(Boolean),
+    tags: [from1h && 'bias_1h', sweep && 'h1_sweep', sweep && sweepTag, !sweep && 'no_sweep', 'displacement', s.source === 'bos' ? 'bos_h1' : flip ? 'sd_zone_failed' : 'sd_zone_fresh', 'ob', s.fvg && 'fvg', area.kinds.includes('iFVG') && 'ifvg', 'choch', trendline && 'trendline', category, grade === 'A+' && 'a_plus'].filter(Boolean),
+    strategiesUsed: [from1h ? '1h trend' : '4h trend', what, 'Order block / supply-demand', s.fvg && 'Fair value gap', sweep && 'Liquidity sweep', '15m CHoCH', `Entry: ${kinds}`].filter(Boolean),
     invalidAt: buy ? zone.low : zone.high, obBoundary: buy ? zone.low : zone.high,
     opportunityId: `${direction}:${fmt(zone.high)}:${fmt(zone.low)}`,
     signals: { sweep: !!sweep, primary: category, others: [], conflicting: [] },

@@ -48,7 +48,8 @@ for (const d of data) {
   if (r.grade === 'A+' && !r.signals.sweep) bad.push('A+ without sweep');
   if (!r.signals.sweep && !r.tags.includes('fvg')) bad.push('no-sweep B without FVG');
   if (!r.tags.includes('choch') || !['bos_h1', 'sd_zone_fresh', 'sd_zone_failed'].some(t => r.tags.includes(t))) bad.push('tags');
-  if (!r.biasText.startsWith(r.direction === 'BUY' ? '4h bullish' : '4h bearish')) bad.push('against trend');
+  if (!new RegExp(`^(4h|4h unclear, 1h) ${r.direction === 'BUY' ? 'bullish' : 'bearish'}`).test(r.biasText)) bad.push('against trend');
+  if (r.tags.includes('bias_1h') && r.grade !== 'B') bad.push('1h bias above B');
 }
 console.log(`  ${n} setups from ${data.length} charts`, grades);
 ok(n > 0, 'the engine can find setups');

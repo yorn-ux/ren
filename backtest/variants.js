@@ -11,10 +11,9 @@ const { candles } = loadCsv(file);
 const base = { ...RULES };
 
 const VARIANTS = [
-  ['Break-of-structure zones only', { zones1h: false, failedZones: false }, {}],
-  ['+ any 1h zone', { failedZones: false }, {}],
-  ['+ failed zones (live rules)', {}, {}],
-  ['+ failed zones against trend too', { counterTrendFlips: true }, {}],
+  ['4h bias only', { bias1h: false }, {}],
+  ['+ 1h bias (live rules)', {}, {}],
+  ['+ failed zones against trend', { counterTrendFlips: true }, {}],
   ['Live rules, loosened', { zoneVisits: 2, targetCharts: ['4h'], biasFromBos: true }, { maxRiskAtr1h: 3 }],
 ];
 
