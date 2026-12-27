@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// US100 (Nasdaq) comes from Deriv, which needs no key:  node backtest/fetch.js US100 2025-01-01 2025-12-31 data/US100_2025.csv
 // Downloads 15m candles from Twelve Data into a CSV the backtester can read. NOT tested against the live service
 // from the build environment (no network there): run it once with a small range and check the file.
 //   (the key is read from Ren's .env, or from the environment)
@@ -8,9 +9,30 @@ const fs = require('fs');
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });   // the same .env Ren uses
 const [symbol, from, to, file] = process.argv.slice(2);
 const key = process.env.TWELVEDATA_API_KEY;
-if (!symbol || !from || !to || !file || !key) { console.error('usage: TWELVEDATA_API_KEY=... node backtest/fetch.js SYMBOL FROM(YYYY-MM-DD) TO(YYYY-MM-DD) out.csv'); process.exit(2); }
+const { isDerivSupported, getDerivCandles } = require('../derivSource');
+if (!symbol || !from || !to || !file || (!key && !isDerivSupported(symbol))) { console.error('usage: TWELVEDATA_API_KEY=... node backtest/fetch.js SYMBOL FROM(YYYY-MM-DD) TO(YYYY-MM-DD) out.csv'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function fromDeriv() {
+  const start = Date.parse(`${from}T00:00:00Z`) / 1000, rows = new Map();
+  let end = Date.parse(`${to}T23:59:59Z`) / 1000;
+  for (let page = 0; page < 200 && end > start; page++) {
+    const candles = await getDerivCandles(symbol, '15m', 5000, end);
+    const older = candles.filter(c => c.time <= end);
+    if (!older.length) break;
+    for (const c of older) if (c.time >= start) rows.set(c.time, c);
+    console.log(`${older.length} candles back to ${new Date(older[0].time * 1000).toISOString().slice(0, 16)}`);
+    end = older[0].time - 1;
+    await sleep(1000);
+  }
+  const sorted = [...rows.values()].sort((a, b) => a.time - b.time);
+  if (!sorted.length) throw new Error('Deriv returned no candles for those dates');
+  fs.mkdirSync(require('path').dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'time,open,high,low,close\n' + sorted.map(c => `${new Date(c.time * 1000).toISOString()},${c.open},${c.high},${c.low},${c.close}`).join('\n'));
+  console.log(`wrote ${sorted.length} candles to ${file}, from ${new Date(sorted[0].time * 1000).toISOString().slice(0, 10)}. Deriv quotes are not identical to your broker's.`);
+}
+
 (async () => {
+  if (isDerivSupported(symbol)) return fromDeriv();
   const rows = new Map(); let end = `${to} 23:59:59`;
   for (let page = 0; page < 60; page++) {
     const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=15min&outputsize=5000&timezone=UTC&order=DESC&start_date=${encodeURIComponent(from + ' 00:00:00')}&end_date=${encodeURIComponent(end)}&apikey=${key}`;

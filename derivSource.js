@@ -35,8 +35,9 @@ function request(url, payload) {
   });
 }
 
-async function getDerivCandles(pair, interval = '1h', limit = 200) {
-  const payload = { ticks_history: SYMBOL_MAP[pair], style: 'candles', granularity: GRANULARITY[interval], count: limit, end: 'latest' };
+// end: 'latest' or an epoch time in seconds, to page back through history.
+async function getDerivCandles(pair, interval = '1h', limit = 200, end = 'latest') {
+  const payload = { ticks_history: SYMBOL_MAP[pair], style: 'candles', granularity: GRANULARITY[interval], count: limit, end: String(end) };
   let last;
   for (const url of ENDPOINTS) {
     try {
