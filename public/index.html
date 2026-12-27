@@ -369,9 +369,6 @@
       <div class="g2">
         <div class="stack">
           <div class="card"><h2>Trading</h2><div id="s-trading" style="margin-top:8px"></div></div>
-          <div class="card"><h2>Watchlist</h2><div class="chips" id="s-watch" style="margin-top:14px"></div>
-            <h2 style="margin-top:24px">Timeframes</h2><div class="chips" style="margin-top:14px"><span class="chip on">15m</span><span class="chip on">1H</span><span class="chip on">4H</span></div>
-            <div class="meta" style="margin-top:14px">The watchlist and timeframes are fixed by your rules.</div></div>
         </div>
         <div class="stack">
           <div class="card"><h2>Assistant</h2><div id="s-assistant" style="margin-top:8px"></div></div>
@@ -468,7 +465,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // Escape first, then turn web addresses into links.
 const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
 
-const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings'], ['admin', 'Admin']];
+const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['settings', 'Settings'], ['admin', 'Admin']];
 let isAdmin = false;
 const TABS = { Pending: ['pending_approval'], Approved: ['open', 'approved'], Closed: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
 const SHORT = { 'XAU/USD': 'GOLD', 'US100': 'Nasdaq' };
@@ -511,7 +508,7 @@ function go(next) {
   $('main').scrollTop = 0;
 }
 // Tapping a notification opens Ren at /#trades and so on, whether or not it was already open.
-const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'memory', 'settings', 'admin'].find(v => v === location.hash.slice(1));
+const hashView = () => ['overview', 'chat', 'trades', 'journal', 'news', 'settings', 'admin'].find(v => v === location.hash.slice(1));
 addEventListener('hashchange', () => { const v = hashView(); if (v) go(v); });
 $('menu').onclick = e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); };
 
@@ -850,9 +847,7 @@ function toggleRow(key, title, hint, locked) {
 function renderSettingsCards() {
   if (!sbase) return;
   const name = esc(window.REN_NAME || 'you'), voiceOn = $('mute').getAttribute('aria-pressed') === 'true';
-  $('s-trading').innerHTML = toggleRow('manual', 'Manual approval required', 'Ren never executes without your approval', true)
-    + toggleRow('n:news', 'Alert before high-impact news', '30 minutes before the event')
-    + toggleRow('rollover', 'Rollover protection', 'No new setups from 12:45 to 2:00 AM', true)
+  $('s-trading').innerHTML = toggleRow('n:news', 'Alert before high-impact news', '30 minutes before the event')
     + toggleRow('n:weekend', 'Weekend close reminder', 'Friday before 1 AM Saturday')
     + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5, 1, 2].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
     + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>'
@@ -863,14 +858,13 @@ function renderSettingsCards() {
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
     + (sbase.devices ? '' : '<div class="meta" style="margin-top:10px">Alerts reach you only after you turn on notifications for a device, under App and notifications below.</div>');
-  $('s-conn').innerHTML = sbase.conn.map(c => {
+  $('s-conn').innerHTML = sbase.conn.filter(c => !c.kind).map(c => { // MT5 rows are hidden: Ren does not use them yet
     const on = /^(connected|on)/.test(c.status), mt = !!c.kind, linked = c.status === 'linked';
     const act = c.name.startsWith('Phone and desktop') && !on ? ' <button class="link" data-goalerts="1" type="button">Turn on</button>'
       : mt ? ' <button class="link" data-mt5="' + c.kind + '" type="button">' + (linked ? 'Edit' : 'Link') + '</button>' + (linked ? ' <button class="link" data-mt5off="' + c.kind + '" type="button">Remove</button>' : '') : '';
     return '<div class="kv"><span>' + esc(c.name) + (linked ? '<small style="display:block;color:var(--dim);font-size:13px">' + esc(c.detail) + '</small>' : '') + '</span><span class="' + (on || linked ? 'ok' : 'warn') + '">'
       + esc(c.status.charAt(0).toUpperCase() + c.status.slice(1)) + act + '</span></div>';
-  }).join('') + '<div class="meta" style="margin-top:12px">MT5 accounts are recorded by number and server only. Ren never asks for a password and does not trade or read them yet. You approve every trade.</div>';
-  $('s-watch').innerHTML = assets.map(a => '<span class="chip on">' + esc(a.symbol === 'XAU/USD' ? 'Gold' : (SHORT[a.symbol] || a.name)) + '</span>').join('');
+  }).join('');
   $('motion').textContent = 'Motion background ' + (motionOn ? 'on' : 'off');
   $('motion').classList.toggle('on', motionOn);
   $('savebtn').disabled = !Object.keys(draft).length;
