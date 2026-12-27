@@ -47,7 +47,7 @@ for (const d of data) {
   if (!(r.netRR >= resolve().minNetRR)) bad.push('netRR');
   if (r.grade === 'A+' && !r.signals.sweep) bad.push('A+ without sweep');
   if (!r.signals.sweep && !r.tags.includes('fvg')) bad.push('no-sweep B without FVG');
-  if (!r.tags.includes('choch') || !r.tags.includes('bos_h1')) bad.push('tags');
+  if (!r.tags.includes('choch') || !['bos_h1', 'sd_zone_fresh', 'sd_zone_failed'].some(t => r.tags.includes(t))) bad.push('tags');
   if (!r.biasText.startsWith(r.direction === 'BUY' ? '4h bullish' : '4h bearish')) bad.push('against trend');
 }
 console.log(`  ${n} setups from ${data.length} charts`, grades);

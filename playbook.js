@@ -17,6 +17,9 @@ const RULES = {
   chochRecent: 8,    // the 15m CHoCH must be within the last N closed 15m candles
   extrasForAPlus: 3,
   // Looser options, off by default. backtest/variants.js measures what each one changes.
+  zones1h: true,               // any 1h supply/demand zone can be traded, not only the zone of a break of structure
+  failedZones: true,           // a 1h zone that price closes through flips: failed demand sells, failed supply buys
+  counterTrendFlips: false,    // true: failed zones may also be traded against the 4h trend
   zoneVisits: 1,               // returns to a zone allowed, counting the current one
   targetCharts: ['1h', '4h'],  // where target liquidity is read from
   biasFromBos: false,          // true: when 4h HH/HL is unclear, follow the last 4h break of structure
@@ -93,7 +96,24 @@ function findSetups(closed1, direction, cfg) {
     if (!ob) continue;
     const base = closed1.slice(ob.index, impulse);
     const zone = buy ? { low: Math.min(...base.map(c => c.low)), high: ob.high } : { low: ob.low, high: Math.max(...base.map(c => c.high)) };
-    out.push({ k, impulse, level: level.price, ob, zone, fvg: findFVG(closed1, impulse, direction) });
+    out.push({ source: 'bos', k, impulse, level: level.price, ob, zone, fvg: findFVG(closed1, impulse, direction) });
+  }
+  return out;
+}
+
+// 1h supply/demand zones: the ones still holding, and the failed ones, which now work the other way.
+function zoneSetups(closed1, direction) {
+  const buy = direction === 'BUY', out = [];
+  const from = Math.max(0, closed1.length - 1 - RULES.recentH1);
+  for (const z of distinctZones(findZones(closed1))) {
+    const demand = z.type === 'demand';
+    const state = zoneState(closed1, z, 4);
+    if (!state || state.direction !== direction) continue;
+    if (state.failed ? !RULES.failedZones : !RULES.zones1h) continue;
+    const k = state.failed ? closed1.findIndex((c, i) => i > z.formed && (demand ? c.close < z.low : c.close > z.high)) : z.formed;
+    if (k < from) continue;
+    const gap = gaps(closed1, k - (state.failed ? 2 : 5), k + (state.failed ? 1 : 0), direction).at(-1) || null;
+    out.push({ source: state.failed ? 'flip' : 'zone', k, level: buy ? z.high : z.low, zone: { low: z.low, high: z.high }, fvg: gap });
   }
   return out;
 }
@@ -161,9 +181,15 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const no = (why, reason) => none(why, reason, direction);
 
   // Try each zone, newest first. If none qualifies, report the one that got furthest.
-  const setups = findSetups(closed1, direction, cfg);
-  if (!setups.length) return no('No recent 1h break of structure with a strong candle and an order block.', 'no_bos');
+  const against = buy ? 'SELL' : 'BUY';
+  const setups = [...findSetups(closed1, direction, cfg), ...zoneSetups(closed1, direction)].map(x => ({ ...x, direction }))
+    .concat(RULES.counterTrendFlips ? zoneSetups(closed1, against).filter(x => x.source === 'flip').map(x => ({ ...x, direction: against })) : [])
+    .sort((a, b) => b.k - a.k);
+  if (!setups.length) return no('No recent 1h break of structure or supply/demand zone to trade.', 'no_bos');
   const attempt = s => {
+    const direction = s.direction, buy = direction === 'BUY', sign = buy ? 1 : -1;
+    const flip = s.source === 'flip';
+    const what = flip ? `failed ${buy ? 'supply' : 'demand'} zone, flipped` : s.source === 'zone' ? `1h ${buy ? 'demand' : 'supply'} zone` : '1h break of structure';
     const local = { zone: false, sweep: false, confirm: false, rr: false };
     const fail = (why, reason) => ({ why, reason, local, depth: STAGES.indexOf(reason) });
   const { zone } = s;
@@ -253,8 +279,8 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const kinds = area.kinds.join(' + ');
 
   return {
-    hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: !sweep, grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
-    checklist: [['4h bias', true], ['1h break of structure', true], ['Fresh 1h zone and order block', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
+    hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: !sweep || direction !== (ctx.structure === 'bullish' ? 'BUY' : 'SELL'), grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
+    checklist: [['4h bias read', true], [what, true], ['Fresh zone', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
     score: null, scoreParts: null,
     entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
     target: targetPoint, netRR: Math.round(netRR * 100) / 100, costs,
@@ -262,9 +288,9 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     liquidity: { price: sweep ? sweep.price : s.level, kind: sweep ? (sweep.major ? 'major liquidity' : buy ? 'swing low' : 'swing high') : 'no sweep', minutesAgo: (closed1.length - (sweep1 ? sweep1.index : s.k)) * 60 },
     confirmation: `15m CHoCH at ${fmt(pivot.price)}; entry at the ${kinds}`,
     biasText: `4h ${ctx.structure} (${ctx.location} of the range ${fmt(ctx.rangeLow)} to ${fmt(ctx.rangeHigh)})`,
-    bosLevel: s.level, entryKinds: area.kinds,
-    tags: [sweep && 'h1_sweep', sweep && sweepTag, !sweep && 'no_sweep', 'displacement', 'bos_h1', 'ob', s.fvg && 'fvg', area.kinds.includes('iFVG') && 'ifvg', 'choch', trendline && 'trendline', category, grade === 'A+' && 'a_plus'].filter(Boolean),
-    strategiesUsed: ['4h trend', '1h break of structure', 'Order block / supply-demand', s.fvg && 'Fair value gap', sweep && 'Liquidity sweep', '15m CHoCH', `Entry: ${kinds}`].filter(Boolean),
+    bosLevel: s.level, zoneSource: s.source, setupText: what, entryKinds: area.kinds,
+    tags: [sweep && 'h1_sweep', sweep && sweepTag, !sweep && 'no_sweep', 'displacement', s.source === 'bos' ? 'bos_h1' : flip ? 'sd_zone_failed' : 'sd_zone_fresh', 'ob', s.fvg && 'fvg', area.kinds.includes('iFVG') && 'ifvg', 'choch', trendline && 'trendline', category, grade === 'A+' && 'a_plus'].filter(Boolean),
+    strategiesUsed: ['4h trend', what, 'Order block / supply-demand', s.fvg && 'Fair value gap', sweep && 'Liquidity sweep', '15m CHoCH', `Entry: ${kinds}`].filter(Boolean),
     invalidAt: buy ? zone.low : zone.high, obBoundary: buy ? zone.low : zone.high,
     opportunityId: `${direction}:${fmt(zone.high)}:${fmt(zone.low)}`,
     signals: { sweep: !!sweep, primary: category, others: [], conflicting: [] },

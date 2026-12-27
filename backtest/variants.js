@@ -11,12 +11,11 @@ const { candles } = loadCsv(file);
 const base = { ...RULES };
 
 const VARIANTS = [
-  ['Your rules as they are', {}, {}],
-  ['Zone may be revisited once more', { zoneVisits: 2 }, {}],
-  ['Wider stop allowed (3x 1h ATR)', {}, { maxRiskAtr1h: 3 }],
-  ['Target 4h levels only', { targetCharts: ['4h'] }, {}],
-  ['4h break of structure sets bias', { biasFromBos: true }, {}],
-  ['All four together', { zoneVisits: 2, targetCharts: ['4h'], biasFromBos: true }, { maxRiskAtr1h: 3 }],
+  ['Break-of-structure zones only', { zones1h: false, failedZones: false }, {}],
+  ['+ any 1h zone', { failedZones: false }, {}],
+  ['+ failed zones (live rules)', {}, {}],
+  ['+ failed zones against trend too', { counterTrendFlips: true }, {}],
+  ['Live rules, loosened', { zoneVisits: 2, targetCharts: ['4h'], biasFromBos: true }, { maxRiskAtr1h: 3 }],
 ];
 
 console.log(`${symbol}: ${candles.length} candles. This takes a while.\n`);

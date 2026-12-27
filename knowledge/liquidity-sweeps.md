@@ -16,7 +16,8 @@ Markets: Gold (XAU/USD), EUR/USD, Nasdaq 100 (US100). Charts: 4h, 1h, 15m only. 
 ## Steps (buy; reverse for a sell)
 1. 4h: HH/HL. LH/LL means sells only. Unclear means no trade.
 2. 1h: price breaks structure with a strong candle. Mark the order block inside the demand zone, and any FVG.
-3. The zone must be fresh: only the current return.
+3. Any fresh 1h supply or demand zone can also be traded. A failed zone flips: a 1h close through demand makes it
+   supply, and the reverse. Flipped zones are traded with the 4h trend only. The zone must be fresh: only the current return.
 4. 15m: price enters the zone. Wait for a bullish CHoCH to close.
 5. Enter on the retrace into the 15m FVG, order block, iFVG or demand zone. Areas in the same place count as one.
 6. Stop beyond the zone or sweep wick, whichever is further. Target the next liquidity, at least 1:2.

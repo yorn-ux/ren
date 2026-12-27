@@ -89,7 +89,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
 
   const sweep = s.signals.sweep;
-  const summary = `${s.grade}: with the 4h trend, 1h break of structure, ${sweep ? 'liquidity swept' : 'no liquidity sweep'}, 15m CHoCH, entry at the ${s.entryKinds.join(' + ')}. Not backtested.`;
+  const summary = `${s.grade}: ${s.biasText}, ${s.setupText}, ${sweep ? 'liquidity swept' : 'no liquidity sweep'}, 15m CHoCH, entry at the ${s.entryKinds.join(' + ')}. Not backtested.`;
   const context = JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
     bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
     invalidIf: `15M closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (the zone)`,
@@ -115,7 +115,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   const text = [
     `Pair: ${name}   Direction: ${s.direction}   Grade: ${s.grade}   Liquidity sweep: ${sweep ? 'yes' : 'no'}`,
     `4H: ${s.biasText}`,
-    `1H: break of structure at ${price(s.bosLevel)}${sweep ? `, liquidity taken at ${price(s.liquidity.price)} (${s.liquidity.kind})` : ''}`,
+    `1H: ${s.setupText} at ${price(s.bosLevel)}${sweep ? `, liquidity taken at ${price(s.liquidity.price)} (${s.liquidity.kind})` : ''}`,
     `Zone: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
     `15M: ${s.confirmation}`,
     `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,

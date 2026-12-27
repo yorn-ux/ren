@@ -28,7 +28,7 @@ const GROUPS = [
   ['With fair value gap', c => (c.tags || []).includes('fvg')],
   ['At a 4h zone', c => (c.tags || []).includes('h4_zone')],
   ['With trendline', c => (c.tags || []).includes('trendline')],
-  ['Failed zone flip (old rules)', c => (c.tags || []).includes('sd_zone_failed')],
+  ['Failed zone flip', c => (c.tags || []).includes('sd_zone_failed')],
   ['Fresh zone (old rules)', c => (c.tags || []).includes('sd_zone_fresh')],
 ];
 
