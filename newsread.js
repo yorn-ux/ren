@@ -36,7 +36,7 @@ async function findHeadlines() {
 async function refresh() {
   try {
     const { events } = await calendar.getCalendar();
-    const [read, headlines] = await Promise.all([writeRead(events).catch(() => ''), findHeadlines().catch(() => [])]);
+    const [read, headlines] = await Promise.all([writeRead(events).catch(e => { console.log(`News read: ${e.message}`); return ''; }), findHeadlines().catch(e => { console.log(`News headlines: ${e.message}`); return []; })]);
     cache = { at: headlines.length || read ? Date.now() : 0, read: read || cache.read, headlines: headlines.length ? headlines : cache.headlines };
     // Nothing came back: keep what we had and try again in 15 minutes instead of waiting three hours.
     failedAt = headlines.length || read ? 0 : Date.now();

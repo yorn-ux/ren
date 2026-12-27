@@ -33,8 +33,10 @@ async function refresh() {
       try {
         const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Ren)', Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error(`answered ${res.status}`);
-        const parsed = parse(await res.json());
-        if (!parsed.length) throw new Error('returned no USD events');
+        const rows = await res.json();
+        // A holiday week can have no USD events at all. That is a working calendar, not a broken one.
+        if (!Array.isArray(rows) || !rows.length) throw new Error('returned no events');
+        const parsed = parse(rows);
         events = parsed; fetchedAt = Date.now(); failedAt = 0; lastError = '';
         return;
       } catch (err) {
