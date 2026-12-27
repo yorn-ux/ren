@@ -23,6 +23,7 @@ const RULES = {
   counterTrendFlips: false,    // true: failed zones may also be traded against the 4h trend
   zoneVisits: 1,               // returns to a zone allowed, counting the current one
   targetCharts: ['1h', '4h'],  // where target liquidity is read from
+  simple: false,               // true: take profit is a fixed 2R; nothing is rejected for liquidity in the way
   biasFromBos: false,          // true: when 4h HH/HL is unclear, follow the last 4h break of structure
 };
 
@@ -259,11 +260,12 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     }
   }
   const targets = ahead.filter(a => Number.isFinite(a.price) && sign * (a.price - entry) > 0);
-  if (!targets.length) return fail('I cannot find a real target ahead.', 'no_target');
-  const targetPoint = targets.reduce((b, a) => (Math.abs(a.price - entry) < Math.abs(b.price - entry) ? a : b));
-  const room = Math.abs(targetPoint.price - entry) / risk;
-  if (room < cfg.minRR) return fail('The next liquidity is closer than 1:2.', 'rr_too_low');
-  const ratio = room >= 3 ? '1:3' : '1:2';
+  if (!targets.length && !RULES.simple) return fail('I cannot find a real target ahead.', 'no_target');
+  const nearest = targets.length ? targets.reduce((b, a) => (Math.abs(a.price - entry) < Math.abs(b.price - entry) ? a : b)) : null;
+  const room = nearest ? Math.abs(nearest.price - entry) / risk : Infinity;
+  if (room < cfg.minRR && !RULES.simple) return fail('The next liquidity is closer than 1:2.', 'rr_too_low');
+  const ratio = room >= 3 && !RULES.simple ? '1:3' : '1:2';
+  const targetPoint = RULES.simple ? { price: entry + sign * risk * 2, source: 'fixed 2R' } : nearest;
   const costs = costsFor(cfg, symbol);
   const netRR = ((ratio === '1:3' ? 3 : 2) * risk - costs.roundTrip) / (risk + costs.roundTrip);
   if (netRR < cfg.minNetRR) return fail('After costs the reward is too small.', 'net_rr_too_low');
@@ -275,7 +277,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     [buy ? 'Buying in the lower half of the 4h range' : 'Selling in the upper half of the 4h range', buy ? ctx.location === 'discount' : ctx.location === 'premium'],
     ['Room for 1:3', room >= 3],
   ];
-  if (!sweep && !s.fvg) return fail('No liquidity sweep, and the 1h break left no FVG, so it does not qualify as a B.', 'no_sweep_no_fvg');
+  if (!sweep && !s.fvg && !RULES.simple) return fail('No liquidity sweep, and the 1h break left no FVG, so it does not qualify as a B.', 'no_sweep_no_fvg');
   const grade = !from1h && sweep && extras.filter(x => x[1]).length >= RULES.extrasForAPlus ? 'A+' : 'B';
   const category = sweep ? 'continuation' : 'momentum';
   const trendline = !!findTrendline(closed1, findSwings(closed1, RULES.swing1h), direction);

@@ -11,10 +11,10 @@ const { candles } = loadCsv(file);
 const base = { ...RULES };
 
 const VARIANTS = [
-  ['4h bias only', { bias1h: false }, {}],
-  ['+ 1h bias (live rules)', {}, {}],
-  ['+ failed zones against trend', { counterTrendFlips: true }, {}],
+  ['Live rules', {}, {}],
   ['Live rules, loosened', { zoneVisits: 2, targetCharts: ['4h'], biasFromBos: true }, { maxRiskAtr1h: 3 }],
+  ['Simple (fixed 2R)', { simple: true }, {}],
+  ['Simple, zone revisit + wider stop', { simple: true, zoneVisits: 2, biasFromBos: true }, { maxRiskAtr1h: 3 }],
 ];
 
 console.log(`${symbol}: ${candles.length} candles. This takes a while.\n`);
