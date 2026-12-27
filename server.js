@@ -26,7 +26,7 @@ const { runScan, isScanning } = require('./scheduler');
 const { getMarketStatus } = require('./market_hours');
 const memory = require('./memory');
 const { buildBriefing } = require('./briefing');
-const { chat } = require('./assistant');
+const { chat, chatPhoto } = require('./assistant');
 const { getCandles } = require('./indicators');
 const { transcribe, speech, aiStatus } = require('./groq');
 const reminders = require('./reminders');
@@ -62,7 +62,9 @@ app.use((req, res, next) => {
   if (!ok) return res.status(403).json({ error: 'Forbidden' });
   next();
 });
-app.use(express.json({ limit: '32kb' }));
+const smallJson = express.json({ limit: '32kb' });
+// Photos are larger; their route reads the body itself, after sign-in is checked.
+app.use((req, res, next) => (req.path === '/api/chat/photo' ? next() : smallJson(req, res, next)));
 app.use(auth.attachUser);
 
 // Pages. Anyone not signed in is sent to the login page.
@@ -201,6 +203,22 @@ app.post('/api/admin/invoices/:id/confirm', auth.requireAdmin, async (req, res) 
 app.post('/api/admin/invoices/:id/reject', auth.requireAdmin, async (req, res) => {
   const r = await billing.rejectInvoice(Number(req.params.id));
   res.status(r.ok ? 200 : 400).json(r);
+});
+
+app.post('/api/chat/photo', express.json({ limit: '4mb' }), async (req, res) => {
+  const image = String(req.body?.image || '');
+  const message = String(req.body?.message || '').trim().slice(0, 4000);
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return res.status(400).json({ error: 'That is not a photo I can read' });
+  const allowed = await billing.useMessage(req.user);
+  if (!allowed.ok) {
+    return res.status(402).json({ error: `You have used today's ${allowed.limit} free messages. Upgrade to Pro in Settings for unlimited chat.` });
+  }
+  try {
+    res.json(await chatPhoto(req.user, message, image));
+  } catch (err) {
+    console.error('Photo error:', err.message);
+    res.status(500).json({ error: 'Chat failed' });
+  }
 });
 
 app.post('/api/chat', async (req, res) => {
