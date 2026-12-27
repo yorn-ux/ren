@@ -438,7 +438,7 @@
 
   <aside id="chat">
     <div class="top chathead"><div><h1>Chat with Ren</h1><div class="sub">Calm, formal, and honest. Ren will tell you when you are wrong.</div></div>
-      <div class="chips"><button class="chip" type="button" data-ask="How is Gold looking right now?">Gold</button><button class="chip" type="button" data-ask="How is EURUSD looking right now?">EURUSD</button><button class="chip" type="button" data-ask="How is Nasdaq looking right now?">Nasdaq</button><button class="chip on" id="voicechip" type="button">Voice on</button></div></div>
+      <div class="chips"><button class="chip" type="button" data-ask="How is Gold looking right now?">Gold</button><button class="chip" type="button" data-ask="How is Nasdaq looking right now?">Nasdaq</button><button class="chip on" id="voicechip" type="button">Voice on</button></div></div>
     <div class="panel chatbox">
       <h2>Chat · Ren</h2>
       <div id="log" aria-live="polite"></div>
@@ -447,7 +447,7 @@
         <button class="chip" type="button" data-ask="Why have you not suggested a Gold trade right now?">Why not gold?</button>
         <button class="chip" type="button" data-ask="Quiz me on my trading playbook. Give me one chart scenario in words with four multiple-choice answers, wait for my answer, mark it, and make each question harder.">Quiz me</button>
         <button class="chip" type="button" data-ask="Review my last 5 closed trades. What do they show?">Review my last 5 trades</button>
-        <button class="chip" type="button" data-ask="What is the next high-impact news event for Gold and EURUSD?">Next news</button>
+        <button class="chip" type="button" data-ask="What is the next high-impact news event for Gold and Nasdaq?">Next news</button>
       </div>
       <form class="compose" id="form" autocomplete="off">
         <div class="inputwrap"><textarea id="input" rows="1" placeholder="Talk to Ren..." aria-label="Message to Ren" enterkeyhint="send"></textarea><div class="wave" id="wave" aria-hidden="true"><i style="--h:6px;--d:0.00"></i><i style="--h:12px;--d:0.07"></i><i style="--h:20px;--d:0.14"></i><i style="--h:10px;--d:0.21"></i><i style="--h:26px;--d:0.28"></i><i style="--h:14px;--d:0.35"></i><i style="--h:30px;--d:0.42"></i><i style="--h:18px;--d:0.49"></i><i style="--h:8px;--d:0.56"></i><i style="--h:24px;--d:0.63"></i><i style="--h:32px;--d:0.70"></i><i style="--h:16px;--d:0.77"></i><i style="--h:22px;--d:0.84"></i><i style="--h:10px;--d:0.91"></i><i style="--h:28px;--d:0.98"></i><i style="--h:12px;--d:1.05"></i><i style="--h:20px;--d:1.12"></i><i style="--h:6px;--d:1.19"></i><i style="--h:14px;--d:1.26"></i><i style="--h:24px;--d:1.33"></i><i style="--h:10px;--d:1.40"></i><i style="--h:18px;--d:1.47"></i></div></div>
@@ -471,7 +471,7 @@ const link = v => esc(v).replace(/https?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?]/g
 const VIEWS = [['overview', 'Overview'], ['chat', 'Chat with Ren'], ['trades', 'Trade suggestions'], ['journal', 'Journal'], ['news', 'News'], ['memory', 'Memory'], ['settings', 'Settings'], ['admin', 'Admin']];
 let isAdmin = false;
 const TABS = { Pending: ['pending_approval'], Approved: ['open', 'approved'], Closed: ['hit_tp', 'hit_sl', 'missed_tp', 'missed_sl', 'expired', 'rejected'] };
-const SHORT = { 'XAU/USD': 'GOLD', 'EUR/USD': 'EURUSD', 'US100': 'Nasdaq' };
+const SHORT = { 'XAU/USD': 'GOLD', 'US100': 'Nasdaq' };
 
 let view = 'overview', tab = 'Pending', assets = [], open = {}, charts = {}, trades = [], tasks = [], watches = [];
 let scanning = false, online = true, busy = false, review = null, facts = [];
@@ -580,7 +580,7 @@ function renderOverview() {
 
   const t = pending[0] || live[0];
   if (!t) {
-    $('suggest').innerHTML = '<h2>Ren suggestion</h2><p class="empty">Nothing to approve right now. Ren checks Gold, EURUSD and Nasdaq every 15 minutes and speaks up only when a setup passes every rule.</p>';
+    $('suggest').innerHTML = '<h2>Ren suggestion</h2><p class="empty">Nothing to approve right now. Ren checks Gold and Nasdaq every 15 minutes and speaks up only when a setup passes every rule.</p>';
   } else {
     const c = ctx(t), isPending = t.status === 'pending_approval';
     const conf = ''; // a rule score is not a win probability, so none is shown
@@ -753,7 +753,7 @@ const nextHigh = () => (cal?.events || []).find(e => e.impact === 'high' && e.ts
 function renderNext() {
   const box = $('nextev'), e = nextHigh();
   if (!cal || !cal.available) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>Calendar unavailable</h3><div class="meta">Ren could not reach the economic calendar and will try again soon. Check high-impact news yourself meanwhile.' + (cal && cal.error ? '<br>Reason: ' + esc(cal.error) : '') + '</div></div>'; return; }
-  if (!e) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>None this week</h3><div class="meta">No more high-impact USD or EUR events are listed this week.</div></div>'; return; }
+  if (!e) { box.innerHTML = '<div><h2>Next high-impact event</h2><h3>None this week</h3><div class="meta">No more high-impact USD events are listed this week.</div></div>'; return; }
   const day = new Date(e.ts).toLocaleDateString('en-US', { timeZone: 'Africa/Nairobi', weekday: 'long' });
   box.innerHTML = '<div><h2>Next high-impact event</h2><h3>' + esc(e.currency + ' ' + e.title) + ' · ' + esc(day) + ' ' + esc(hm(e.ts)) + '</h3>'
     + '<div class="meta" style="font-size:15px">Ren advice: no pending orders 30 minutes before. Close or reduce open trades.</div></div><div class="count" id="count" aria-label="Time until the event"></div>';
@@ -780,7 +780,7 @@ function renderCal() {
     const when = calWeek ? new Date(e.ts).toLocaleDateString('en-US', { timeZone: 'Africa/Nairobi', weekday: 'short' }) + ' ' + hm(e.ts) : k === tomorrow ? 'Tomorrow ' + hm(e.ts) : hm(e.ts);
     return '<tr class="' + (e.ts < Date.now() ? 'past' : '') + '"><td style="white-space:nowrap">' + esc(when) + '</td><td>' + esc(e.currency) + '</td><td><i class="dot ' + e.impact + '"></i>' + esc(e.title)
       + '</td><td style="color:var(--dim)">' + esc(e.forecast || '-') + '</td><td style="color:var(--dim)">' + esc(e.previous || '-') + '</td></tr>';
-  }).join('') + '</tbody></table>' : '<p class="empty">No USD or EUR events in this view.</p>';
+  }).join('') + '</tbody></table>' : '<p class="empty">No USD events in this view.</p>';
   renderNext();
 }
 function renderRead() {
@@ -802,7 +802,7 @@ function renderNews() {
 
 // ---------- Memory ----------
 const BUILTIN_RULES = ['4H trend, 1H BOS, 15m CHoCH', 'Entry at 15m FVG, order block, iFVG or S/D zone', 'A+ needs a liquidity sweep; B risks half', 'Minimum 1:2 risk to reward', 'Maximum 3 open trades'];
-const BUILTIN_WATCH = ['Gold', 'EURUSD', 'Nasdaq', 'Timeframes: 15m, 1H, 4H'];
+const BUILTIN_WATCH = ['Gold', 'Nasdaq', 'Timeframes: 15m, 1H, 4H'];
 let editing = null;
 function classify(text) {
   if (/broker|watchlist|exness|fxpro|mt5|ctrader|account size/i.test(text)) return 'watch';
@@ -1197,7 +1197,7 @@ new MutationObserver(() => $('wave').classList.toggle('on', $('mic').classList.c
   renderMenu();
   api('/api/prefs').then(p => { prefsState = p; }).catch(() => {});
   go(hashView() || 'overview');
-  try { assets = (await api('/api/watchlist')).sort((a, b) => (b.symbol === 'EUR/USD') - (a.symbol === 'EUR/USD')); } catch (e) { problem('I could not load everything.', e); }
+  try { assets = (await api('/api/watchlist')); } catch (e) { problem('I could not load everything.', e); }
   try { (await api('/api/history')).forEach(m => addMsg(m.content, m.role === 'user' ? 'user' : 'ren')); } catch (e) { console.error(e); }
   await load();
   loadCharts();

@@ -1,6 +1,6 @@
 # Yorn's day-trading playbook (version 4)
 
-Markets: Gold (XAU/USD), EUR/USD, Nasdaq 100 (US100). Charts: 4h, 1h, 15m only. Not backtested: use demo.
+Markets: Gold (XAU/USD), Nasdaq 100 (US100). Charts: 4h, 1h, 15m only. Not backtested: use demo.
 
 ## Terms
 - HH/HL: higher highs and higher lows (uptrend). LH/LL: lower highs and lower lows (downtrend).
@@ -35,9 +35,9 @@ Extras: (1) order block with an FVG, (2) major liquidity swept (equal highs/lows
 A trendline is only noted. It never raises a grade.
 
 ## Filters and management
-- Gold and EUR/USD: 8am to 5pm London (11am to 8pm Nairobi in winter).
+- Gold: 8am to 5pm London (11am to 8pm Nairobi in winter).
 - Nasdaq: 9:30am to 2pm New York (5:30pm to 10pm Nairobi in winter).
-- No new setups within 30 minutes before high-impact USD or EUR news.
+- No new setups within 30 minutes before high-impact USD news.
 - At 1:1.5 close half and move the stop to entry. Close by 11pm.
 - Maximum 3 open trades, one per market. 3 new setups a day.
 - Stop for the day at -2R. Pause 24 hours after 3 losses in a row.

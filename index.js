@@ -34,7 +34,7 @@ async function handle(text) {
     return pending.forEach(t => console.log(`[${t.id}] ${t.name} ${t.direction} @ ${t.entry} | SL ${t.stop_loss} | TP ${t.take_profit}`));
   }
 
-  const decision = text.match(/^(approve|reject) (gold|eur(\/usd)?)$/i);
+  const decision = text.match(/^(approve|reject) (gold|nasdaq)$/i);
   if (decision) {
     const action = decision[1].toLowerCase() === 'approve' ? approveLatest : rejectLatest;
     const result = await action(uid, decision[2]);

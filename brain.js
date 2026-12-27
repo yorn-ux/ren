@@ -38,12 +38,12 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     }
   }
 
-  // News filter: no new setups in the 30 minutes before a high-impact USD or EUR event.
+  // News filter: no new setups in the 30 minutes before a high-impact USD event.
   try {
     const calendar = await getCalendar();
     const failClosed = process.env.REN_CALENDAR_FAIL_CLOSED !== 'false';
     if (!calendar.available && failClosed) {
-      const message = 'No new setups: the economic calendar is unavailable or stale, so I cannot safely verify high-impact USD/EUR news. Restore the calendar feed or set REN_CALENDAR_FAIL_CLOSED=false to explicitly disable this protection.';
+      const message = 'No new setups: the economic calendar is unavailable or stale, so I cannot safely verify high-impact USD news. Restore the calendar feed or set REN_CALENDAR_FAIL_CLOSED=false to explicitly disable this protection.';
       return { hasSetup: false, calendarUnavailable: true, message, text: message };
     }
     const soon = await dueSoon();
@@ -53,7 +53,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     }
   } catch (e) {
     if (process.env.REN_CALENDAR_FAIL_CLOSED !== 'false') {
-      const message = 'No new setups: the economic calendar check failed, so I cannot safely verify high-impact USD/EUR news.';
+      const message = 'No new setups: the economic calendar check failed, so I cannot safely verify high-impact USD news.';
       return { hasSetup: false, calendarUnavailable: true, message, text: message };
     }
     console.error('Calendar check failed:', e.message);

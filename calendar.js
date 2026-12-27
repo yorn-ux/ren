@@ -1,8 +1,8 @@
-// The economic calendar: high-impact USD and EUR events, which move Gold and EURUSD.
+// The economic calendar: high-impact USD events, which move Gold and the Nasdaq.
 // The feed is a public weekly JSON list. It is fetched at most once an hour, kept in memory,
 // and if the feed fails the last good copy is used. Nothing here needs a key.
 const FEEDS = [process.env.CALENDAR_URL, 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', 'https://cdn-nfs.faireconomy.media/ff_calendar_thisweek.json'].filter(Boolean);
-const CURRENCIES = new Set(['USD', 'EUR']);
+const CURRENCIES = new Set(['USD']);
 const TTL_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
 
@@ -34,7 +34,7 @@ async function refresh() {
         const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Ren)', Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error(`answered ${res.status}`);
         const parsed = parse(await res.json());
-        if (!parsed.length) throw new Error('returned no USD or EUR events');
+        if (!parsed.length) throw new Error('returned no USD events');
         events = parsed; fetchedAt = Date.now(); failedAt = 0; lastError = '';
         return;
       } catch (err) {
