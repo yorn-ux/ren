@@ -6,17 +6,24 @@
 // NOT backtested. Compare with the old engine (strategies.js) before trusting it.
 const { getCandles, calcATR } = require('./indicators');
 const { resolve, costsFor } = require('./strategyConfig');
-const { blockedByClock, findSwings, findTrendline, findZones, h4Context, findOB, findFVG, distinctZones, zoneState } = require('./strategies');
+const { blockedByClock, findSwings, findBOS, findTrendline, findZones, h4Context, findOB, findFVG, distinctZones, zoneState } = require('./strategies');
 
 const RULES = {
   swing15: 2,        // candles each side of a 15m swing
   swing1h: 2,
   swingSweep15: 3,   // a 15m level must be a clearer swing to count as liquidity
-  recentH1: 24,      // the 1h break of structure must be this recent
+  recentH1: 72,      // how far back (1h candles) a break and its zone are still considered
   sweepBeforeBos: 12, // 1h candles before the break in which the sweep must happen
   chochRecent: 8,    // the 15m CHoCH must be within the last N closed 15m candles
   extrasForAPlus: 3,
+  // Looser options, off by default. backtest/variants.js measures what each one changes.
+  zoneVisits: 1,               // returns to a zone allowed, counting the current one
+  targetCharts: ['1h', '4h'],  // where target liquidity is read from
+  biasFromBos: false,          // true: when 4h HH/HL is unclear, follow the last 4h break of structure
 };
+
+// Rejection reasons in the order the checks run.
+const STAGES = ['zone_failed', 'not_fresh', 'not_retraced', 'zone_failed_15m', 'no_choch', 'choch_old', 'stop_not_valid', 'stop_too_wide', 'price_ran_away', 'no_target', 'rr_too_low', 'net_rr_too_low', 'no_sweep_no_fvg'];
 
 const trim = c => c.slice(0, -1);
 const fmt = v => v.toFixed(v > 100 ? 2 : 5);
@@ -64,13 +71,14 @@ function findSweep(candles, from, to, direction, atr, n, holdUntil, levelBefore 
   return null;
 }
 
-// The newest 1h break of structure with a strong candle, its order block and zone.
-function findSetup(closed1, direction, cfg) {
+// Every recent 1h break of structure with a strong candle, its order block and zone, newest first.
+function findSetups(closed1, direction, cfg) {
   const buy = direction === 'BUY', n = RULES.swing1h;
   const sw = findSwings(closed1, n);
   const list = buy ? sw.highs : sw.lows;
   const last = closed1.length - 1;
   const beyond = (c, p) => (buy ? c.close > p : c.close < p);
+  const out = [];
   for (let k = last; k >= Math.max(30, last - RULES.recentH1); k--) {
     const level = list.filter(s => s.index + n < k).at(-1);
     if (!level || !beyond(closed1[k], level.price) || closed1.slice(level.index + 1, k).some(c => beyond(c, level.price))) continue;
@@ -85,9 +93,9 @@ function findSetup(closed1, direction, cfg) {
     if (!ob) continue;
     const base = closed1.slice(ob.index, impulse);
     const zone = buy ? { low: Math.min(...base.map(c => c.low)), high: ob.high } : { low: ob.low, high: Math.max(...base.map(c => c.high)) };
-    return { k, impulse, level: level.price, ob, zone, fvg: findFVG(closed1, impulse, direction) };
+    out.push({ k, impulse, level: level.price, ob, zone, fvg: findFVG(closed1, impulse, direction) });
   }
-  return null;
+  return out;
 }
 
 // Three-candle gaps in [from, to]. kind 'BUY' is a bullish gap, 'SELL' a bearish one.
@@ -142,34 +150,43 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   }
 
   const ctx = h4Context(closed4, price);
+  if (ctx && ctx.structure === 'ranging' && RULES.biasFromBos) {
+    const last = findBOS(closed4, findSwings(closed4, cfg.swingHtf), cfg.swingHtf, cfg.htfBosRecent);
+    if (last) ctx.structure = last.direction === 'BUY' ? 'bullish' : 'bearish';
+  }
   if (!ctx || ctx.structure === 'ranging') return none('The 4h trend is not clear.', 'no_bias');
   checks.bias = true;
   const direction = ctx.structure === 'bullish' ? 'BUY' : 'SELL';
   const buy = direction === 'BUY', sign = buy ? 1 : -1;
   const no = (why, reason) => none(why, reason, direction);
 
-  const s = findSetup(closed1, direction, cfg);
-  if (!s) return no('No recent 1h break of structure with a strong candle and an order block.', 'no_bos');
+  // Try each zone, newest first. If none qualifies, report the one that got furthest.
+  const setups = findSetups(closed1, direction, cfg);
+  if (!setups.length) return no('No recent 1h break of structure with a strong candle and an order block.', 'no_bos');
+  const attempt = s => {
+    const local = { zone: false, sweep: false, confirm: false, rr: false };
+    const fail = (why, reason) => ({ why, reason, local, depth: STAGES.indexOf(reason) });
   const { zone } = s;
   const after1 = closed1.slice(s.k + 1);
   const failed = c => (buy ? c.close < zone.low : c.close > zone.high);
-  if (after1.some(failed)) return no('The 1h zone has failed.', 'zone_failed');
+  if (after1.some(failed)) return fail('The 1h zone has failed.', 'zone_failed');
   // Fresh: at most one return to the zone since the break, and it must be the current one.
-  let visits = 0, inside = false, lastIn = -1;
+  // Price still leaving the zone right after the break is not a test of it.
+  let visits = 0, inside = true, lastIn = -1, leftAt = -1;
   for (let i = s.k + 1; i < closed1.length; i++) {
-    if (overlaps(closed1[i], zone)) { if (!inside) visits++; inside = true; lastIn = i; } else inside = false;
+    if (overlaps(closed1[i], zone)) { if (!inside) { visits++; inside = true; } if (visits) lastIn = i; } else { inside = false; if (leftAt < 0) leftAt = i; }
   }
-  if (visits > 1 || (visits === 1 && lastIn < closed1.length - 5)) return no('The zone has already been tested.', 'not_fresh');
-  checks.zone = true;
+  if (visits > RULES.zoneVisits || (visits >= 1 && lastIn < closed1.length - 5)) return fail('The zone has already been tested.', 'not_fresh');
+  local.zone = true;
 
   // The latest visit on 15m.
-  const start = Math.max(20, closed15.length - ((closed1.length - 1 - s.k) * 4 + 3));
+  const start = Math.max(20, closed15.length - ((closed1.length - 1 - leftAt) * 4 + 3));
   let tap = -1, inVisit = -1;
   for (let i = closed15.length - 1; i >= start; i--) {
     if (overlaps(closed15[i], zone)) { if (inVisit < 0) inVisit = i; tap = i; } else if (inVisit >= 0 && inVisit - i > 4) break;
   }
-  if (tap < 0) return no('Waiting for price to return to the 1h zone.', 'not_retraced');
-  if (closed15.slice(tap).some(failed)) return no('A 15m candle closed beyond the zone.', 'zone_failed_15m');
+  if (tap < 0 || leftAt < 0) return fail('Waiting for price to return to the 1h zone.', 'not_retraced');
+  if (closed15.slice(tap).some(failed)) return fail('A 15m candle closed beyond the zone.', 'zone_failed_15m');
 
   // CHoCH: from the deepest point of the visit, a close beyond the last 15m swing that led into it.
   const since = closed15.slice(tap);
@@ -178,27 +195,27 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const sw15 = findSwings(closed15, RULES.swing15);
   const pivot = (buy ? sw15.highs : sw15.lows).filter(x => x.index < turn).at(-1);
   const choch = pivot ? closed15.findIndex((c, i) => i > turn && (buy ? c.close > pivot.price : c.close < pivot.price)) : -1;
-  if (choch < 0) return no('Price is at the zone; waiting for a 15m CHoCH to close.', 'no_choch');
-  if (closed15.length - 1 - choch >= RULES.chochRecent) return no('The 15m CHoCH is old; I am not chasing it.', 'choch_old');
-  checks.confirm = true;
+  if (choch < 0) return fail('Price is at the zone; waiting for a 15m CHoCH to close.', 'no_choch');
+  if (closed15.length - 1 - choch >= RULES.chochRecent) return fail('The 15m CHoCH is old; I am not chasing it.', 'choch_old');
+  local.confirm = true;
 
   // Liquidity: on 1h before the break, or on 15m at the zone.
   const sweep1 = findSweep(closed1, s.k - RULES.sweepBeforeBos, s.k, direction, atr1, RULES.swing1h, s.k);
   const sweep = sweep1 || findSweep(closed15, tap, choch, direction, atr15, RULES.swingSweep15, choch, tap);
-  checks.sweep = !!sweep;
+  local.sweep = !!sweep;
 
   const area = entryArea(closed15, { tap, turn, choch, zone, direction });
   const entry = buy ? area.high : area.low;
   const far = buy ? Math.min(zone.low, turnPrice, sweep ? sweep.extreme : Infinity) : Math.max(zone.high, turnPrice, sweep ? sweep.extreme : -Infinity);
   const stopLoss = far - sign * atr1 * cfg.stopBufferAtr;
   const risk = sign * (entry - stopLoss);
-  if (risk <= 0 || sign * (price - stopLoss) <= 0) return no('The stop level is no longer valid.', 'stop_not_valid');
-  if (risk > atr1 * cfg.maxRiskAtr1h) return no('The stop would be too wide.', 'stop_too_wide');
-  if (sign * (price - entry) >= risk) return no('Price has moved too far from the entry.', 'price_ran_away');
+  if (risk <= 0 || sign * (price - stopLoss) <= 0) return fail('The stop level is no longer valid.', 'stop_not_valid');
+  if (risk > atr1 * cfg.maxRiskAtr1h) return fail('The stop would be too wide.', 'stop_too_wide');
+  if (sign * (price - entry) >= risk) return fail('Price has moved too far from the entry.', 'price_ran_away');
 
   // Target: the nearest unbroken swing or opposing zone on 1h and 4h.
   const ahead = [];
-  for (const [candles, tf] of [[closed1, '1h'], [closed4, '4h']]) {
+  for (const [candles, tf] of [[closed1, '1h'], [closed4, '4h']].filter(x => RULES.targetCharts.includes(x[1]))) {
     const sw = findSwings(candles, cfg.swingHtf);
     for (const x of buy ? sw.highs : sw.lows) {
       if (!candles.slice(x.index + 1).some(c => (buy ? c.close > x.price : c.close < x.price))) ahead.push({ price: x.price, source: `${tf} swing ${buy ? 'high' : 'low'}` });
@@ -210,15 +227,15 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     }
   }
   const targets = ahead.filter(a => Number.isFinite(a.price) && sign * (a.price - entry) > 0);
-  if (!targets.length) return no('I cannot find a real target ahead.', 'no_target');
+  if (!targets.length) return fail('I cannot find a real target ahead.', 'no_target');
   const targetPoint = targets.reduce((b, a) => (Math.abs(a.price - entry) < Math.abs(b.price - entry) ? a : b));
   const room = Math.abs(targetPoint.price - entry) / risk;
-  if (room < cfg.minRR) return no('The next liquidity is closer than 1:2.', 'rr_too_low');
+  if (room < cfg.minRR) return fail('The next liquidity is closer than 1:2.', 'rr_too_low');
   const ratio = room >= 3 ? '1:3' : '1:2';
   const costs = costsFor(cfg, symbol);
   const netRR = ((ratio === '1:3' ? 3 : 2) * risk - costs.roundTrip) / (risk + costs.roundTrip);
-  if (netRR < cfg.minNetRR) return no('After costs the reward is too small.', 'net_rr_too_low');
-  checks.rr = true;
+  if (netRR < cfg.minNetRR) return fail('After costs the reward is too small.', 'net_rr_too_low');
+  local.rr = true;
 
   const extras = [
     ['Order block with an FVG', !!s.fvg],
@@ -226,7 +243,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     [buy ? 'Buying in the lower half of the 4h range' : 'Selling in the upper half of the 4h range', buy ? ctx.location === 'discount' : ctx.location === 'premium'],
     ['Room for 1:3', room >= 3],
   ];
-  if (!sweep && !s.fvg) return no('No liquidity sweep, and the 1h break left no FVG, so it does not qualify as a B.', 'no_sweep_no_fvg');
+  if (!sweep && !s.fvg) return fail('No liquidity sweep, and the 1h break left no FVG, so it does not qualify as a B.', 'no_sweep_no_fvg');
   const grade = sweep && extras.filter(x => x[1]).length >= RULES.extrasForAPlus ? 'A+' : 'B';
   const category = sweep ? 'continuation' : 'momentum';
   const trendline = !!findTrendline(closed1, findSwings(closed1, RULES.swing1h), direction);
@@ -236,7 +253,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const kinds = area.kinds.join(' + ');
 
   return {
-    hasSetup: true, price, checks, direction, category, unproven: !sweep, grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
+    hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: !sweep, grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
     checklist: [['4h bias', true], ['1h break of structure', true], ['Fresh 1h zone and order block', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
     score: null, scoreParts: null,
     entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
@@ -252,6 +269,15 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
     opportunityId: `${direction}:${fmt(zone.high)}:${fmt(zone.low)}`,
     signals: { sweep: !!sweep, primary: category, others: [], conflicting: [] },
   };
+  };
+  let best = null;
+  for (const s of setups) {
+    const result = attempt(s);
+    if (result.hasSetup) return result;
+    if (!best || result.depth > best.depth) best = result;
+  }
+  Object.assign(checks, best.local);
+  return no(best.why, best.reason);
 }
 
 async function evaluateStrategies(symbol, name = symbol) {
@@ -259,4 +285,4 @@ async function evaluateStrategies(symbol, name = symbol) {
   return analyze({ h4, h1, m15 }, name, new Date(), { symbol });
 }
 
-module.exports = { analyze, evaluateStrategies, outsideHours, findSweep, entryArea };
+module.exports = { analyze, evaluateStrategies, outsideHours, findSweep, entryArea, RULES };
