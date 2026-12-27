@@ -1,12 +1,37 @@
 // The economic calendar: high-impact USD events, which move Gold and the Nasdaq.
-// The feed is a public weekly JSON list. It is fetched at most once an hour, kept in memory,
-// and if the feed fails the last good copy is used. Nothing here needs a key.
+// The feed is a public weekly JSON list. It is fetched at most once an hour. The last good copy is
+// also saved in the database, so a restart or a refusing feed does not leave Ren with nothing.
+// A saved copy from the same week counts as usable for 24 hours. Nothing here needs a key.
 const FEEDS = [process.env.CALENDAR_URL, 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', 'https://cdn-nfs.faireconomy.media/ff_calendar_thisweek.json'].filter(Boolean);
 const CURRENCIES = new Set(['USD']);
 const TTL_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
+const USABLE_MS = 24 * 60 * 60 * 1000;
+const SAVE_KEY = 'calendar:last';
 
-let events = [], fetchedAt = 0, failedAt = 0, lastError = '', inflight = null;
+let events = [], fetchedAt = 0, failedAt = 0, lastError = '', inflight = null, restoring = null;
+
+// The feed's weeks run Sunday to Saturday.
+const weekOf = ms => Math.floor((ms / 86400000 + 4) / 7);
+const usable = (at, now) => at > 0 && now - at <= USABLE_MS && weekOf(at) === weekOf(now);
+
+// The database is only a safety net here: if it fails, the calendar still works from memory.
+async function restore() {
+  try {
+    const db = require('./db');
+    await db.ready;
+    const saved = JSON.parse((await db.get('SELECT value FROM state WHERE key = ?', SAVE_KEY))?.value || 'null');
+    if (saved && saved.at > fetchedAt && Array.isArray(saved.events)) { events = saved.events; fetchedAt = saved.at; }
+  } catch (err) { console.log(`Calendar: could not read the saved copy: ${err.message}`); }
+}
+
+async function save() {
+  try {
+    const db = require('./db');
+    await db.ready;
+    await db.run('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', SAVE_KEY, JSON.stringify({ at: fetchedAt, events }));
+  } catch (err) { console.log(`Calendar: could not save a copy: ${err.message}`); }
+}
 
 const dayKey = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
 
@@ -38,6 +63,7 @@ async function refresh() {
         if (!Array.isArray(rows) || !rows.length) throw new Error('returned no events');
         const parsed = parse(rows);
         events = parsed; fetchedAt = Date.now(); failedAt = 0; lastError = '';
+        await save();
         return;
       } catch (err) {
         errors.push(`${new URL(url).hostname} ${err.message}`);
@@ -52,6 +78,7 @@ async function refresh() {
 
 // Fresh enough? Use memory. Otherwise fetch, but never hammer a feed that just failed.
 async function load() {
+  await (restoring = restoring || restore());
   const now = Date.now();
   if (now - fetchedAt < TTL_MS) return;
   if (failedAt && now - failedAt < RETRY_MS) return;
@@ -62,8 +89,8 @@ async function load() {
 async function getCalendar(nowMs = Date.now()) {
   await load();
   const upcoming = events.find(e => e.impact === 'high' && e.ts >= nowMs - 60000) || null;
-  const fresh = fetchedAt > 0 && nowMs - fetchedAt <= TTL_MS;
-  return { available: fresh, stale: fetchedAt > 0 && !fresh, error: lastError, updatedAt: fetchedAt || null, events, next: upcoming };
+  const stale = fetchedAt > 0 && nowMs - fetchedAt > TTL_MS;
+  return { available: usable(fetchedAt, nowMs), stale, error: lastError, updatedAt: fetchedAt || null, events, next: upcoming };
 }
 
 // High-impact events starting within the next 30 minutes.
