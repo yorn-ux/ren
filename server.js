@@ -228,12 +228,23 @@ app.post('/api/chat', async (req, res) => {
   if (!allowed.ok) {
     return res.status(402).json({ error: `You have used today's ${allowed.limit} free messages. Upgrade to Pro in Settings for unlimited chat.` });
   }
+  // The web page asks for a stream so it can show each step; other callers get one JSON answer.
+  const stream = String(req.headers.accept || '').includes('application/x-ndjson');
+  const line = data => { if (!res.writableEnded) res.write(JSON.stringify(data) + '\n'); };
+  if (stream) {
+    res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders();
+  }
   try {
-    res.json(await chat(req.user, message));
+    const answer = await chat(req.user, message, stream ? line : undefined);
+    if (!stream) return res.json(answer);
+    line(answer);
   } catch (err) {
     console.error('Chat error:', err.message);
-    res.status(500).json({ error: 'Chat failed' });
+    if (!stream) return res.status(500).json({ error: 'Chat failed' });
+    line({ error: 'Chat failed' });
   }
+  res.end();
 });
 
 // The recording is passed to Groq and not saved.
