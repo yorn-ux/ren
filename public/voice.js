@@ -46,7 +46,7 @@
     const current = currentVoice();
     const option = (text, value) => new Option(text, value, false, value === current);
     picker.replaceChildren(
-      ...Object.entries(GROQ).map(([value, name]) => option(name + ' · lifelike, daily limit', value)),
+      ...Object.entries(GROQ).map(([value, name]) => option(name, value)),
       ...englishVoices().map(v => option(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, '') + ' (' + v.lang + ')', v.name))
     );
   }
