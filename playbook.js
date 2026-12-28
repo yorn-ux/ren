@@ -21,7 +21,7 @@ const RULES = {
   zones1h: true,               // any 1h supply/demand zone can be traded, not only the zone of a break of structure
   failedZones: true,           // a 1h zone that price closes through flips: failed demand sells, failed supply buys
   counterTrendFlips: false,    // true: failed zones may also be traded against the 4h trend
-  zoneVisits: 1,               // returns to a zone allowed, counting the current one
+  zoneVisits: 2,               // returns to a zone allowed, counting the current one
   targetCharts: ['1h', '4h'],  // where target liquidity is read from
   simple: false,               // true: take profit is a fixed 2R; nothing is rejected for liquidity in the way
   biasFromBos: false,          // true: when 4h HH/HL is unclear, follow the last 4h break of structure
@@ -203,7 +203,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
   const after1 = closed1.slice(s.k + 1);
   const failed = c => (buy ? c.close < zone.low : c.close > zone.high);
   if (after1.some(failed)) return fail('The 1h zone has failed.', 'zone_failed');
-  // Fresh: at most one return to the zone since the break, and it must be the current one.
+  // Still usable: at most RULES.zoneVisits returns to the zone since the break, counting the current one.
   // Price still leaving the zone right after the break is not a test of it.
   let visits = 0, inside = true, lastIn = -1, leftAt = -1;
   for (let i = s.k + 1; i < closed1.length; i++) {
@@ -288,7 +288,7 @@ function analyze({ h4, h1, m15 }, name = 'Market', now = new Date(), opts = {}) 
 
   return {
     hasSetup: true, price, checks: Object.assign(checks, local), direction, category, unproven: from1h || !sweep || direction !== (ctx.structure === 'bullish' ? 'BUY' : 'SELL'), grade, confidence: grade === 'A+' ? 80 : 55, missing, diag,
-    checklist: [[from1h ? '1h bias (4h unclear)' : '4h bias', true], [what, true], ['Fresh zone', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
+    checklist: [[from1h ? '1h bias (4h unclear)' : '4h bias', true], [what, true], ['First or second return to zone', true], ['15m CHoCH', true], ['At least 1:2', true], ['Liquidity swept', !!sweep], ...extras, ['Trendline (note only)', trendline]],
     score: null, scoreParts: null,
     entry, stopLoss, target1R: target(1), target2R: target(2), target3R: target(3), ratio,
     target: targetPoint, netRR: Math.round(netRR * 100) / 100, costs,

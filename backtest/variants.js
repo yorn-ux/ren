@@ -12,6 +12,7 @@ const base = { ...RULES };
 
 const VARIANTS = [
   ['Live rules', {}, {}],
+  ['Before: first zone visit only', { zoneVisits: 1 }, {}],
   ['Live rules, loosened', { zoneVisits: 2, targetCharts: ['4h'], biasFromBos: true }, { maxRiskAtr1h: 3 }],
   ['Simple (fixed 2R)', { simple: true }, {}],
   ['Simple, zone revisit + wider stop', { simple: true, zoneVisits: 2, biasFromBos: true }, { maxRiskAtr1h: 3 }],
