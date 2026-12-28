@@ -391,6 +391,43 @@
     body.chatview .renface{display:none}
     .compose{margin-top:8px}
   }
+
+  /* ---------- Settings ---------- */
+  .view[data-view="settings"]{width:100%;max-width:1100px}
+  .view[data-view="settings"]>*{flex:none}
+  .scard{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .shead{display:flex;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .shead h2{margin:0;font-size:18px;letter-spacing:0;text-transform:none;color:var(--ink)}
+  .shead p{color:var(--dim);font-size:13.5px}
+  .sicon{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;color:#ff7a95;background:var(--red-soft);border:1px solid rgba(225,29,72,.3)}
+  .sicon svg{width:21px;height:21px}
+  #s-trading>*,#s-assistant>.srow{margin:0}
+  #s-trading .srow:first-child,#s-assistant .srow:first-child{padding-top:0}
+  #s-trading .kv{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;min-height:48px;padding:10px 0;border-bottom:1px solid var(--line)}
+  #s-trading .kv:last-child{border-bottom:0;padding-bottom:0}
+  #s-trading .kv b{margin-left:auto}
+  #s-trading .kv b+.meta{width:100%;text-align:right;margin-top:-4px}
+  .view[data-view="settings"] select{background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;max-width:100%}
+  .sfield{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:14px}
+  .sfield[hidden]{display:none}
+  .sfield select{width:100%}
+  #install:empty,#notice:empty,#pwmsg:empty{display:none}
+  #notif,#plan{display:flex;flex-direction:column;gap:12px}
+  .kinds .srow:first-child{padding-top:0}
+  .view[data-view="settings"] .srow b{font-size:16px}
+  .view[data-view="settings"] .srow>div{min-width:0;overflow-wrap:anywhere}
+  .sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+  .sbtns>*,#notif .row>*,#install .row>*,.view[data-view="settings"] .ghost{min-height:44px}
+  .sbtns a{display:grid;place-items:center;text-decoration:none}
+  .ghost.danger{color:#ff7a95;border-color:rgba(225,29,72,.35);background:transparent}
+  .pwbox summary{cursor:pointer;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--raise)}
+  .pwbox[open] summary{margin-bottom:12px}
+  #pwform,#payform{display:flex;flex-direction:column;gap:10px}
+  #pwform .field,#payform .field{flex:none;min-height:46px;font-size:16px}
+  #pwform .btn,#payform button{min-height:44px}
+  .savebar{position:sticky;bottom:10px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid rgba(225,29,72,.45);border-radius:999px;padding:8px 8px 8px 20px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .savebar:has(#savebtn:disabled):has(#savemsg:empty){display:none}
+  .savebar .pill{border:0;margin-left:auto;min-height:44px;padding:9px 22px}
 </style>
 </head>
 <body>
@@ -462,54 +499,34 @@
     </div>
 
     <div class="view" data-view="settings" hidden>
-      <div class="top"><div><h1>Settings</h1><div class="sub">Ren stays in suggest-only mode. These controls shape how it works.</div></div>
-        <button class="pill" id="savebtn" type="button" disabled>Save changes</button></div>
+      <div class="top"><div><h1>Settings</h1><div class="sub">Ren stays in suggest-only mode. These controls shape how it works.</div></div></div>
       <div class="g2">
         <div class="stack">
-          <div class="card"><h2>Trading</h2><div id="s-trading" style="margin-top:8px"></div></div>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trading</h2><p>Alerts, risk and the limits Ren keeps.</p></div></header><div id="s-trading"></div></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg></span><div><h2>Notifications</h2><p>What reaches this device.</p></div></header><div id="notif"></div><div id="install"></div></section>
         </div>
         <div class="stack">
-          <div class="card"><h2>Assistant</h2><div id="s-assistant" style="margin-top:8px"></div></div>
-          <div class="card"><h2>Theme</h2><div class="chips" style="margin-top:14px"><span class="chip on">Dark red</span><button class="chip" id="motion" type="button">Motion background on</button></div></div>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><div><h2>Assistant</h2><p>How Ren talks to you.</p></div></header><div id="s-assistant"></div>
+            <label class="sfield" hidden>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
+            <label class="sfield">Voice <select id="voice"></select></label></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg></span><div><h2>Appearance</h2><p>Dark red theme.</p></div></header><div class="chips"><button class="chip" id="motion" type="button">Motion background on</button></div></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><div><h2>Account</h2><p>Your sign-in and password.</p></div></header>
+            <div class="srow"><div><b id="who">—</b><small>Signed in</small></div><button class="ghost" id="signout" type="button">Sign out</button></div>
+            <details class="pwbox"><summary>Change password</summary>
+              <form id="pwform" autocomplete="off">
+                <input class="field" id="pwcur" type="password" placeholder="Current password" aria-label="Current password" autocomplete="current-password" required>
+                <input class="field" id="pwnew" type="password" placeholder="New password (8+)" aria-label="New password" autocomplete="new-password" required minlength="8">
+                <button class="btn" type="submit">Change password</button>
+              </form>
+              <div class="meta" id="pwmsg" role="status"></div>
+            </details></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg></span><div><h2>Plan and billing</h2><p>Your plan and payments.</p></div></header><div id="plan"></div></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></span><div><h2>Chat and data</h2><p>Tools for your conversation history.</p></div></header>
+            <div class="sbtns"><a class="ghost" href="/terminal">Open terminal</a><button class="ghost danger" id="wipe" type="button">Clear chat history</button></div>
+            <div class="meta" id="notice" role="status"></div></section>
         </div>
       </div>
-      <div class="meta" id="savemsg"></div>
-      <h2 class="sect">System and account</h2>
-      <div class="card set">
-        <label hidden>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
-        <label>Voice <select id="voice"></select></label>
-        <div class="row">
-          <a class="ghost" href="/terminal" style="text-decoration:none">Open terminal</a>
-          <button class="ghost" id="wipe" type="button">Clear chat history</button>
-        </div>
-        <div id="notice"></div>
-      </div>
-
-      <div class="card set" style="margin-top:16px">
-        <h2>App and notifications</h2>
-        <div id="install"></div>
-        <div id="notif"></div>
-      </div>
-
-      <div class="card set" style="margin-top:16px">
-        <h2>Account</h2>
-        <label>Signed in as <span id="who" style="color:var(--ink)">—</span></label>
-        <div class="row">
-          <button class="ghost" id="signout" type="button">Sign out</button>
-        </div>
-        <form id="pwform" class="row" autocomplete="off">
-          <input class="field" id="pwcur" type="password" placeholder="Current password" autocomplete="current-password" required>
-          <input class="field" id="pwnew" type="password" placeholder="New password (8+)" autocomplete="new-password" required minlength="8">
-          <button class="ghost" type="submit">Change password</button>
-        </form>
-        <div class="meta" id="pwmsg"></div>
-      </div>
-
-      <div class="card set" style="margin-top:16px">
-        <h2>Plan and billing</h2>
-        <div id="plan"></div>
-      </div>
-
+      <div class="savebar"><span class="meta" id="savemsg" role="status"></span><button class="pill" id="savebtn" type="button" disabled>Save changes</button></div>
     </div>
 
     <div class="view" data-view="admin" hidden>
@@ -959,7 +976,7 @@ function renderSettingsCards() {
   $('s-assistant').innerHTML = '<div class="srow"><div><b>Voice replies</b><small>Ren speaks answers aloud</small></div><span class="sw"><input type="checkbox" data-voice="1" aria-label="Voice replies"' + (voiceOn ? ' checked' : '') + '><i></i></span></div>'
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
-    + (sbase.devices ? '' : '<div class="meta" style="margin-top:10px">Alerts reach you only after you turn on notifications for a device, under App and notifications below.</div>');
+    + (sbase.devices ? '' : '<div class="meta" style="margin-top:10px">Alerts reach you only after you turn on notifications for a device, under Notifications.</div>');
   $('motion').textContent = 'Motion background ' + (motionOn ? 'on' : 'off');
   $('motion').classList.toggle('on', motionOn);
   $('savebtn').disabled = !Object.keys(draft).length;
@@ -1121,8 +1138,8 @@ async function renderNotif() {
   if (Notification.permission === 'denied') h += '<div class="meta">Notifications are blocked for this site. Allow them in the browser\'s site settings, then come back.</div>';
   else if (!here) h += '<div class="row"><button class="ghost" id="pushon" type="button">Turn on notifications on this device</button></div>';
   else h += '<div class="row"><button class="ghost" id="pushtest" type="button">Send a test</button><button class="ghost" id="pushoff" type="button">Turn off on this device</button></div>';
-  h += '<div class="rows" style="margin-top:10px">' + Object.entries(info.kinds).map(([k, label]) =>
-    '<div><span>' + esc(label) + '</span><span><input type="checkbox" aria-label="' + esc(label) + '" data-kind="' + k + '"' + (info.prefs[k] ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:#e11d48"></span></div>').join('') + '</div>';
+  h += '<div class="kinds">' + Object.entries(info.kinds).map(([k, label]) =>
+    '<div class="srow"><div><b>' + esc(label) + '</b></div><span class="sw"><input type="checkbox" aria-label="' + esc(label) + '" data-kind="' + k + '"' + (info.prefs[k] ? ' checked' : '') + '><i></i></span></div>').join('') + '</div>';
   if (info.devices.length) h += '<div class="meta" style="margin-top:8px">Devices: ' + info.devices.map(d => esc(d.label || 'Device')).join(', ') + '</div>';
   h += '<div class="meta" id="pushmsg"></div>';
   box.innerHTML = h;
@@ -1323,7 +1340,7 @@ document.addEventListener('click', async e => {
   load();
 });
 $('scan').onclick = async () => { try { await api('/api/scan', 'POST'); scanning = true; load(); } catch (e) { problem('The scan did not start.', e); } };
-$('wipe').onclick = async () => { try { await api('/api/history', 'DELETE'); $('log').replaceChildren(); $('notice').textContent = 'Chat history cleared. Saved facts remain.'; } catch (e) { problem('I could not clear the history.', e); } };
+$('wipe').onclick = async () => { if (!confirm('Clear the whole chat history? This cannot be undone.')) return; try { await api('/api/history', 'DELETE'); $('log').replaceChildren(); $('notice').textContent = 'Chat history cleared. Saved facts remain.'; } catch (e) { problem('I could not clear the history.', e); } };
 
 // The first visit each morning gets the briefing without asking.
 const day = () => new Date().toLocaleDateString('en-CA');
