@@ -99,4 +99,17 @@ async function dueSoon(nowMs = Date.now()) {
   return events.filter(e => e.impact === 'high' && e.ts > nowMs && e.ts - nowMs <= 30 * 60000);
 }
 
-module.exports = { getCalendar, dueSoon, parse, dayKey };
+// Playbook news window: no new setups shortly before or after a high-impact release, longer for the Fed.
+const MAJOR = /FOMC|Federal Funds Rate/i;
+async function newsWindow(cfg, nowMs = Date.now()) {
+  await load();
+  const high = events.filter(e => e.impact === 'high');
+  const blocking = high.find(e => {
+    const major = MAJOR.test(e.title), mins = (e.ts - nowMs) / 60000;
+    return mins >= 0 ? mins <= (major ? cfg.majorBefore : cfg.before) : -mins <= (major ? cfg.majorAfter : cfg.after);
+  }) || null;
+  const next = high.find(e => e.ts > nowMs);
+  return { blocking, minutesToNext: next ? Math.round((next.ts - nowMs) / 60000) : null };
+}
+
+module.exports = { getCalendar, dueSoon, newsWindow, parse, dayKey };

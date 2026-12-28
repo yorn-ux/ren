@@ -7,16 +7,16 @@
 // The free plan limits requests per minute and rows per request; the script pages backwards in blocks of 5000 and waits between calls.
 const fs = require('fs');
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });   // the same .env Ren uses
-const [symbol, from, to, file] = process.argv.slice(2);
+const [symbol, from, to, file, interval = '15m'] = process.argv.slice(2);   // interval: 15m (old engine) or 5m (playbook v5)
 const key = process.env.TWELVEDATA_API_KEY;
 const { isDerivSupported, getDerivCandles } = require('../derivSource');
-if (!symbol || !from || !to || !file || (!key && !isDerivSupported(symbol))) { console.error('usage: TWELVEDATA_API_KEY=... node backtest/fetch.js SYMBOL FROM(YYYY-MM-DD) TO(YYYY-MM-DD) out.csv'); process.exit(2); }
+if (!symbol || !from || !to || !file || (!key && !isDerivSupported(symbol))) { console.error('usage: TWELVEDATA_API_KEY=... node backtest/fetch.js SYMBOL FROM(YYYY-MM-DD) TO(YYYY-MM-DD) out.csv [5m|15m]'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function fromDeriv() {
   const start = Date.parse(`${from}T00:00:00Z`) / 1000, rows = new Map();
   let end = Date.parse(`${to}T23:59:59Z`) / 1000;
   for (let page = 0; page < 200 && end > start; page++) {
-    const candles = await getDerivCandles(symbol, '15m', 5000, end);
+    const candles = await getDerivCandles(symbol, interval, 5000, end);
     const older = candles.filter(c => c.time <= end);
     if (!older.length) break;
     for (const c of older) if (c.time >= start) rows.set(c.time, c);
@@ -34,8 +34,8 @@ async function fromDeriv() {
 (async () => {
   if (isDerivSupported(symbol)) return fromDeriv();
   const rows = new Map(); let end = `${to} 23:59:59`;
-  for (let page = 0; page < 60; page++) {
-    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=15min&outputsize=5000&timezone=UTC&order=DESC&start_date=${encodeURIComponent(from + ' 00:00:00')}&end_date=${encodeURIComponent(end)}&apikey=${key}`;
+  for (let page = 0; page < 200; page++) {
+    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval.replace('m', 'min')}&outputsize=5000&timezone=UTC&order=DESC&start_date=${encodeURIComponent(from + ' 00:00:00')}&end_date=${encodeURIComponent(end)}&apikey=${key}`;
     const res = await fetch(url); const j = await res.json();
     if (j.status === 'error') { if (/limit|credits|minute/i.test(j.message || '')) { console.log('rate limit, waiting 65s'); await sleep(65000); page--; continue; } throw new Error(j.message); }
     const vals = j.values || []; if (!vals.length) break;

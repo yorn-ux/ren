@@ -218,6 +218,15 @@ async function init() {
       PRIMARY KEY (user_id, day)
     );
     CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS decisions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      symbol TEXT NOT NULL,
+      decision TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      score INTEGER,
+      context TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -241,6 +250,7 @@ async function init() {
   await ensureColumn('trades', 'context', 'TEXT');
   await ensureColumn('trades', 'closed_at', 'DATETIME');
   await ensureColumn('trades', 'opened_at', 'DATETIME');
+  await ensureColumn('trades', 'notes', 'TEXT');
   await ensureColumn('trades', 'user_id', 'INTEGER DEFAULT 1');   // old rows belong to user 1, the first account
   await ensureColumn('messages', 'user_id', 'INTEGER DEFAULT 1');
   await ensureColumn('reminders', 'user_id', 'INTEGER DEFAULT 1');

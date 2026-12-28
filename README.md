@@ -1,10 +1,39 @@
 # Ren
 
 A personal assistant with memory, and a market research agent for Gold (XAU/USD) and the Nasdaq 100 (US100).
-Ren follows the day-trading playbook in `knowledge/liquidity-sweeps.md` (`playbook.js`) on the 4h, 1h and 15m charts:
-4h trend, 1h break of structure, 15m change of character. Setups are graded A+ or B. The rules are not backtested;
-compare them with the old engine using `node backtest/run.js --engine v4 ...`.
-It suggests only; it places no trades.
+Ren follows the Smart Money Concepts playbook in `knowledge/master-playbook.md`, coded in `smc.js` as playbook v5:
+daily, 4h and 1h for structure and liquidity, a 15m liquidity sweep, then a 5m change of character with displacement
+and the fair value gap or order block it leaves. Setups are scored out of 100; only A (80+) and A+ (90+) are suggested.
+It suggests only; it places no trades. **The rules have not been shown to be profitable. Use a demo account.**
+
+## Trading rules and limits
+
+Defaults are in `smcConfig.js` and are enforced on the server:
+
+- Gold and US100 only. At most 2 approved trades per market per day and 4 in total.
+- Risk 0.25% per trade (0.5% maximum). Stops for the day at 0.75% lost or 2 losses in a row, for the week at 2%.
+- At least 1:2 to real opposing liquidity. No new setups 15 minutes either side of high-impact USD news (30 for FOMC).
+
+To change a value without editing code, set `REN_SMC_CONFIG` to JSON, for example `{"risk":{"maxDailyLossPct":0.5}}`.
+`REN_ENGINE=v4` switches back to the previous 4h/1h/15m rules (the daily limits still apply).
+
+Lot size is calculated only from your broker's tick size, tick value, minimum lot and lot step. Ask Ren.
+Ren also writes a daily report at 23:00 Nairobi on weekdays.
+
+## Backtest the rules
+
+Needs 5-minute candles (`data/` must exist):
+
+```
+node backtest/fetch.js XAU/USD 2026-01-01 2026-12-31 data/XAUUSD_M5.csv 5m
+node backtest/fetch.js US100   2026-01-01 2026-12-31 data/US100_M5.csv 5m
+node backtest/smc.js data/XAUUSD_M5.csv XAU/USD
+node backtest/smc.js data/US100_M5.csv US100
+node backtest/smc.js data/XAUUSD_M5.csv XAU/USD data/US100_M5.csv US100
+```
+
+Use `--from` and `--to` to keep some months aside: tune on one period, check on another. The backtest does not include
+the news filter, changing spreads or approval delay.
 
 ## Run it
 
@@ -27,13 +56,13 @@ To have Ren start when you sign in to Windows, run `npm run autostart`
   first visit each morning and is read once you click the page.
 - Just talk to Ren. It saves lasting facts about you. Ask it to forget
   something, or type `memory` and `forget 3` in the terminal.
-- Ask about gold or the euro, or ask for a scan.
+- Ask about gold or the Nasdaq, or ask for a scan.
 - "Remind me to submit my assignment Friday 5pm, and a day before." See Tasks.
 - "Search for internships in Kenya." For a daily check: "Every morning, watch
   for junior developer jobs." See News (up to 3 watches, from 07:00).
 - Reminders and briefings only run while Ren is running.
 - Approve or reject setups in the Setups panel.
-- Ren also scans every hour and sends desktop notifications
+- Ren also scans every 15 minutes and sends desktop notifications
   (Windows, or Android through Termux:API).
 
 ## Install and notifications
@@ -87,7 +116,7 @@ Admins can see when the timer last called in Settings, under Keep-awake.
 
 Settings, Memory, News, Journal, Trade suggestions and Chat follow the design mockups.
 
-- **Trade suggestions:** a list of setups (Pending, Approved, Closed) and a detail panel with the price line, the zone, the swept liquidity, entry, stop, TP1 and TP2, the 4H bias and what would invalidate the setup. Ren still only suggests; you press Approve.
+- **Trade suggestions:** a list of setups (Pending, Approved, Closed) and a detail panel with the price line, the zone, the swept liquidity, entry, stop, TP1 and TP2, the bias and what would invalidate the setup. Ren still only suggests; you press Approve.
 - **Journal:** win rate, average reward to risk, trades, net R, an equity curve, recent trades and win rate by strategy for the last 30 days. Ren says plainly when the sample is too small.
 - **News:** the next high-impact USD event with a countdown, today's calendar (or the whole week), Ren's read and headlines. The calendar comes from a free public weekly feed. Set `CALENDAR_URL` to use a different feed. If the feed is down, the page says so.
 - **Memory:** your saved facts in cards, with search, edit, forget, export and "forget a topic". Ren reads at most 80 facts each time.

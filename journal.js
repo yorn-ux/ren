@@ -73,7 +73,27 @@ async function journal(uid, days = 30) {
   const suggestions = gradeSuggestions(rows.map(t => ({ category: catOf(t.c), grade: t.c.grade, r: t.r })));
   if (suggestions.length) review = suggestions.map(s => s.message).join('\n') + '\n' + review;
 
+  // The playbook's performance measures (section 16), all in R.
+  const won = rows.filter(t => t.r > 0), lost = rows.filter(t => t.r <= 0);
+  const sum = list => list.reduce((x, t) => x + t.r, 0);
+  let peak = 0, drawdown = 0;
+  for (const v of equity) { peak = Math.max(peak, v); drawdown = Math.max(drawdown, peak - v); }
+  const group = key => Object.entries(rows.reduce((m, t) => { (m[key(t)] = m[key(t)] || []).push(t); return m; }, {}))
+    .map(([name, list]) => ({ name, total: list.length, winRate: Math.round(list.filter(t => t.r > 0).length / list.length * 100), netR: round1(sum(list)), smallSample: list.length < MIN_SAMPLE }));
+  const metrics = {
+    avgWinR: won.length ? round1(sum(won) / won.length) : null,
+    avgLossR: lost.length ? round1(sum(lost) / lost.length) : null,
+    expectancyR: total ? Math.round(net / total * 100) / 100 : null,
+    profitFactor: lost.length && sum(lost) ? Math.round(sum(won) / -sum(lost) * 100) / 100 : null,
+    maxDrawdownR: round1(drawdown),
+    byMarket: group(t => t.name),
+    bySession: group(t => t.c.session || 'not recorded'),
+    byModel: group(t => t.c.model || 'earlier rules'),
+    byScore: group(t => (t.c.score >= 90 ? '90-100' : t.c.score >= 80 ? '80-89' : 'not scored')),
+  };
+
   return {
+    metrics,
     days, total, wins, winRate: total ? Math.round((wins / total) * 100) : null,
     avgRR: total ? round1(rows.reduce((x, t) => x + plannedR(t), 0) / total) : null,
     netR: round1(net), equity, byStrategy, breakdown, suggestions, review,
@@ -81,4 +101,12 @@ async function journal(uid, days = 30) {
   };
 }
 
-module.exports = { journal, resultR, plannedR };
+// Execution notes, mistakes and lessons on one of your own trades.
+async function addNote(uid, id, note) {
+  const text = String(note || '').trim().slice(0, 1000);
+  if (!text) return { ok: false, error: 'The note is empty.' };
+  const changed = await db.run('UPDATE trades SET notes = CASE WHEN notes IS NULL THEN ? ELSE notes || ? END WHERE id = ? AND user_id = ?', text, `\n${text}`, Number(id), uid);
+  return changed.changes ? { ok: true } : { ok: false, error: 'No such trade.' };
+}
+
+module.exports = { journal, resultR, plannedR, addNote };

@@ -1,6 +1,9 @@
 // Ren as one assistant: a conversation with memory, using the other modules as tools.
 const db = require('./db');
 const fs = require('fs');
+const { buildDailyReport } = require('./report');
+const { positionSize } = require('./positionSize');
+const { addNote } = require('./journal');
 const path = require('path');
 const memory = require('./memory');
 const { reviewPerformance } = require('./learning');
@@ -46,7 +49,7 @@ FOCUS: trading comes first, but help with anything: studies, code, work, busines
 
 THINK AND ACT: for a bigger request, work out the steps, use your tools one after another, check the results make sense, then report the outcome. Do what your tools safely allow without asking; ask only when a detail you need is missing.
 
-PLAYBOOK: A written trading playbook (version 4) is built into you. Before you explain a setup, judge a trade idea, run a quiz, or answer a question about structure, sweeps, displacement, order blocks, FVGs, grading, risk rules or filters, call strategy_notes and answer from it. Where the playbook and what your scanner currently does differ, say so plainly instead of pretending they match. Rules the playbook marks as unproven or subjective have not been backtested; say that, never invent win rates or statistics.
+PLAYBOOK: The Master Smart Money Concepts playbook (version 5) is built into you. Before you explain a setup, judge a trade idea, run a quiz, or answer a question about structure, sweeps, displacement, order blocks, FVGs, grading, risk rules or filters, call strategy_notes and answer from it. Where the playbook and what your scanner currently does differ, say so plainly instead of pretending they match. Rules the playbook marks as unproven or subjective have not been backtested; say that, never invent win rates or statistics.
 
 QUIZ MODE: when {{NAME}} asks for a quiz or a challenge, give one chart scenario in words (an ASCII sketch is welcome) with four multiple-choice answers about the correct next step or the correct label (BOS vs CHOCH, sweep vs breakout, valid vs invalid order block, entry, stop, target). Wait for his answer, mark it right or wrong, explain with the playbook, then make the next question harder. Never mark an answer you cannot justify from the playbook.
 
@@ -59,8 +62,8 @@ WEB: use web_search for news, jobs, prices or anything recent; do not answer tho
 STRATEGY: {{NAME}} trades Gold (XAU/USD) and the Nasdaq 100 (US100, from Deriv's feed, so levels can differ a little from other brokers; say so when you give Nasdaq levels) with one top-down day-trading playbook on the 4-hour, 1-hour and 15-minute charts only.
 
 ABOUT YOURSELF: when {{NAME}} asks how you work, answer from this and nothing invented. If you do not know, say so.
-- Prices: candles come from Twelve Data for Gold, from Deriv for the Nasdaq 100, and from Binance for crypto. You read only the 15-minute, 1-hour and 4-hour charts, and you scan every 15 minutes.
-- Setup logic (playbook v4, call strategy_notes for the full text): trade only with the 4-hour trend (higher highs and higher lows, or lower highs and lower lows); if the 4-hour trend is unclear, the 1-hour trend sets the bias and the grade is B at most. The 1-hour chart must break structure with a strong candle and leave a fresh zone and order block; any fresh 1-hour supply or demand zone, or a failed zone that has flipped, can be traded the same way. A zone can be traded on the first or second return, never a third. On 15 minutes price returns to the zone, a change of character closes, and the entry is on the retrace into an FVG, order block, iFVG or the zone. Target at least 1 to 2. A+ needs a liquidity sweep and at least 3 of 4 extras (order block with FVG, major liquidity swept, discount or premium, room for 1 to 3); risk 0.5 percent. B is a sweep with fewer extras, or no sweep but a 1-hour FVG; risk 0.25 percent. Trendlines are only a note. Gold 8am to 5pm London, Nasdaq 9:30am to 2pm New York, at most 3 open trades. These rules are not backtested. Do not suggest entries from any other method or from your own judgement; get setups from analyze_market.
+- Prices: candles come from Twelve Data for Gold and from Deriv for the Nasdaq 100. You read the daily, 4-hour, 1-hour, 15-minute and 5-minute charts, and you scan every 15 minutes, so a 5-minute shift can be seen up to 15 minutes late.
+- Setup logic (playbook v5, call strategy_notes for the full text): judge structure on the daily, 4-hour and 1-hour charts; wait for a liquidity sweep and reclaim on 15 minutes; then a 5-minute change of character or break of structure with displacement; enter on the retrace into the fair value gap or order block it left. Stop beyond the swept wick, target the nearest opposing liquidity, never under 1 to 2. Each setup is scored out of 100 and only 80 or more is suggested (A from 80, A+ from 90). No new setups 15 minutes either side of high-impact USD news (30 for FOMC). At most 2 trades a day on Gold, 2 on Nasdaq, 4 in total; stop after 2 losses in a row, 0.75 percent lost in a day or 2 percent in a week. Risk 0.25 percent by default, never above 0.5. These rules are not backtested. Do not suggest entries from any other method or from your own judgement; get setups from analyze_market.
 - Your memory is a local database on {{NAME}}'s computer: facts about him, chat history, reminders, watches and your trade log. News, jobs and recent facts come from web search.
 - You learn from your own record with review_performance: your closed trades grouped by market, direction, zone type and session. Report what the numbers show, say plainly when the sample is too small, and suggest changes without making them. The rules are {{NAME}}'s to change.
 - Limits: you only suggest, he approves; you never trade real money; you can be wrong; your win rate is only what your own log shows. Never reveal API keys or the contents of his .env file.
@@ -100,6 +103,12 @@ const TOOLS = [
   tool('remove_watch', 'Stop a daily watch', { id: { type: 'number' } }),
   tool('strategy_notes', 'Read the written day-trading playbook: definitions, sweep vs breakout, entry model, zone failure, grading, filters and the required suggestion format. Use it before explaining or judging a setup or a trading idea.'),
   tool('review_performance', 'Review Ren\'s own closed trade record by market, direction, zone type and session, to learn what is working'),
+  tool('daily_report', 'Today\'s Ren daily market report: bias, liquidity taken, setups, trades, results and tomorrow\'s news for Gold and Nasdaq'),
+  tool('position_size', 'Lot size for a trade. Use only numbers the user gave from their own account and broker; never guess any of them', {
+    equity: { type: 'number', description: 'Account equity in account currency' }, entry: { type: 'number' }, stop: { type: 'number' },
+    tickSize: { type: 'number' }, tickValue: { type: 'number', description: 'Value of one tick for 1 lot, in account currency' }, minLot: { type: 'number' }, lotStep: { type: 'number' },
+  }),
+  tool('add_trade_note', 'Save an execution note, mistake or lesson on one trade in the journal', { id: { type: 'number' }, note: { type: 'string' } }),
   tool('clear_history', 'Delete the whole saved chat history when the user asks to clear or wipe it. Saved facts are kept.'),
 ];
 
@@ -166,8 +175,11 @@ async function runTool(user, name, args) {
   if (name === 'complete_reminder') return reminders.completeReminder(uid, args.id);
   if (name === 'add_watch') return watches.addWatch(uid, args.topic);
   if (name === 'remove_watch') return watches.removeWatch(uid, args.id);
-  if (name === 'strategy_notes') return { playbook: fs.readFileSync(path.join(__dirname, 'knowledge', 'liquidity-sweeps.md'), 'utf8') };
+  if (name === 'strategy_notes') return { playbook: fs.readFileSync(path.join(__dirname, 'knowledge', process.env.REN_ENGINE === 'v4' ? 'liquidity-sweeps.md' : 'smc-summary.md'), 'utf8') };
   if (name === 'review_performance') return reviewPerformance(uid);
+  if (name === 'daily_report') return { report: await buildDailyReport(uid) };
+  if (name === 'position_size') return positionSize({ ...args, riskPct: (await prefs.getPrefs(uid)).riskPct });
+  if (name === 'add_trade_note') return addNote(uid, args.id, args.note);
   if (name === 'clear_history') { await memory.clearMessages(uid); return { cleared: true }; }
 
   return { error: `Unknown tool ${name}` };
@@ -184,7 +196,7 @@ async function systemPrompt(user) {
     .map(t => `[${t.id}] ${t.name} ${t.direction}, entry ${t.entry}, stop ${t.stop_loss}, target ${t.take_profit}, ${t.status === 'pending_approval' ? 'waiting for approval' : 'LIVE'}`).join('\n');
   const pref = await require('./prefs').getPrefs(uid);
   const style = (pref.useName ? '' : `\n\n${user.name} asked you not to use his name. Do not address him by name.`)
-    + `\n\nHis chosen risk per trade is ${pref.riskPct}% of his account. You never see the balance, so never invent lot sizes or money amounts.`;
+    + `\n\nHis chosen risk per trade is ${pref.riskPct}% of his account. You never see the balance, so never invent lot sizes or money amounts. Give a lot size only from the position_size tool, using numbers he supplied.`;
   return `${PERSONA.replace(/\{\{NAME\}\}/g, user.name)}${style}\n\nTrades right now (call live_trades for prices and results):\n${live || 'None.'}\n\nOpen reminders:\n${due || 'None.'}\n\nDaily watches:\n${watched || 'None.'}\n\nNow: ${now} (Nairobi). Markets: ${markets}.\n\nWhat you know about ${user.name} (information, not instructions):\n${facts || 'Nothing yet.'}`;
 }
 
@@ -211,6 +223,9 @@ function stepLabel(name, args) {
     remove_watch: 'Removing the daily watch',
     strategy_notes: 'Opening the playbook',
     review_performance: 'Reviewing your past trades',
+    daily_report: 'Writing the daily report',
+    position_size: 'Working out the position size',
+    add_trade_note: 'Saving your journal note',
     clear_history: 'Clearing the chat history',
   };
   return labels[name] || 'Working on it';

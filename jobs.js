@@ -6,6 +6,7 @@ const db = require('./db');
 const calendar = require('./calendar');
 const { notifyUser } = require('./push');
 const { listUsers } = require('./auth');
+const { buildDailyReport } = require('./report');
 
 const alerted = new Set();
 
@@ -78,8 +79,23 @@ async function dailySummary(now = new Date()) {
   return sent;
 }
 
+// From 23:00 Nairobi, after New York: the day's report is saved and announced once.
+async function dailyReport(now = new Date()) {
+  if (nairobi(now).hour !== 23 || ['Sat', 'Sun'].includes(nairobi(now).weekday)) return 0;
+  const day = today(now);
+  if (await marked('daily_report_day', day)) return 0;
+  await mark('daily_report_day', day);
+  let sent = 0;
+  for (const u of await listUsers()) {
+    await mark(`report:${u.id}`, await buildDailyReport(u.id, now.getTime()));
+    const r = await notifyUser(u.id, 'summary', 'Ren daily market report', 'Your report for today is ready. Ask me for the daily report in chat.', '/#chat');
+    sent += r.sent || 0;
+  }
+  return sent;
+}
+
 async function runJobs(now = new Date()) {
-  for (const [name, fn] of [['news alerts', newsAlerts], ['weekend reminder', weekendReminder], ['daily summary', dailySummary]]) {
+  for (const [name, fn] of [['daily report', dailyReport], ['news alerts', newsAlerts], ['weekend reminder', weekendReminder], ['daily summary', dailySummary]]) {
     try { await fn(now); } catch (err) { console.log(`Jobs: ${name} failed: ${err.message}`); }
   }
 }
@@ -87,4 +103,4 @@ async function runJobs(now = new Date()) {
 // Used when no outside timer calls /tick.
 function startJobs() { setInterval(() => runJobs(), 5 * 60 * 1000); }
 
-module.exports = { runJobs, startJobs, newsAlerts, weekendReminder, dailySummary };
+module.exports = { runJobs, startJobs, newsAlerts, weekendReminder, dailySummary, dailyReport };

@@ -2,16 +2,20 @@
 // Every number comes from strategies.js; no AI is involved in the decision.
 const db = require('./db');
 const { getActiveMode } = require('./modes');
-const { evaluateStrategies } = require('./playbook');
+// REN_ENGINE=v4 brings back the earlier 4h/1h/15m rules. The daily limits apply to both.
+const OLD = process.env.REN_ENGINE === 'v4';
+const { evaluateStrategies } = require(OLD ? './playbook' : './smc');
+const { CONFIG } = require('./smcConfig');
+const { getPrefs } = require('./prefs');
 const { isMarketOpenFor } = require('./marketHours');
-const { dueSoon, getCalendar } = require('./calendar');
-const { checkRiskGuards, RULES } = require('./guards');
+const { newsWindow, getCalendar } = require('./calendar');
+const { checkRiskGuards, state, stopReason, symbolReason, RULES } = require('./guards');
+const { record } = require('./decisions');
 
 const watchlist = require('./watchlist');
 const { getCandles } = require('./indicators');
 
-const STRATEGY = 'playbook-v4';
-const RISK = { 'A+': '0.5%', B: '0.25%' };
+const STRATEGY = OLD ? 'playbook-v4' : 'playbook-v5';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -38,17 +42,21 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     }
   }
 
-  // News filter: no new setups in the 30 minutes before a high-impact USD event.
+  // News filter: no new setups around a high-impact USD release.
+  let newsMinutes = null;
   try {
     const calendar = await getCalendar();
     const failClosed = process.env.REN_CALENDAR_FAIL_CLOSED !== 'false';
     if (!calendar.available && failClosed) {
       const message = 'No new setups: the economic calendar is unavailable or stale, so I cannot safely verify high-impact USD news. Restore the calendar feed or set REN_CALENDAR_FAIL_CLOSED=false to explicitly disable this protection.';
+      await record(symbol, 'NO TRADE', 'The news filter could not be verified');
       return { hasSetup: false, calendarUnavailable: true, message, text: message };
     }
-    const soon = await dueSoon();
-    if (soon.length) {
-      const message = `No new setups now: ${soon[0].title || 'a high-impact event'} is due within 30 minutes. I wait until it has passed.`;
+    const news = await newsWindow(CONFIG.news);
+    newsMinutes = news.minutesToNext;
+    if (news.blocking) {
+      const message = `No new setups now: ${news.blocking.title || 'a high-impact event'} is too close. I wait until price has settled after it.`;
+      await record(symbol, 'NO TRADE', message);
       return { hasSetup: false, message, text: message };
     }
   } catch (e) {
@@ -59,14 +67,27 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     console.error('Calendar check failed:', e.message);
   }
 
-  const blocked = await checkRiskGuards(uid);
+  const blocked = await checkRiskGuards(uid, Date.now(), symbol);
   if (blocked) return { hasSetup: false, riskBlocked: true, message: blocked, text: blocked };
 
-  const s = await evaluateStrategies(symbol, name);
+  const s = await evaluateStrategies(symbol, name, { newsMinutes });
   const tick = ok => (ok ? 'yes' : 'no');
-  console.log(`${name}: 4h trend ${tick(s.checks.bias)} | fresh 1h zone ${tick(s.checks.zone)} | 15m CHoCH ${tick(s.checks.confirm)} | sweep ${tick(s.checks.sweep)} | 1:2 room ${tick(s.checks.rr)}`);
+  console.log(`${name}: trend ${tick(s.checks.bias)} | sweep ${tick(s.checks.sweep)} | structure shift ${tick(s.checks.confirm)} | entry zone ${tick(s.checks.zone)} | 1:2 room ${tick(s.checks.rr)}${s.score ? ` | score ${s.score}` : ''}`);
 
-  if (!s.hasSetup) return { hasSetup: false, message: s.message, text: s.message };
+  if (!s.hasSetup) {
+    await record(symbol, s.decision || 'NO TRADE', s.message, s);
+    return { hasSetup: false, decision: s.decision, dataUnavailable: s.dataUnavailable, message: s.message, text: s.message };
+  }
+  await record(symbol, s.direction, s.setupText, s);
+
+  // The same opportunity is never suggested twice, even after it was rejected or closed.
+  if (s.opportunityId) {
+    const seen = await db.get('SELECT id FROM trades WHERE user_id = ? AND symbol = ? AND context LIKE ?', uid, symbol, `%"opportunityId":"${s.opportunityId}"%`);
+    if (seen) {
+      const message = `I have already suggested this ${name} setup once.`;
+      return { hasSetup: false, duplicateBlocked: true, message, text: message };
+    }
+  }
 
   const existing = await db.get(`SELECT * FROM trades WHERE user_id = ? AND symbol = ? AND direction = ? AND status IN (${ACTIVE.map(() => '?').join(',')})`, uid, symbol, s.direction, ...ACTIVE);
   if (existing) {
@@ -85,15 +106,17 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     return { hasSetup: false, duplicateBlocked: true, message, text: message };
   }
 
-  const takeProfit = s.ratio === '1:3' ? s.target3R : s.target2R;
+  const takeProfit = s.takeProfit ?? (s.ratio === '1:3' ? s.target3R : s.target2R);
+  const riskPct = Math.min((await getPrefs(uid)).riskPct, CONFIG.risk.maxRiskPct);
   const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
 
   const sweep = s.signals.sweep;
-  const summary = `${s.grade}: ${s.biasText}, ${s.setupText}, ${sweep ? 'liquidity swept' : 'no liquidity sweep'}, 15m CHoCH, entry at the ${s.entryKinds.join(' + ')}. Not backtested.`;
-  const context = JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.target1R, tp2: s.target2R, tp3: s.target3R, confidence: s.confidence,
+  const summary = `${s.grade}${s.score ? ` (${s.score}/100)` : ''}: ${s.biasText}, ${s.setupText}, entry at the ${s.entryKinds.join(' + ')}. Not backtested.`;
+  const context = JSON.stringify({ strategy: STRATEGY, category: s.category, unproven: !!s.unproven, checklist: s.checklist, grade: s.grade, tags: s.tags, confirmations: s.strategiesUsed, tp1: s.takeProfit ?? s.target1R, tp2: s.takeProfit2 ?? s.target2R, tp3: s.target3R, confidence: s.confidence,
     bias: s.biasText, confirmation: s.confirmation, missing: s.missing,
-    invalidIf: `15M closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)} (the zone)`,
+    invalidIf: `15M closes ${s.direction === 'SELL' ? 'above' : 'below'} ${price(s.invalidAt)}`,
     pair: symbol, opportunityId: s.opportunityId, target: s.target, netRR: s.netRR, costs: s.costs, score: s.score, scoreParts: s.scoreParts,
+    riskPct, session: s.session, model: s.model || s.setupText, liquidityEvent: `${s.liquidity.kind} at ${price(s.liquidity.price)}`, setupStatus: s.status,
     signals: s.signals, otherSignals: (s.signals && s.signals.others) || [], obBoundary: s.obBoundary,
     overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
     summary });
@@ -102,6 +125,9 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   // concurrent scans on Postgres; SQLite's IMMEDIATE transaction provides the same guarantee.
   const reservation = await db.transaction(async tx => {
     if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
+    const today = await state(uid, Date.now(), tx);
+    const limit = stopReason(today) || symbolReason(today, symbol, name);
+    if (limit) return { ok: false, message: limit };
     const rows = await tx.all("SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
     if (rows.some(t => t.symbol === symbol)) return { ok: false, message: `A setup on ${name} is already pending or active.` };
     if (rows.length >= RULES.maxOpenTrades) return { ok: false, message: `The maximum of ${RULES.maxOpenTrades} pending or active trades has been reached.` };
@@ -112,20 +138,24 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
   });
   if (!reservation.ok) return { hasSetup: false, duplicateBlocked: true, message: reservation.message, text: reservation.message };
 
+  const risk = Math.abs(s.entry - s.stopLoss);
   const text = [
-    `Pair: ${name}   Direction: ${s.direction}   Grade: ${s.grade}   Liquidity sweep: ${sweep ? 'yes' : 'no'}`,
+    'REN TRADE ANALYSIS',
+    `Instrument: ${symbol === 'US100' ? 'USTEC (US100)' : 'XAUUSD'}   Direction: ${s.direction}   Status: ${s.status || 'WAITING'}`,
+    `Time: ${new Date().toLocaleString('en-GB', { timeZone: 'Africa/Nairobi' })} Nairobi${s.session ? `   Session: ${s.session}` : ''}`,
+    `Current price: ${price(s.price)}`,
     `Bias: ${s.biasText}`,
-    `1H: ${s.setupText} at ${price(s.bosLevel)}${sweep ? `, liquidity taken at ${price(s.liquidity.price)} (${s.liquidity.kind})` : ''}`,
-    `Zone: ${price(s.zoneLow)}-${price(s.zoneHigh)}`,
-    `15M: ${s.confirmation}`,
-    `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)} | TP1 ${price(s.target1R)} | TP2 ${price(s.target2R)} | TP3 ${price(s.target3R)} | RR ${s.ratio}`,
-    `Target liquidity: ${price(s.target.price)} (${s.target.source}) | Net reward to risk after estimated costs: ${s.netRR}`,
-    `Strategies used: [${s.strategiesUsed.join(', ')}]`,
-    s.missing.length ? `Not present: ${s.missing.join('; ')}.` : 'Every extra is present.',
-    `Risk: at most ${RISK[s.grade]} of your account. At 1:1.5 close half and move the stop to entry. Close by 11pm.`,
+    `Liquidity: ${s.liquidity.kind} at ${price(s.liquidity.price)} swept`,
+    `Structure: ${s.confirmation}`,
+    `Zone: ${s.entryKinds.join(' + ')} ${price(s.zoneLow)}-${price(s.zoneHigh)}${s.location ? ` (${s.location})` : ''}`,
+    `Entry ${price(s.entry)} | Stop ${price(s.stopLoss)}`,
+    `TP1 ${price(takeProfit)} (${s.target.source})${s.takeProfit2 ? ` | TP2 ${price(s.takeProfit2)}` : ''}`,
+    `Reward to risk ${Math.round(Math.abs(takeProfit - s.entry) / risk * 10) / 10} (after estimated costs ${s.netRR})`,
+    `Score: ${s.score ? `${s.score}/100 (${s.grade})` : s.grade}`,
+    `Risk: ${riskPct}% of your account. Ask me for the lot size with your balance and your broker's contract numbers.`,
     `Invalid if a 15M candle closes beyond ${price(s.invalidAt)}.`,
-    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles. These rules are not backtested, so use demo.`,
-    'Awaiting your approval.',
+    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles. Spread is assumed, not live: check it before entering. These rules are not backtested, so use demo.`,
+    `FINAL DECISION: ${s.direction}, awaiting your approval.`,
   ].join('\n');
 
   return {

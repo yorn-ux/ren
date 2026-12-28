@@ -1,7 +1,7 @@
 // Deriv public market data: free, no key, no account. Used for the Nasdaq 100 (US Tech 100).
 // Deriv's quotes are close to other brokers' NAS100 / USTEC / NDQUSD prices, but not identical.
 const SYMBOL_MAP = { US100: 'OTC_NDX' };
-const GRANULARITY = { '15m': 900, '1h': 3600, '4h': 14400 };
+const GRANULARITY = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
 const ENDPOINTS = [
   process.env.DERIV_WS_URL,
   'wss://api.derivws.com/trading/v1/options/ws/public',

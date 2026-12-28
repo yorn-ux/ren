@@ -1,40 +1,63 @@
-// Risk rules from the playbook. They limit how many setups Ren suggests; they never size a position
-// (Ren never sees the account balance or the broker's contract specs).
+// The playbook's daily limits and stop rules, enforced on the server. Ren has no broker connection and
+// never sees the account, so "executed" means a setup you approved, and losses are counted as
+// R multiplied by the risk percentage recorded on each trade.
 const db = require('./db');
+const { CONFIG } = require('./smcConfig');
 
-const RULES = {
-  maxSuggestionsPerDay: 3,   // new setups Ren will suggest per Nairobi day
-  dailyLossR: -2,            // stop suggesting once today's closed trades total this many R or worse
-  consecutiveLosses: 3,      // pause for 24 hours after this many losing trades in a row
-  minRR: 2,                  // reward to risk, never lower
-  maxOpenTrades: 3,          // approved or live trades at once (never two on the same pair, so no hedging)
-};
+const RULES = { ...CONFIG.risk, minRR: CONFIG.minRR };
+const EXECUTED = ['approved', 'open', 'hit_tp', 'hit_sl'];
 
 const NAIROBI_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' });
 const dayOf = ms => NAIROBI_DAY.format(new Date(ms));
+const weekOf = ms => Math.floor((Date.parse(`${dayOf(ms)}T00:00:00Z`) / 86400000 + 3) / 7); // Monday to Sunday
 const ms = ts => new Date(String(ts).replace(' ', 'T') + (String(ts).endsWith('Z') ? '' : 'Z')).getTime();
 const resultR = t => (t.status === 'hit_sl' ? -1 : Math.abs(t.take_profit - t.entry) / (Math.abs(t.entry - t.stop_loss) || 1));
+const riskOf = t => { try { return Number(JSON.parse(t.context || '{}').riskPct) || RULES.defaultRiskPct; } catch (e) { return RULES.defaultRiskPct; } };
+const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
 
-async function state(uid, now = Date.now()) {
-  const today = dayOf(now);
-  const created = await db.all("SELECT created_at FROM trades WHERE user_id = ? AND context LIKE '%\"strategy\":\"playbook-v%' ORDER BY id DESC LIMIT 40", uid);
-  const suggestedToday = created.filter(t => dayOf(ms(t.created_at)) === today).length;
-  const closed = await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') ORDER BY COALESCE(closed_at, created_at) DESC LIMIT 20", uid);
-  const todaysR = closed.filter(t => dayOf(ms(t.closed_at || t.created_at)) === today).reduce((a, t) => a + resultR(t), 0);
-  const streak = [];
-  for (const t of closed) { if (t.status === 'hit_sl') streak.push(t); else break; }
-  const lastLoss = streak[0] ? ms(streak[0].closed_at || streak[0].created_at) : 0;
-  const paused = streak.length >= RULES.consecutiveLosses && now - lastLoss < 24 * 3600000;
-  return { suggestedToday, todaysR: Math.round(todaysR * 10) / 10, losingStreak: streak.length, paused };
+async function state(uid, now = Date.now(), q = db) {
+  const today = dayOf(now), week = weekOf(now);
+  const recent = await q.all("SELECT * FROM trades WHERE user_id = ? AND context LIKE '%\"strategy\":\"playbook-v%' ORDER BY id DESC LIMIT 300", uid);
+  const suggestedToday = recent.filter(t => dayOf(ms(t.created_at)) === today).length;
+  const executed = recent.filter(t => EXECUTED.includes(t.status) && dayOf(ms(t.opened_at || t.created_at)) === today);
+  const bySymbol = {};
+  for (const t of executed) bySymbol[t.symbol] = (bySymbol[t.symbol] || 0) + 1;
+
+  const closed = recent.filter(t => t.status === 'hit_tp' || t.status === 'hit_sl')
+    .map(t => ({ ...t, at: ms(t.closed_at || t.created_at) })).sort((a, b) => b.at - a.at || b.id - a.id);
+  const todays = closed.filter(t => dayOf(t.at) === today);
+  const pct = list => list.reduce((a, t) => a + resultR(t) * riskOf(t), 0);
+  let streak = 0;
+  for (const t of todays) { if (t.status !== 'hit_sl') break; streak++; }
+  const todayPct = round(pct(todays)), weekPct = round(pct(closed.filter(t => weekOf(t.at) === week)));
+
+  return {
+    suggestedToday, executedToday: executed.length, bySymbol,
+    todaysR: round(todays.reduce((a, t) => a + resultR(t), 0), 1), todayPct, weekPct,
+    losingStreak: streak,
+    paused: streak >= RULES.maxConsecutiveLosses || todayPct <= -RULES.maxDailyLossPct || weekPct <= -RULES.maxWeeklyLossPct,
+  };
 }
 
-// Returns a message when Ren must not suggest anything new, otherwise null.
-async function checkRiskGuards(uid, now = Date.now()) {
-  const s = await state(uid, now);
-  if (s.paused) return `I am pausing new setups: your last ${s.losingStreak} closed trades were losses. A pause after ${RULES.consecutiveLosses} in a row protects you from forcing trades. I resume 24 hours after the last loss.`;
-  if (s.todaysR <= RULES.dailyLossR) return `Daily loss limit reached (${s.todaysR}R today, limit ${RULES.dailyLossR}R). No more setups today.`;
-  if (s.suggestedToday >= RULES.maxSuggestionsPerDay) return `I have already suggested ${s.suggestedToday} setups today, the daily maximum. Fewer, better trades.`;
+// Why nothing more may be traded right now, or null.
+function stopReason(s) {
+  if (s.losingStreak >= RULES.maxConsecutiveLosses) return `${s.losingStreak} losses in a row today. No more trades until tomorrow.`;
+  if (s.todayPct <= -RULES.maxDailyLossPct) return `Daily loss limit reached (${s.todayPct}% today, limit ${RULES.maxDailyLossPct}%). No more trades today.`;
+  if (s.weekPct <= -RULES.maxWeeklyLossPct) return `Weekly drawdown limit reached (${s.weekPct}% this week, limit ${RULES.maxWeeklyLossPct}%). No more trades this week.`;
+  if (s.executedToday >= RULES.maxTotalPerDay) return `${s.executedToday} trades taken today, the daily maximum.`;
   return null;
 }
 
-module.exports = { RULES, state, checkRiskGuards };
+// The limit for one market. Pass a symbol to check it.
+function symbolReason(s, symbol, name = symbol) {
+  return (s.bySymbol[symbol] || 0) >= RULES.maxPerSymbolPerDay ? `${name} has had ${s.bySymbol[symbol]} trades today, the maximum for one market.` : null;
+}
+
+// Returns a message when Ren must not suggest anything new, otherwise null.
+async function checkRiskGuards(uid, now = Date.now(), symbol = null) {
+  const s = await state(uid, now);
+  return stopReason(s) || (symbol ? symbolReason(s, symbol) : null)
+    || (s.suggestedToday >= RULES.maxSuggestionsPerDay ? `I have already suggested ${s.suggestedToday} setups today, the daily maximum.` : null);
+}
+
+module.exports = { RULES, state, stopReason, symbolReason, checkRiskGuards };

@@ -1,6 +1,8 @@
 // Approving or rejecting a setup. Every call is limited to the user's own trades.
 const db = require('./db');
-const { RULES } = require('./guards');
+const calendar = require('./calendar');
+const { CONFIG } = require('./smcConfig');
+const { RULES, state, stopReason, symbolReason } = require('./guards');
 
 function listPending(uid, mode) {
   return mode
@@ -8,11 +10,25 @@ function listPending(uid, mode) {
     : db.all("SELECT * FROM trades WHERE status = 'pending_approval' AND user_id = ? ORDER BY id DESC", uid);
 }
 
+// The news blackout applies at approval too. Unknown calendar means no approval, as for new setups.
+async function newsReason() {
+  if (process.env.REN_CALENDAR_FAIL_CLOSED !== 'false' && !(await calendar.getCalendar()).available) return 'I cannot check the news calendar right now, so I will not approve a new trade.';
+  const { blocking } = await calendar.newsWindow(CONFIG.news);
+  return blocking ? `${blocking.title || 'A high-impact event'} is too close. No new trades until price has settled.` : null;
+}
+
 async function approveTrade(uid, id) {
+  const news = await newsReason();
+  if (news) return { success: false, message: news };
   return db.transaction(async tx => {
     if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
     const trade = await tx.get("SELECT * FROM trades WHERE id = ? AND user_id = ? AND status = 'pending_approval'", id, uid);
     if (!trade) return { success: false, message: `No pending trade found with id ${id}` };
+
+    // Daily limits and stop rules are checked again at the moment of approval.
+    const today = await state(uid, Date.now(), tx);
+    const limit = stopReason(today) || symbolReason(today, trade.symbol, trade.name);
+    if (limit) return { success: false, message: limit };
 
     const active = await tx.all(
       "SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open') AND id != ?",

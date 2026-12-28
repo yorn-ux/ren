@@ -3,10 +3,10 @@ const { waitForSlot } = require('./rateLimiter');
 const { isBinanceSupported, getBinanceCandles } = require('./binanceSource');
 const { isDerivSupported, getDerivCandles } = require('./derivSource');
 
-// Ren reads only three charts: 15m, 1h and 4h. Candles are cached so the free
+// Ren reads five charts: 5m, 15m, 1h, 4h and daily. Candles are cached so the free
 // Twelve Data allowance (800 calls a day) lasts.
-const TIMEFRAMES = ['15m', '1h', '4h'];
-const TTL_MS = { '15m': 4 * 60 * 1000, '1h': 30 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
+const TIMEFRAMES = ['5m', '15m', '1h', '4h', '1d'];
+const TTL_MS = { '5m': 4 * 60 * 1000, '1d': 6 * 60 * 60 * 1000, '15m': 4 * 60 * 1000, '1h': 30 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
 const cache = new Map();
 
 // A dropped connection (ECONNRESET, timeout, wifi blip) is usually gone a moment later,
@@ -29,13 +29,13 @@ async function fetchCandles(pair, interval, outputsize) {
   if (isDerivSupported(pair)) return await getDerivCandles(pair, interval, outputsize);
 
   await waitForSlot();
-  const apiInterval = { '15m': '15min', '1h': '1h', '4h': '4h' }[interval];
+  const apiInterval = { '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h', '1d': '1day' }[interval];
   const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${apiInterval}&outputsize=${outputsize}&timezone=UTC&apikey=${process.env.TWELVEDATA_API_KEY}`;
   const response = await fetch(url);
   const data = await response.json();
   if (data.status === 'error') throw new Error(data.message);
   return data.values.map(v => ({
-    time: Math.floor(Date.parse(`${v.datetime.replace(' ', 'T')}Z`) / 1000),
+    time: Math.floor(Date.parse(`${v.datetime.length === 10 ? `${v.datetime}T00:00:00` : v.datetime.replace(' ', 'T')}Z`) / 1000),
     open: parseFloat(v.open),
     high: parseFloat(v.high),
     low: parseFloat(v.low),

@@ -436,7 +436,7 @@
     <div class="logo">RE<b>N</b></div>
     <div class="tag" id="tag">Personal assistant · online</div>
     <nav id="menu" aria-label="Sections"></nav>
-    <div class="foot"><i class="led" id="led"></i><span id="foot">Pulse running · 15m/1H/4H</span></div>
+    <div class="foot"><i class="led" id="led"></i><span id="foot">Pulse running · D1 to 5m</span></div>
   </aside>
 
   <main id="main">
@@ -465,7 +465,7 @@
           <div class="card"><h2>Equity curve (R)</h2><div id="equity"></div></div>
           <div class="card"><h2>Recent trades</h2><div class="scroll" id="closed"></div></div>
         </div>
-        <div class="card"><h2>Win rate by strategy</h2><div id="bystrat"></div><h2 style="margin-top:26px">By category, pair and grade</h2><div id="bybreak"></div><h2 style="margin-top:26px">Ren's review</h2><p id="review" style="margin-top:10px;font-size:16px;white-space:pre-line"></p></div>
+        <div class="card"><h2>Win rate by strategy</h2><div id="bystrat"></div><h2 style="margin-top:26px">By category, pair and grade</h2><div id="bybreak"></div><h2 style="margin-top:26px">Performance</h2><div id="metrics" class="scroll"></div><h2 style="margin-top:26px">Ren's review</h2><p id="review" style="margin-top:10px;font-size:16px;white-space:pre-line"></p></div>
       </div>
     </div>
 
@@ -801,7 +801,7 @@ function renderDetail() {
     + tradeChartSvg(t, c)
     + '<div class="dgrid"><div><div class="kv">Entry <b>' + lv(t.entry) + '</b></div><div class="kv">Stop <b class="r">' + lv(t.stop_loss) + '</b></div>'
     + '<div class="kv">TP1 / TP2 <b class="g">' + lv(t.entry + sign * risk) + ' / ' + lv(t.entry + sign * risk * 2) + '</b></div></div>'
-    + '<div><div class="kv">Bias (4H) <b>' + esc(bias) + '</b></div><div class="kv">Invalid if <b class="warn">' + esc(c.invalidIf || 'A close beyond ' + lv(t.stop_loss)) + '</b></div>'
+    + '<div><div class="kv">Bias <b>' + esc(bias) + '</b></div><div class="kv">Invalid if <b class="warn">' + esc(c.invalidIf || 'A close beyond ' + lv(t.stop_loss)) + '</b></div>'
     + '<div class="kv">Risk per trade <b>' + prefsState.riskPct + '% of account</b></div></div></div>'
     + (pend ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="ghost" data-act="reject" data-id="' + t.id + '">Reject</button><button class="ghost" data-why="' + t.id + '">Ask Ren why</button></div>'
       : '<div class="actions"><span class="meta">' + esc(statusText(t)) + '</span><button class="ghost" data-why="' + t.id + '">Ask Ren about it</button></div>')
@@ -856,6 +856,11 @@ async function loadJournal() {
   $('bybreak').innerHTML = (j.breakdown || []).length ? '<table><thead><tr><th>Category</th><th>Pair</th><th>Grade</th><th>Trades</th><th>Win %</th><th>Net R</th></tr></thead><tbody>' + j.breakdown.map(b =>
     '<tr><td>' + esc(b.category) + '</td><td>' + esc(SHORT[b.pair] || b.pair) + '</td><td>' + esc(b.grade) + '</td><td>' + b.total + (b.smallSample ? ' <small title="Too few trades to judge">·small</small>' : '') + '</td><td>' + b.winRate + '%</td><td class="' + (b.netR > 0 ? 'up' : b.netR < 0 ? 'down' : '') + '">' + (b.netR > 0 ? '+' : '') + b.netR + 'R</td></tr>').join('') + '</tbody></table>'
     : '<p class="empty">Separate results appear after trades close.</p>';
+  const m = j.metrics, show = v => (v === null ? '—' : v);
+  $('metrics').innerHTML = '<table><tbody>' + [['Average win', m.avgWinR === null ? '—' : '+' + m.avgWinR + 'R'], ['Average loss', m.avgLossR === null ? '—' : m.avgLossR + 'R'], ['Expectancy per trade', m.expectancyR === null ? '—' : m.expectancyR + 'R'], ['Profit factor', show(m.profitFactor)], ['Maximum drawdown', m.maxDrawdownR + 'R']]
+    .map(([k, v]) => '<tr><td>' + k + '</td><td>' + esc(v) + '</td></tr>').join('') + '</tbody></table>'
+    + [['Market', m.byMarket], ['Session', m.bySession], ['Setup model', m.byModel], ['Score', m.byScore]].filter(([, list]) => list.length).map(([label, list]) =>
+      '<table style="margin-top:14px"><thead><tr><th>' + label + '</th><th>Trades</th><th>Win %</th><th>Net R</th></tr></thead><tbody>' + list.map(g => '<tr><td>' + esc(g.name) + '</td><td>' + g.total + '</td><td>' + g.winRate + '%</td><td>' + (g.netR > 0 ? '+' : '') + g.netR + 'R</td></tr>').join('') + '</tbody></table>').join('');
   $('review').textContent = j.review;
 }
 
@@ -917,8 +922,8 @@ function renderNews() {
 }
 
 // ---------- Memory ----------
-const BUILTIN_RULES = ['4H trend, 1H BOS, 15m CHoCH', 'Entry at 15m FVG, order block, iFVG or S/D zone', 'A+ needs a liquidity sweep; B risks half', 'Minimum 1:2 risk to reward', 'Maximum 3 open trades'];
-const BUILTIN_WATCH = ['Gold', 'Nasdaq', 'Timeframes: 15m, 1H, 4H'];
+const BUILTIN_RULES = ['15m liquidity sweep, then 5m shift with displacement', 'Entry at the 5m fair value gap or order block', 'Setups must score 80 of 100 or more', 'Minimum 1:2 risk to reward', '2 trades a day per market, 4 in total'];
+const BUILTIN_WATCH = ['Gold', 'Nasdaq', 'Timeframes: D1, 4H, 1H, 15m, 5m'];
 let editing = null;
 function classify(text) {
   if (/broker|watchlist|exness|fxpro|mt5|ctrader|account size/i.test(text)) return 'watch';
@@ -968,11 +973,13 @@ function renderSettingsCards() {
   const name = esc(window.REN_NAME || 'you'), voiceOn = $('mute').getAttribute('aria-pressed') === 'true';
   $('s-trading').innerHTML = toggleRow('n:news', 'Alert before high-impact news', '30 minutes before the event')
     + toggleRow('n:weekend', 'Weekend close reminder', 'Friday before 1 AM Saturday')
-    + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5, 1, 2].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
+    + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
     + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>'
-    + (sbase.rules ? '<div class="kv">Setups per day, at most <b>' + sbase.rules.rules.maxSuggestionsPerDay + '</b> <span class="meta">(' + sbase.rules.today.suggestedToday + ' today)</span></div>'
-      + '<div class="kv">Daily loss limit <b>' + sbase.rules.rules.dailyLossR + 'R</b> <span class="meta">(' + sbase.rules.today.todaysR + 'R today)</span></div>'
-      + '<div class="kv">Pause after losses in a row <b>' + sbase.rules.rules.consecutiveLosses + '</b>' + (sbase.rules.today.paused ? ' <span class="warn">paused now</span>' : '') + '</div>' : '');
+    + (sbase.rules ? '<div class="kv">Trades per day, each market <b>' + sbase.rules.rules.maxPerSymbolPerDay + '</b></div>'
+      + '<div class="kv">Trades per day, total <b>' + sbase.rules.rules.maxTotalPerDay + '</b> <span class="meta">(' + sbase.rules.today.executedToday + ' today)</span></div>'
+      + '<div class="kv">Daily loss limit <b>' + sbase.rules.rules.maxDailyLossPct + '%</b> <span class="meta">(today: ' + (sbase.rules.today.todayPct > 0 ? '+' : '') + sbase.rules.today.todayPct + '%)</span></div>'
+      + '<div class="kv">Weekly drawdown limit <b>' + sbase.rules.rules.maxWeeklyLossPct + '%</b> <span class="meta">(this week: ' + (sbase.rules.today.weekPct > 0 ? '+' : '') + sbase.rules.today.weekPct + '%)</span></div>'
+      + '<div class="kv">Stop after losses in a row <b>' + sbase.rules.rules.maxConsecutiveLosses + '</b>' + (sbase.rules.today.paused ? ' <span class="warn">stopped now</span>' : '') + '</div>' : '');
   $('s-assistant').innerHTML = '<div class="srow"><div><b>Voice replies</b><small>Ren speaks answers aloud</small></div><span class="sw"><input type="checkbox" data-voice="1" aria-label="Voice replies"' + (voiceOn ? ' checked' : '') + '><i></i></span></div>'
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
@@ -1291,7 +1298,7 @@ async function load() {
     assets.forEach((a, i) => { open[a.symbol] = m[i].open; });
   } catch (e) { online = false; console.error(e); }
   $('led').className = 'led ' + (!online ? '' : scanning ? 'busy' : 'on');
-  $('foot').textContent = !online ? 'Pulse offline' : scanning ? 'Pulse scanning… · 15m/1H/4H' : 'Pulse running · 15m/1H/4H';
+  $('foot').textContent = !online ? 'Pulse offline' : scanning ? 'Pulse scanning… · D1 to 5m' : 'Pulse running · D1 to 5m';
   $('tag').textContent = 'Personal assistant · ' + (online ? 'online' : 'offline');
   renderMenu(); renderOverview(); renderTrades(); renderNews();
 }

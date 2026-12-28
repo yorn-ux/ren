@@ -38,7 +38,8 @@ const calendar = require('./calendar');
 const newsread = require('./newsread');
 const prefs = require('./prefs');
 const mt5 = require('./mt5');
-const { journal } = require('./journal');
+const { journal, addNote } = require('./journal');
+const { buildDailyReport } = require('./report');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -344,6 +345,11 @@ app.post('/api/scan', (req, res) => {
 app.get('/api/calendar', async (req, res) => res.json(await calendar.getCalendar()));
 app.get('/api/news-read', async (req, res) => res.json(await newsread.get()));
 app.get('/api/rules', async (req, res) => { const g = require('./guards'); res.json({ rules: g.RULES, today: await g.state(req.user.id) }); });
+app.get('/api/report', async (req, res) => res.json({ report: await buildDailyReport(req.user.id) }));
+app.post('/api/trades/:id/note', async (req, res) => {
+  const r = await addNote(req.user.id, req.params.id, req.body?.note);
+  res.status(r.ok ? 200 : 400).json(r);
+});
 app.get('/api/prefs', async (req, res) => res.json(await prefs.getPrefs(req.user.id)));
 app.post('/api/prefs', async (req, res) => {
   const r = await prefs.setPrefs(req.user.id, req.body || {});
