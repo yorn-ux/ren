@@ -57,6 +57,14 @@ ok(t.exitReason === 'end_of_day' && Math.abs(t.exitPrice - 101.4) < 1e-9 && Math
 const sell = findSignal([c(0, 108, 111, 107, 109)], range, 108, COST).signal;
 t = execute(sell, [c(0, 108, 111, 107, 109), c(1, 109, 110.8, 108, 109)], COST);
 ok(t.exitReason === 'stop', 'the spread takes a short to its stop', t);
+const k = (s, path, costs = COST) => execute(s, [c(0, 108, 111, 107, 109), path], costs);
+let s1 = k(sell, c(1, 109, 111.5, 108, 111));
+ok(Math.abs(s1.costR - 0.2 / s1.stopDistance) < 1e-9, 'short stopped: cost is slippage twice, no spread deducted', s1);
+s1 = k(sell, c(1, 109, 109.2, 99, 100));
+ok(s1.exitReason === 'target' && Math.abs(s1.costR - 0.1 / s1.stopDistance) < 1e-9, 'short at target: entry slippage only', s1);
+s1 = k(sell, c(1, 109, 109.5, 108, 108.5));
+ok(s1.exitReason === 'end_of_day' && Math.abs(s1.costR - 0.5 / s1.stopDistance) < 1e-9, 'short closed at end of day pays the spread', s1);
+
 ok(to15m([{ t: T, open: 1, high: 2, low: 0.5, close: 1.5 }, { t: T + 300, open: 1.5, high: 3, low: 1, close: 2 }, { t: T - 7200, open: 9, high: 9, low: 9, close: 9 }]).length === 1, '5m builds 15m and Sunday is dropped');
 ok(Object.isFrozen(RULES) && RULES.minRR === 1.5 && RULES.minRangeToAdr === 1 && RULES.adrDays === 14, 'rules are the frozen values');
 

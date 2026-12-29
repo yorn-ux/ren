@@ -88,7 +88,7 @@ function findSignal(candles, { pdh, pdl }, prevClose, { spread, slippage }) {
 function execute(signal, candles, { spread, slippage, commission = 0 }) {
   const short = signal.direction === 'SELL', { stop, target } = signal;
   const entry = short ? signal.close - slippage : signal.close + spread + slippage;
-  let exit = null, reason = null, exitTime = null;
+  let exit = null, reason = null, exitTime = null, exitRaw = null;      // exitRaw: the same exit with no costs
   for (let i = signal.index + 1; i < candles.length && exit === null; i++) {
     const c = candles[i];
     const stopHit = short ? c.high + spread >= stop : c.low <= stop;
@@ -97,18 +97,22 @@ function execute(signal, candles, { spread, slippage, commission = 0 }) {
       const open = short ? c.open + spread : c.open;
       const level = short ? Math.max(stop, open) : Math.min(stop, open);             // a gap exits at the open
       exit = level + (short ? slippage : -slippage); reason = 'stop';
-    } else if (targetHit) { exit = target; reason = 'target'; }
+      exitRaw = short ? Math.max(stop, c.open) : Math.min(stop, c.open);
+    } else if (targetHit) { exit = target; exitRaw = target; reason = 'target'; }
     if (reason) exitTime = c.t + M15;
   }
   if (exit === null) {
     const c = candles.at(-1);
     exit = short ? c.close + spread + slippage : c.close - slippage; reason = 'end_of_day'; exitTime = c.t + M15;
+    exitRaw = c.close;
   }
   // R is measured against this fill's own stop distance.
   const risk = Math.abs(stop - entry);
   const netR = ((short ? entry - exit : exit - entry) - commission) / risk;
-  const costR = (spread + slippage * (reason === 'target' ? 1 : 2) + commission) / risk;
-  return { entryPrice: entry, exitPrice: exit, exitReason: reason, exitTime, stopDistance: risk, netR, costR, grossR: netR + costR };
+  // Cost is what was actually taken out of this trade's price move. A short filled at its stop or target level does not
+  // pay the spread there: the spread's effect is in when that level is reached, which only a rerun can show.
+  const grossR = (short ? signal.close - exitRaw : exitRaw - signal.close) / risk;
+  return { entryPrice: entry, exitPrice: exit, exitReason: reason, exitTime, stopDistance: risk, netR, costR: grossR - netR, grossR };
 }
 
 // The whole history for one cost level.

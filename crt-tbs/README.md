@@ -44,8 +44,11 @@ These were fixed before any run on real data.
 - **If one candle reaches both stop and target, the stop is assumed first.**
 - A candle opening beyond the stop exits at its open. A gap beyond the target exits at the target.
 - Exits are checked from the candle after the entry.
-- R is measured from each fill to its stop. In the log, `cost_r` is spread and slippage in R and
-  `gross_r = net_r + cost_r`.
+- R is measured from each fill to its stop, **so the R unit changes with the cost level**: long
+  `close + spread + slippage - stop`, short `stop - close + slippage`.
+- In the log, `cost_r` is what was taken out of that trade's price move, and `gross_r = net_r + cost_r`. It is not the
+  whole effect of costs: the spread also changes which stops and targets are reached, and the R unit. `gross_r` is
+  therefore not the 0x result. `node crt-tbs/audit.js` separates the three effects.
 
 ## Run
 ```
