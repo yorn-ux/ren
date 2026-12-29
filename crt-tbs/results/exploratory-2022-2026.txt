@@ -1,0 +1,25 @@
+CRT + TBS v1, EXPLORATORY run on Gold 2022-2026, run by the user on 29 December 2026. Rules unchanged.
+Against the pass marks (which are for unseen data): trades 328 (met), expectancy +0.052R (met),
+profit factor 1.06 (NOT met), expectancy -0.242R at 1.5x costs (NOT met).
+
+data/XAUUSD_M5_2022_2023.csv: 140471 candles | data 2c31adff865f
+data/XAUUSD_M5_2024.csv: 70811 candles | data ecf3af599dd7
+data/XAUUSD_M5_2025.csv: 72107 candles | data e5a2133bfd37
+data/XAUUSD_M5.csv: 74304 candles | data bc87b6d2bbc1
+
+CRT + TBS v1, Gold XAU/USD, 15m. Day = UTC calendar day, Monday to Friday.
+EXPLORATORY: 2022, 2023, 2024, 2025, 2026 were already seen during SMC research. These results are not proof of an edge.
+Costs are ASSUMED, not measured from a broker: spread 0.3, slippage 0.1 per market fill.
+When one candle reaches both stop and target, the stop is assumed first. News is not filtered.
+
+year  | trades | net R 0x | net R 1x | net R 1.5x | win % 1x | exp R 0x | exp R 1x | exp R 1.5x | PF 1x | maxDD R | avg stop | avg cost R | target/stop/eod
+2022  |     61 |    -8.16 |   -22.28 |     -26.24 |     18.0 |   -0.134 |   -0.365 |     -0.430 |  0.55 |   24.81 |     3.11 |      0.247 |         2/46/13
+2023  |     63 |   +89.41 |   +31.39 |     -35.20 |     15.9 |   +1.419 |   +0.498 |     -0.559 |  1.57 |   19.00 |     2.89 |      0.299 |         2/50/11
+2024  |     61 |    +6.95 |    -3.00 |     -24.49 |     16.4 |   +0.114 |   -0.049 |     -0.401 |  0.94 |   30.35 |     3.00 |      0.266 |          1/51/9
+2025  |     77 |   -11.51 |   -17.53 |     -20.45 |     11.7 |   -0.150 |   -0.228 |     -0.266 |  0.74 |   24.25 |     5.48 |      0.165 |          3/66/8
+2026  |     66 |   +31.37 |   +28.37 |     +26.99 |     15.2 |   +0.475 |   +0.430 |     +0.409 |  1.51 |   27.47 |    12.21 |      0.078 |          4/55/7
+TOTAL |    328 |  +108.06 |   +16.95 |     -79.39 |     15.2 |   +0.329 |   +0.052 |     -0.242 |  1.06 |   49.35 |     5.43 |      0.207 |       12/268/48
+
+Days: 1296 | traded 328 | previous range too small 734 | both sides swept (ambiguous) 3 | no setup 217 | warm-up 14
+Confirmations skipped: reward-to-risk below 1.5: 2 | invalid stop: 3
+95% interval of expectancy at 1x (blocks of trades): -0.370R to +0.630R
