@@ -16,7 +16,16 @@ async function fromDeriv() {
   const start = Date.parse(`${from}T00:00:00Z`) / 1000, rows = new Map();
   let end = Date.parse(`${to}T23:59:59Z`) / 1000;
   for (let page = 0; page < 200 && end > start; page++) {
-    const candles = await getDerivCandles(symbol, interval, 5000, end);
+    // A year is many requests and Deriv drops one now and then: wait and ask again.
+    let candles;
+    for (let attempt = 1; !candles; attempt++) {
+      try { candles = await getDerivCandles(symbol, interval, 5000, end); }
+      catch (e) {
+        if (attempt >= 6) throw e;
+        console.log(`connection dropped, trying again in ${attempt * 5}s`);
+        await sleep(attempt * 5000);
+      }
+    }
     const older = candles.filter(c => c.time <= end);
     if (!older.length) break;
     for (const c of older) if (c.time >= start) rows.set(c.time, c);

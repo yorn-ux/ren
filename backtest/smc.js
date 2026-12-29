@@ -37,7 +37,7 @@ function simulate(markets, { from = 0, to = Infinity, analyzer = analyze, pendin
 
     const close = (exit, reason) => {
       const p = m.pos, buy = p.direction === 'BUY', risk = Math.abs(p.fill - p.stop);
-      const done = { ...p, exit, reason, closedT: bar.t, r: Math.round(((buy ? exit - p.fill : p.fill - exit) - cost.commission) / risk * 1000) / 1000 };
+      const done = { ...p, exit, reason, closedT: bar.t, costR: (cost.spread + cost.slippage + cost.commission) / risk, r: Math.round(((buy ? exit - p.fill : p.fill - exit) - cost.commission) / risk * 1000) / 1000 };
       trades.push(done); closed.push(done); m.pos = null;
     };
     if (m.pending && i > m.pending.createdAt) {
@@ -70,7 +70,7 @@ function simulate(markets, { from = 0, to = Infinity, analyzer = analyze, pendin
     const r = analyzer({ ...m.tf, m5: [...m.candles.slice(Math.max(0, i - KEEP.m5 + 1), i + 1), forming] }, m.symbol, new Date(closeT * 1000), { symbol: m.symbol });
     if (!r.hasSetup || m.seen.has(r.opportunityId)) continue;
     m.seen.add(r.opportunityId);
-    m.pending = { symbol: m.symbol, direction: r.direction, grade: r.grade, score: r.score, session: r.session, entry: r.entry, stop: r.stopLoss, tp: r.takeProfit, createdAt: i, signalT: closeT };
+    m.pending = { symbol: m.symbol, level: r.liquidity?.kind, category: r.category, direction: r.direction, grade: r.grade, score: r.score, session: r.session, entry: r.entry, stop: r.stopLoss, tp: r.takeProfit, createdAt: i, signalT: closeT };
   }
   return trades;
 }
@@ -81,6 +81,24 @@ function report(label, list) {
   console.log(`${label.padEnd(10)} trades ${String(s.trades).padStart(4)} | win ${s.winRate}% | net ${s.netR}R | average ${s.avgR}R | profit factor ${s.profitFactor ?? 'n/a'} | max drawdown ${s.maxDrawdownR}R${s.smallSample ? ' | too few trades to judge' : ''}`);
 }
 
+// Where the results come from. Small groups prove nothing: a rule changed on one year must hold on another.
+function breakdown(list) {
+  const groups = {
+    Direction: t => t.direction, Session: t => t.session, Grade: t => t.grade, Type: t => t.category,
+    'Level swept': t => t.level, 'How it ended': t => t.reason, Month: t => new Date(t.signalT * 1000).toISOString().slice(0, 7),
+  };
+  for (const [title, key] of Object.entries(groups)) {
+    console.log(`\n  ${title}`);
+    const by = {};
+    for (const t of list) (by[key(t)] ||= []).push(t);
+    for (const [name, g] of Object.entries(by).sort()) {
+      const net = g.reduce((a, t) => a + t.r, 0), wins = g.filter(t => t.r > 0).length;
+      console.log(`    ${String(name).padEnd(22)} trades ${String(g.length).padStart(3)} | win ${String(Math.round(wins / g.length * 100)).padStart(3)}% | net ${net.toFixed(2)}R`);
+    }
+  }
+  if (list.length) console.log(`\n  Spread and slippage cost about ${list.reduce((a, t) => a + t.costR, 0).toFixed(1)}R in total (assumed values).`);
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2), opts = {}, pairs = [];
   for (let k = 0; k < args.length; k++) {
@@ -89,6 +107,7 @@ if (require.main === module) {
     else pairs.push({ file: args[k], symbol: args[++k] });
   }
   if (!pairs.length || pairs.some(p => !p.symbol)) { console.error('Usage: node backtest/smc.js data/XAUUSD_M5.csv XAU/USD [data/US100_M5.csv US100] [--from YYYY-MM-DD] [--to YYYY-MM-DD]'); process.exit(2); }
+  for (const p of pairs) if (!require('fs').existsSync(p.file)) { console.error(`${p.file} does not exist. Fetch it first: node backtest/fetch.js ${p.symbol} FROM TO ${p.file} 5m`); process.exit(2); }
   const markets = pairs.map(p => ({ ...p, candles: loadCsv(p.file).candles }));
   for (const m of markets) {
     const step = m.candles.slice(1, 200).map((c, k) => c.t - m.candles[k].t).sort((a, b) => a - b)[50];
@@ -99,6 +118,7 @@ if (require.main === module) {
   const trades = simulate(markets, opts);
   for (const m of markets) report(m.symbol, trades.filter(t => t.symbol === m.symbol));
   if (markets.length > 1) report('TOGETHER', trades);
+  breakdown(trades);
 }
 
 module.exports = { simulate };
