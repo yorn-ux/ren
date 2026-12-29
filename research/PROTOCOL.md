@@ -39,3 +39,7 @@ At the observed pace (about 10 Gold trades a month before filtering) this may ta
 
 ## Rejection
 If a stage fails, the recommendation is to stop using the strategy for trading. A negative result is a result.
+
+## Frozen baselines
+- Original: commit `6aaff2b` (also reproducible with `--original-fills`).
+- Corrected: commit `5981a22`. Rules unchanged; only order handling differs.
