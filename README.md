@@ -38,6 +38,12 @@ the news filter, changing spreads or approval delay.
 `--trades out.csv` writes every trade, `--sensitivity` reruns with costs at 0x to 2x, and `--original-fills`
 reproduces the results from before the execution audit.
 
+## CRT + TBS research (branch `crt-tbs-strategy`)
+
+A separate, unproven Gold strategy with its own module, tests and backtest runner. Exact rules, the UTC trading-day
+boundary, all assumptions (including stop-first in the same candle and no news filter in v1), and how to run the tests
+and the backtest are in [crt-tbs/README.md](crt-tbs/README.md). It is not connected to live Ren.
+
 ## Run it
 
 ```
