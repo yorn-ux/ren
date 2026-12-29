@@ -1,0 +1,71 @@
+us100-2026: corrected baseline, run by the user on 29 December 2026. Observed research data.
+
+US100: 41964 candles | data 04176ac6e91f
+rules 2970820d7a6e | order handling: corrected
+This can take a few minutes.
+
+US100
+trades 42 | win 19.0% | net -11.64R | profit factor 0.66 | max drawdown 14.19R
+expectancy per trade -0.277R
+95% interval, single trades   -0.723R to +0.226R
+95% interval, blocks of trades -0.646R to +0.324R
+share of block resamples at or below zero: 74%
+The interval includes zero: no edge is demonstrated.
+
+Orders that never filled: 16 expired, 8 target reached first, 0 stop reached first, 0 blocked by a limit. Still open at the end of the data: 0.
+
+  Direction
+    BUY                    trades  24 | win  13% | net -12.40R
+    SELL                   trades  18 | win  28% | net 0.76R
+
+  Session
+    New York               trades  42 | win  19% | net -11.64R
+
+  Grade
+    A+                     trades  13 | win  15% | net -3.70R
+    A                      trades  29 | win  21% | net -7.93R
+
+  Type
+    continuation           trades  30 | win  17% | net -11.51R
+    reversal               trades  12 | win  25% | net -0.12R
+
+  Level swept
+    15m swing high         trades   1 | win   0% | net -1.01R
+    1h swing high          trades   1 | win   0% | net -1.02R
+    1h swing low           trades   1 | win 100% | net 2.09R
+    4h swing low           trades   1 | win   0% | net -1.01R
+    Asian high             trades   1 | win 100% | net 1.71R
+    London high            trades   2 | win  50% | net 2.01R
+    London low             trades   3 | win   0% | net -3.04R
+    New York high          trades   1 | win   0% | net -1.03R
+    equal highs            trades   6 | win  17% | net -2.87R
+    equal lows             trades  11 | win   0% | net -11.13R
+    previous day high      trades   6 | win  33% | net 2.97R
+    previous day low       trades   4 | win  25% | net 0.26R
+    previous week low      trades   4 | win  25% | net 0.44R
+
+  How it ended
+    stop (fill candle)     trades   5 | win   0% | net -5.08R
+    stop                   trades  29 | win   0% | net -29.43R
+    target                 trades   7 | win 100% | net 21.17R
+    weekend close          trades   1 | win 100% | net 1.71R
+
+  Month
+    2026-03                trades   7 | win  14% | net -4.39R
+    2026-04                trades   3 | win  33% | net 0.17R
+    2026-05                trades   4 | win  25% | net 0.46R
+    2026-06                trades   2 | win   0% | net -2.03R
+    2026-07                trades   4 | win  50% | net 5.02R
+    2026-08                trades   5 | win  40% | net 2.32R
+    2026-09                trades   6 | win  17% | net -2.05R
+    2026-10                trades   4 | win   0% | net -4.06R
+    2026-11                trades   4 | win   0% | net -4.03R
+    2026-12                trades   3 | win   0% | net -3.04R
+
+Trades written to research/logs/US100_M5-corrected.csv
+
+Execution costs (signals unchanged)
+  0x    trades 42 | net -10.65R | expectancy -0.254R | profit factor 0.69
+  1x    trades 42 | net -11.64R | expectancy -0.277R | profit factor 0.66
+  1.5x  trades 42 | net -17.57R | expectancy -0.418R | profit factor 0.51
+  2x    trades 42 | net -18.02R | expectancy -0.429R | profit factor 0.50

@@ -1,0 +1,78 @@
+gold-2024: corrected baseline, run by the user on 29 December 2026. Observed research data.
+
+XAU/USD: 70811 candles | data ecf3af599dd7
+rules 2970820d7a6e | order handling: corrected
+This can take a few minutes.
+
+XAU/USD
+trades 115 | win 23.5% | net -1.12R | profit factor 0.99 | max drawdown 24.54R
+expectancy per trade -0.010R
+95% interval, single trades   -0.358R to +0.364R
+95% interval, blocks of trades -0.336R to +0.264R
+share of block resamples at or below zero: 60%
+The interval includes zero: no edge is demonstrated.
+
+Orders that never filled: 23 expired, 21 target reached first, 0 stop reached first, 0 blocked by a limit. Still open at the end of the data: 0.
+
+  Direction
+    BUY                    trades  55 | win  31% | net 20.50R
+    SELL                   trades  60 | win  17% | net -21.62R
+
+  Session
+    London                 trades  61 | win  20% | net -1.73R
+    New York               trades  23 | win  30% | net 2.23R
+    Outside the main sessions trades  31 | win  26% | net -1.62R
+
+  Grade
+    A+                     trades  18 | win  28% | net 2.21R
+    A                      trades  97 | win  23% | net -3.32R
+
+  Type
+    continuation           trades  68 | win  22% | net -8.84R
+    reversal               trades  47 | win  26% | net 7.73R
+
+  Level swept
+    15m swing high         trades   5 | win   0% | net -5.25R
+    15m swing low          trades   1 | win   0% | net -1.04R
+    1h swing high          trades   4 | win  50% | net 3.31R
+    1h swing low           trades   5 | win  40% | net 3.66R
+    4h swing high          trades   1 | win   0% | net -1.01R
+    4h swing low           trades   5 | win  40% | net 6.31R
+    Asian high             trades   2 | win   0% | net -2.04R
+    Asian low              trades   4 | win  25% | net 0.63R
+    London high            trades   2 | win   0% | net -2.09R
+    London low             trades   1 | win   0% | net -1.02R
+    equal highs            trades  32 | win  19% | net -7.75R
+    equal lows             trades  30 | win  23% | net -0.56R
+    previous day high      trades  12 | win  17% | net -4.69R
+    previous day low       trades   8 | win  50% | net 10.04R
+    previous week high     trades   2 | win   0% | net -2.09R
+    previous week low      trades   1 | win 100% | net 2.48R
+
+  How it ended
+    stop (fill candle)     trades  11 | win   0% | net -11.39R
+    stop                   trades  77 | win   0% | net -79.64R
+    target                 trades  24 | win 100% | net 85.18R
+    weekend close          trades   3 | win 100% | net 4.74R
+
+  Month
+    2024-01                trades   1 | win   0% | net -1.05R
+    2024-02                trades   7 | win  57% | net 8.90R
+    2024-03                trades  11 | win  18% | net -3.52R
+    2024-04                trades  15 | win  20% | net -4.21R
+    2024-05                trades   8 | win   0% | net -8.31R
+    2024-06                trades   9 | win  33% | net 4.36R
+    2024-07                trades  11 | win   9% | net -6.34R
+    2024-08                trades  10 | win  20% | net -3.41R
+    2024-09                trades   6 | win  33% | net 4.18R
+    2024-10                trades  15 | win  33% | net 8.22R
+    2024-11                trades   7 | win  29% | net 4.83R
+    2024-12                trades  15 | win  20% | net -4.77R
+
+Trades written to research/logs/XAUUSD_M5_2024-corrected.csv
+
+Execution costs (signals unchanged)
+  0x    trades 117 | net 11.26R | expectancy 0.096R | profit factor 1.13
+  1x    trades 115 | net -1.12R | expectancy -0.010R | profit factor 0.99
+  1.5x  trades 113 | net -6.56R | expectancy -0.058R | profit factor 0.93
+  2x    trades 110 | net -29.02R | expectancy -0.264R | profit factor 0.69
