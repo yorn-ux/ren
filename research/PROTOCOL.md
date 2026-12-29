@@ -43,3 +43,15 @@ If a stage fails, the recommendation is to stop using the strategy for trading. 
 ## Frozen baselines
 - Original: commit `6aaff2b` (also reproducible with `--original-fills`).
 - Corrected: commit `5981a22`. Rules unchanged; only order handling differs.
+
+## Stage A result, 29 December 2026: REJECTED
+| Criterion | Required | Unfiltered | Weekly filter | Met |
+|---|---|---|---|---|
+| Trades | at least 60 | 193 | 107 | yes |
+| Expectancy | above 0 and above unfiltered | -0.082R | -0.020R | no (better, but below 0) |
+| Profit factor | at least 1.2 | 0.90 | 0.97 | no |
+| Expectancy at 1.5x costs | above 0 | -0.139R | -0.068R | no |
+
+The hypothesis is rejected. No other length, timeframe or average will be tried, and no forward test starts.
+Gold 2022 to 2023 is now observed data too. Across 2022 to 2026 the unfiltered rules made 561 Gold trades for
+about -22R. **Recommendation: do not trade playbook v5.** Outputs are in `stage-a-results/`.

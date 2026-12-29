@@ -1,0 +1,91 @@
+Gold 2022-2023, weekly-ema-filtered. Run once by the user on 29 December 2026.
+
+XAU/USD: 140471 candles | data 2c31adff865f
+rules 2970820d7a6e | order handling: corrected
+EXPERIMENT: weekly 20 EMA regime filter | daily data 31eea36e733e
+This can take a few minutes.
+
+XAU/USD
+trades 107 | win 24.3% | net -2.19R | profit factor 0.97 | max drawdown 9.07R
+expectancy per trade -0.020R
+95% interval, single trades   -0.371R to +0.373R
+95% interval, blocks of trades -0.191R to +0.173R
+share of block resamples at or below zero: 53%
+The interval includes zero: no edge is demonstrated.
+
+Orders that never filled: 31 expired, 16 target reached first, 0 stop reached first, 0 blocked by a limit. Still open at the end of the data: 0.
+
+  Direction
+    BUY                    trades  54 | win  26% | net 0.95R
+    SELL                   trades  53 | win  23% | net -3.14R
+
+  Session
+    London                 trades  57 | win  23% | net -8.98R
+    New York               trades  23 | win  17% | net -2.78R
+    Outside the main sessions trades  27 | win  33% | net 9.56R
+
+  Grade
+    A+                     trades  12 | win  25% | net 0.24R
+    A                      trades  95 | win  24% | net -2.43R
+
+  Type
+    continuation           trades  84 | win  23% | net -3.63R
+    reversal               trades  23 | win  30% | net 1.44R
+
+  Level swept
+    15m swing high         trades   4 | win  25% | net -0.80R
+    15m swing low          trades   3 | win  33% | net 1.27R
+    1h swing high          trades   7 | win  43% | net 5.15R
+    1h swing low           trades   2 | win   0% | net -2.09R
+    4h swing high          trades   3 | win 100% | net 16.20R
+    4h swing low           trades   5 | win   0% | net -5.20R
+    Asian high             trades   4 | win  25% | net 0.34R
+    Asian low              trades   7 | win  14% | net -4.19R
+    London low             trades   5 | win  20% | net 1.05R
+    New York high          trades   2 | win   0% | net -2.09R
+    New York low           trades   3 | win   0% | net -3.15R
+    equal highs            trades  25 | win  16% | net -13.69R
+    equal lows             trades  24 | win  46% | net 18.38R
+    previous day high      trades   3 | win   0% | net -3.11R
+    previous day low       trades   4 | win   0% | net -4.09R
+    previous week high     trades   5 | win   0% | net -5.16R
+    previous week low      trades   1 | win   0% | net -1.04R
+
+  How it ended
+    stop (fill candle)     trades  10 | win   0% | net -10.45R
+    stop                   trades  70 | win   0% | net -72.55R
+    target                 trades  23 | win 100% | net 77.54R
+    weekend close          trades   4 | win  75% | net 3.26R
+
+  Month
+    2022-02                trades   3 | win  33% | net 0.33R
+    2022-03                trades   8 | win  25% | net -0.82R
+    2022-04                trades   2 | win  50% | net 1.21R
+    2022-05                trades   5 | win  40% | net 2.71R
+    2022-06                trades   6 | win  17% | net 2.20R
+    2022-07                trades  12 | win  17% | net -3.42R
+    2022-08                trades   3 | win   0% | net -3.11R
+    2022-09                trades   6 | win  50% | net 3.88R
+    2022-10                trades   7 | win  29% | net 2.05R
+    2022-11                trades   4 | win   0% | net -4.15R
+    2022-12                trades   5 | win  40% | net 4.30R
+    2023-01                trades   5 | win  20% | net -1.72R
+    2023-02                trades   5 | win  20% | net -1.81R
+    2023-03                trades   6 | win  17% | net -3.01R
+    2023-04                trades   2 | win  50% | net 1.38R
+    2023-05                trades   6 | win  33% | net 3.80R
+    2023-06                trades   2 | win   0% | net -2.07R
+    2023-07                trades   2 | win  50% | net 1.55R
+    2023-08                trades   6 | win  17% | net -3.07R
+    2023-09                trades   2 | win  50% | net 3.45R
+    2023-10                trades   2 | win   0% | net -2.05R
+    2023-11                trades   1 | win   0% | net -1.05R
+    2023-12                trades   7 | win  14% | net -2.76R
+
+Trades written to research/logs/stage-a-filtered.csv
+
+Execution costs (signals unchanged)
+  0x    trades 108 | net 18.51R | expectancy 0.171R | profit factor 1.24
+  1x    trades 107 | net -2.19R | expectancy -0.020R | profit factor 0.97
+  1.5x  trades 107 | net -7.30R | expectancy -0.068R | profit factor 0.92
+  2x    trades 105 | net -24.58R | expectancy -0.234R | profit factor 0.73
