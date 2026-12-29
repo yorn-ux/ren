@@ -7,6 +7,7 @@ const { getCandles, calcATR } = require('./indicators');
 const { resolveSmc } = require('./smcConfig');
 const { resolve: resolveCosts, costsFor } = require('./strategyConfig');
 const { blockedByClock, findSwings, findOB } = require('./strategies');
+const { tradingCandles } = require('./marketHours');
 
 const SEC = { d1: 86400, h4: 14400, h1: 3600, m15: 900, m5: 300 };
 const NEED = { d1: 20, h4: 30, h1: 60, m15: 80, m5: 100 };
@@ -354,7 +355,9 @@ function analyze(input, name = 'Market', now = new Date(), opts = {}) {
 }
 
 async function evaluateStrategies(symbol, name = symbol, opts = {}) {
-  const [d1, h4, h1, m15, m5] = await Promise.all([['1d', 200], ['4h', 200], ['1h', 300], ['15m', 300], ['5m', 500]].map(([tf, n]) => getCandles(symbol, tf, n)));
+  // Enough 5m history to still have a full chart on Monday after the weekend is removed.
+  const [d1, h4, h1, m15, m5] = await Promise.all([['1d', 200], ['4h', 260], ['1h', 400], ['15m', 500], ['5m', 1500]]
+    .map(async ([tf, n]) => { const c = await getCandles(symbol, tf, n); return tf === '1d' || tf === '4h' ? c : tradingCandles(symbol, c); }));
   return analyze({ d1, h4, h1, m15, m5 }, name, new Date(), { symbol, ...opts });
 }
 

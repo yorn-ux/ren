@@ -3,6 +3,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ren-smc-')), 't.db');
 delete process.env.DATABASE_URL;
 process.env.CALENDAR_URL = 'http://calendar.test/x';
+process.env.REN_SMC_CONFIG = '{"suspended":[]}';      // the limit checks use both markets
 
 const { analyze, entryZone, zoneUse, dealingRange } = require('../smc');
 
@@ -178,6 +179,13 @@ ok(!positionSize({ ...spec, riskPct: 1 }).ok, '17 above the maximum risk refused
   ok(!blockedApproval.success && /CPI is too close/.test(blockedApproval.message), '9 approval refused during the news window', blockedApproval.message);
 
   require.cache[calPath] = realCalendar;
+
+  // suspended market: nothing suggested or approved
+  const { CONFIG } = require('../smcConfig');
+  CONFIG.suspended.push('US100');
+  const off = await approve(20, 'US100');
+  ok(!off.success && /suspended/.test(off.message), 'a suspended market cannot be approved', off.message);
+  CONFIG.suspended.pop();
 
   // 18 duplicate signals
   const stub = (file, value) => { const p = require.resolve(file); require.cache[p] = { id: p, filename: p, loaded: true, exports: value }; };

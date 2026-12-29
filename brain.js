@@ -33,6 +33,11 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     return { hasSetup: false, marketClosed: true, message, text: message };
   }
 
+  if (CONFIG.suspended.includes(symbol)) {
+    const message = `${name} is suspended: its backtest lost and its rules are being researched. I will not suggest trades on it.`;
+    return { hasSetup: false, suspended: true, message, text: message };
+  }
+
   // The index has holidays and early closes that the clock rule does not know, so old candles mean closed.
   if (symbol === 'US100') {
     const latest = (await getCandles(symbol, '15m', 300)).at(-1);
@@ -154,7 +159,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     `Score: ${s.score ? `${s.score}/100 (${s.grade})` : s.grade}`,
     `Risk: ${riskPct}% of your account. Ask me for the lot size with your balance and your broker's contract numbers.`,
     `Invalid if a 15M candle closes beyond ${price(s.invalidAt)}.`,
-    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles. Spread is assumed, not live: check it before entering. These rules are not backtested, so use demo.`,
+    `Feed: ${symbol === 'US100' ? 'Deriv US Tech 100' : 'Twelve Data'} candles. Spread is assumed, not live: check it before entering. Backtests of 2024 to 2026 show no demonstrated edge: demo only.`,
     `FINAL DECISION: ${s.direction}, awaiting your approval.`,
   ].join('\n');
 

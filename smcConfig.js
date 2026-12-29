@@ -4,6 +4,8 @@
 const { merge } = require('./strategyConfig');
 
 const DEFAULTS = {
+  // No suggestions or approvals for these (research/PROTOCOL.md). The backtester still runs them.
+  suspended: ['US100'],
   // ---- risk and daily limits (playbook sections 3 and 10) ----
   risk: {
     defaultRiskPct: 0.25,

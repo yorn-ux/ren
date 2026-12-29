@@ -18,6 +18,11 @@ async function newsReason() {
 }
 
 async function approveTrade(uid, id) {
+  const wanted = await db.get("SELECT symbol, created_at, context FROM trades WHERE id = ? AND user_id = ? AND status = 'pending_approval'", id, uid);
+  if (wanted && CONFIG.suspended.includes(wanted.symbol)) return { success: false, message: `${wanted.symbol} is suspended while its rules are being researched.` };
+  if (wanted && String(wanted.context || '').includes('"strategy":"playbook-v5"') && Date.now() - Date.parse(`${String(wanted.created_at).replace(' ', 'T').replace(/Z$/, '')}Z`) > 2 * 3600000) {
+    return { success: false, message: 'This setup is more than 2 hours old. The order it describes has expired.' };
+  }
   const news = await newsReason();
   if (news) return { success: false, message: news };
   return db.transaction(async tx => {

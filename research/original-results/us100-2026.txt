@@ -1,0 +1,56 @@
+Nasdaq 2026. Pasted terminal output, original order handling, code 6aaff2b or c8fe144. Observed research data. The last line was cut off in the paste.
+
+~/ren $ node backtest/smc.js data/US100_M5.csv US100
+US100: 41964 candles
+This can take a few minutes.
+
+US100      trades   43 | win 16.3% | net -15.36R | average -0.36R | profit factor 0.58 | max drawdown 15.36R
+
+  Direction
+    BUY                    trades  25 | win  12% | net -13.41R
+    SELL                   trades  18 | win  22% | net -1.95R
+
+  Session
+    New York               trades  43 | win  16% | net -15.36R
+
+  Grade
+    A+                     trades  13 | win  15% | net -3.70R
+    A                      trades  30 | win  17% | net -11.65R
+
+  Type
+    continuation           trades  31 | win  13% | net -15.23R
+    reversal               trades  12 | win  25% | net -0.12R
+
+  Level swept
+    15m swing high         trades   1 | win   0% | net -1.01R
+    1h swing high          trades   1 | win   0% | net -1.02R
+    1h swing low           trades   1 | win 100% | net 2.09R
+    4h swing low           trades   1 | win   0% | net -1.01R
+    Asian high             trades   1 | win   0% | net -1.01R
+    London high            trades   2 | win  50% | net 2.01R
+    London low             trades   4 | win   0% | net -4.05R
+    New York high          trades   1 | win   0% | net -1.03R
+    equal highs            trades   6 | win  17% | net -2.87R
+    equal lows             trades  11 | win   0% | net -11.13R
+    previous day high      trades   6 | win  33% | net 2.97R
+    previous day low       trades   4 | win  25% | net 0.26R
+    previous week low      trades   4 | win  25% | net 0.44R
+
+  How it ended
+    stop (fill candle)     trades   5 | win   0% | net -5.08R
+    stop                   trades  31 | win   0% | net -31.45R
+    target                 trades   7 | win 100% | net 21.17R
+
+  Month
+    2026-03                trades   7 | win   0% | net -7.10R
+    2026-04                trades   3 | win  33% | net 0.17R
+    2026-05                trades   4 | win  25% | net 0.46R
+    2026-06                trades   2 | win   0% | net -2.03R
+    2026-07                trades   4 | win  50% | net 5.02R
+    2026-08                trades   5 | win  40% | net 2.32R
+    2026-09                trades   6 | win  17% | net -2.05R
+    2026-10                trades   4 | win   0% | net -4.06R
+    2026-11                trades   5 | win   0% | net -5.04R
+    2026-12                trades   3 | win   0% | net -3.04R
+
+  Spread and slippage cost about 1.9R in total (assumed v

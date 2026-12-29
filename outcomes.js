@@ -2,10 +2,13 @@ const db = require('./db');
 const { getCandles, getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 const { costsFor, resolve } = require('./strategyConfig');
+const { tradingCandles } = require('./marketHours');
 
 // --- Thresholds — must match strategies.js -------------------------------
 const MAX_ENTRY_DISTANCE_PCT = 3.0;   // entry >3% from current price = too far
 const MISSED_MOVE_PCT = 40;           // price >40% of the way to target = too late
+const ORDER_SECONDS = 2 * 3600;       // a playbook v5 order not filled 2 hours after the signal is cancelled
+const at = v => Date.parse(String(v || '').replace(' ', 'T') + (String(v || '').endsWith('Z') ? '' : 'Z'));
 
 // Evaluate OHLC candles opened after the position became active. A candle that began before
 // approval is excluded because its high/low may have occurred before the position existed.
@@ -25,16 +28,29 @@ function candleOutcome(trade, candles, prefix = '', spread = 0) {
   const buy = trade.direction === 'BUY', entry = Number(trade.entry), stop = Number(trade.stop_loss), target = Number(trade.take_profit);
   const needsFill = !prefix && Number.isFinite(entry) && entry > 0;
   let filled = !needsFill;
+  // Playbook v5 orders have a life: from the signal, not from the approval.
+  const signal = needsFill && String(trade.context || '').includes('"strategy":"playbook-v5"') ? at(trade.created_at) : NaN;
+  const deadline = Number.isFinite(signal) ? (signal + ORDER_SECONDS * 1000) / 1000 : Infinity;
   const done = (sl, candle) => {
     const outcome = prefix ? `${prefix}${sl ? 'sl' : 'tp'}` : `hit_${sl ? 'sl' : 'tp'}`;
     return { outcome, candle, hitPrice: sl ? stop : target };
   };
   for (const candle of candles) {
-    if (!Number.isFinite(candle.time) || candle.time * 1000 < created) continue;
+    if (!Number.isFinite(candle.time)) continue;
+    if (candle.time * 1000 < created) {
+      // Between signal and approval: if price already reached the target or stop, there is no trade left.
+      if (Number.isFinite(signal) && candle.time * 1000 >= signal && (buy ? candle.high >= target || candle.low <= stop : candle.low + spread <= target || candle.high + spread >= stop))
+        return { outcome: 'expired', candle, hitPrice: target, notFilled: true };
+      continue;
+    }
+    if (!filled && candle.time >= deadline) return { outcome: 'expired', candle, hitPrice: entry, notFilled: true };
     const sl = buy ? candle.low <= stop : candle.high + spread >= stop;
     const tp = buy ? candle.high >= target : candle.low + spread <= target;
     if (!filled) {
       const touched = buy ? candle.low + spread <= entry && candle.high >= entry : candle.high >= entry && candle.low + spread <= entry;
+      // Entry and target in one candle that did not open at the entry: the order is unknown, so no trade.
+      const atOpen = buy ? candle.open + spread <= entry : candle.open >= entry;
+      if (touched && tp && !atOpen && Number.isFinite(signal)) return { outcome: 'expired', candle, hitPrice: target, notFilled: true };
       if (!touched) {
         if (tp && !sl) return { outcome: 'expired', candle, hitPrice: target, notFilled: true };   // target came first: never entered
         if (sl && !tp) return { outcome: 'expired', candle, hitPrice: stop, notFilled: true };
@@ -58,7 +74,7 @@ async function checkOpenTrades() {
   for (const trade of openTrades) {
     if (!isMarketOpenFor(trade.symbol)) continue;
     try {
-      const candles = await getCandles(trade.symbol, '15m', 600);
+      const candles = tradingCandles(trade.symbol, await getCandles(trade.symbol, '5m', 2000));
       const hit = candleOutcome(trade, candles, '', costsFor(resolve(), trade.symbol).spread);
       if (!hit) continue;
       const changed = await db.run("UPDATE trades SET status = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('approved', 'open')", hit.outcome, trade.id);

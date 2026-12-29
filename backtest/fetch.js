@@ -44,7 +44,7 @@ async function fromDeriv() {
   if (isDerivSupported(symbol)) return fromDeriv();
   const rows = new Map(); let end = `${to} 23:59:59`;
   for (let page = 0; page < 200; page++) {
-    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval.replace('m', 'min')}&outputsize=5000&timezone=UTC&order=DESC&start_date=${encodeURIComponent(from + ' 00:00:00')}&end_date=${encodeURIComponent(end)}&apikey=${key}`;
+    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval === '1d' ? '1day' : interval.replace('m', 'min')}&outputsize=5000&timezone=UTC&order=DESC&start_date=${encodeURIComponent(from + ' 00:00:00')}&end_date=${encodeURIComponent(end)}&apikey=${key}`;
     const res = await fetch(url); const j = await res.json();
     if (j.status === 'error') { if (/limit|credits|minute/i.test(j.message || '')) { console.log('rate limit, waiting 65s'); await sleep(65000); page--; continue; } throw new Error(j.message); }
     const vals = j.values || []; if (!vals.length) break;
@@ -56,6 +56,6 @@ async function fromDeriv() {
   }
   const sorted = [...rows.values()].sort((a, b) => (a.datetime < b.datetime ? -1 : 1));
   fs.mkdirSync(require('path').dirname(file), { recursive: true });
-  fs.writeFileSync(file, 'time,open,high,low,close\n' + sorted.map(v => `${v.datetime.replace(' ', 'T')}Z,${v.open},${v.high},${v.low},${v.close}`).join('\n'));
+  fs.writeFileSync(file, 'time,open,high,low,close\n' + sorted.map(v => `${v.datetime.length === 10 ? `${v.datetime}T00:00:00` : v.datetime.replace(' ', 'T')}Z,${v.open},${v.high},${v.low},${v.close}`).join('\n'));
   console.log(`wrote ${sorted.length} candles to ${file}. Twelve Data quotes are not identical to your broker's: results are indicative only.`);
 })().catch(e => { console.error('fetch failed:', e.message); process.exit(1); });

@@ -46,4 +46,10 @@ function isMarketOpenFor(symbol) {
   return isForexMarketOpen(); // forex/gold: subject to weekend closure
 }
 
-module.exports = { isMarketOpenFor, isForexMarketOpen, isUsStockMarketOpen, isIndexMarketOpen };
+// Twelve Data sends filler candles during the weekend closure. The backtest drops them, so live must too.
+function tradingCandles(symbol, candles) {
+  if (isBinanceSupported(symbol) || String(symbol).toUpperCase() === 'US100') return candles;
+  return candles.filter(c => isForexMarketOpen(new Date((c.time ?? c.t) * 1000)));
+}
+
+module.exports = { tradingCandles, isMarketOpenFor, isForexMarketOpen, isUsStockMarketOpen, isIndexMarketOpen };

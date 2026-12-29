@@ -1,0 +1,65 @@
+Gold 2024. Pasted terminal output, original order handling, code 6aaff2b or c8fe144. Observed research data.
+
+~/ren $ node backtest/smc.js data/XAUUSD_M5_2024.csv XAU/USD
+XAU/USD: 70811 candles
+This can take a few minutes.
+
+XAU/USD    trades  116 | win 22.4% | net -4.83R | average -0.04R | profit factor 0.95 | max drawdown 24.55R
+
+  Direction
+    BUY                    trades  56 | win  29% | net 16.80R
+    SELL                   trades  60 | win  17% | net -21.64R
+
+  Session
+    London                 trades  61 | win  20% | net -1.74R
+    New York               trades  23 | win  26% | net -0.45R
+    Outside the main sessions trades  32 | win  25% | net -2.65R
+
+  Grade
+    A+                     trades  19 | win  21% | net -1.50R
+    A                      trades  97 | win  23% | net -3.34R
+
+  Type
+    continuation           trades  69 | win  20% | net -12.56R
+    reversal               trades  47 | win  26% | net 7.73R
+
+  Level swept
+    15m swing high         trades   5 | win   0% | net -5.25R
+    15m swing low          trades   1 | win   0% | net -1.04R
+    1h swing high          trades   4 | win  50% | net 3.31R
+    1h swing low           trades   5 | win  40% | net 3.66R
+    4h swing high          trades   1 | win   0% | net -1.01R
+    4h swing low           trades   5 | win  40% | net 6.31R
+    Asian high             trades   2 | win   0% | net -2.04R
+    Asian low              trades   4 | win  25% | net 0.63R
+    London high            trades   2 | win   0% | net -2.09R
+    London low             trades   1 | win   0% | net -1.02R
+    New York high          trades   1 | win   0% | net -1.04R
+    equal highs            trades  31 | win  19% | net -6.73R
+    equal lows             trades  31 | win  23% | net -1.59R
+    previous day high      trades  12 | win  17% | net -4.69R
+    previous day low       trades   8 | win  38% | net 7.38R
+    previous week high     trades   2 | win   0% | net -2.09R
+    previous week low      trades   1 | win 100% | net 2.48R
+
+  How it ended
+    stop (fill candle)     trades  13 | win   0% | net -13.46R
+    stop                   trades  77 | win   0% | net -79.65R
+    target                 trades  24 | win 100% | net 85.18R
+    weekend close          trades   2 | win 100% | net 3.10R
+
+  Month
+    2024-01                trades   1 | win   0% | net -1.05R
+    2024-02                trades   7 | win  43% | net 6.23R
+    2024-03                trades  11 | win  18% | net -3.52R
+    2024-04                trades  14 | win  21% | net -3.19R
+    2024-05                trades   8 | win   0% | net -8.31R
+    2024-06                trades   9 | win  33% | net 4.36R
+    2024-07                trades  12 | win   8% | net -7.37R
+    2024-08                trades  10 | win  20% | net -3.41R
+    2024-09                trades   6 | win  33% | net 4.18R
+    2024-10                trades  16 | win  31% | net 7.18R
+    2024-11                trades   7 | win  29% | net 4.83R
+    2024-12                trades  15 | win  20% | net -4.77R
+
+  Spread and slippage cost about 15.5R in total (assumed values).

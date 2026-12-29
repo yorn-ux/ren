@@ -4,13 +4,14 @@ A personal assistant with memory, and a market research agent for Gold (XAU/USD)
 Ren follows the Smart Money Concepts playbook in `knowledge/master-playbook.md`, coded in `smc.js` as playbook v5:
 daily, 4h and 1h for structure and liquidity, a 15m liquidity sweep, then a 5m change of character with displacement
 and the fair value gap or order block it leaves. Setups are scored out of 100; only A (80+) and A+ (90+) are suggested.
-It suggests only; it places no trades. **The rules have not been shown to be profitable. Use a demo account.**
+It suggests only; it places no trades. **Backtests show no demonstrated edge. Use a demo account.** Nasdaq is suspended. See `research/AUDIT.md`
+and `research/PROTOCOL.md`.
 
 ## Trading rules and limits
 
 Defaults are in `smcConfig.js` and are enforced on the server:
 
-- Gold and US100 only. At most 2 approved trades per market per day and 4 in total.
+- Gold only for now (US100 is suspended). At most 2 approved trades per market per day and 4 in total.
 - Risk 0.25% per trade (0.5% maximum). Stops for the day at 0.75% lost or 2 losses in a row, for the week at 2%.
 - At least 1:2 to real opposing liquidity. No new setups 15 minutes either side of high-impact USD news (30 for FOMC).
 
@@ -34,6 +35,8 @@ node backtest/smc.js data/XAUUSD_M5.csv XAU/USD data/US100_M5.csv US100
 
 Use `--from` and `--to` to keep some months aside: tune on one period, check on another. The backtest does not include
 the news filter, changing spreads or approval delay.
+`--trades out.csv` writes every trade, `--sensitivity` reruns with costs at 0x to 2x, and `--original-fills`
+reproduces the results from before the execution audit.
 
 ## Run it
 
