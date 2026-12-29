@@ -28,6 +28,13 @@ function rawRows(files) {
   return rows.sort((a, b) => a.t - b.t);
 }
 
+// Weekend closure, written again here: Friday 17:00 to Sunday 17:00 New York time. Some providers fill it with rows.
+const NY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', hourCycle: 'h23' });
+function marketClosed(t) {
+  const p = Object.fromEntries(NY.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value]));
+  return p.weekday === 'Sat' || (p.weekday === 'Sun' && +p.hour < 17) || (p.weekday === 'Fri' && +p.hour >= 17);
+}
+
 function verify(trade, byDay, days) {
   const fails = [], flags = [];
   const i = days.indexOf(trade.date), prevDay = days[i - 1];
@@ -153,8 +160,12 @@ function main(files) {
     say(`  R unit ${t.stopDistance.toFixed(2)} | move ${f(move)} | net ${f(move)} / ${t.stopDistance.toFixed(2)} = ${f(t.netR, 3)}R | gross ${f(t.grossR, 3)}R | cost ${t.costR.toFixed(3)}R`);
   }
 
-  const rows = rawRows(files), byDay = new Map();
-  for (const c of rows) { const d = dayKey(c.t); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(c); }
+  const all = rawRows(files), byDay = new Map(), filler = new Map();
+  for (const c of all) {
+    const d = dayKey(c.t), map = marketClosed(c.t) ? filler : byDay;
+    if (!map.has(d)) map.set(d, []);
+    map.get(d).push(c);
+  }
   const days = [...byDay.keys()].sort().filter(d => ![0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
   const checked = new Map(one.map(t => [t, verify(t, byDay, days)]));
   const best = [...one].sort((a, b) => b.netR - a.netR);
@@ -176,18 +187,31 @@ function main(files) {
     say(`  ${y}: ${w.length} winners, ${sum(w.map(t => t.netR)).toFixed(2)}R, largest ${w.length ? Math.max(...w.map(t => t.netR)).toFixed(2) : 0}R, median stop ${stops[stops.length >> 1].toFixed(2)}`);
   }
 
-  // Gold closes late Friday and reopens late Sunday, about 21:00-23:00 UTC. Other hours would mean the file is not in UTC.
-  say('\nTIMEZONE CHECK (raw rows): hour of the last Friday candle and first Sunday candle');
-  const tally = (weekday, pick) => {
-    const hours = {};
-    for (const list of byDay.values()) {
-      if (new Date(list[0].t * 1000).getUTCDay() !== weekday) continue;
-      const h = new Date(pick(list).t * 1000).getUTCHours(); hours[h] = (hours[h] || 0) + 1;
+  // Gold pauses for an hour every weekday at 17:00 New York, which is 21:00 UTC in summer and 22:00 in winter.
+  // A file in another timezone would show the pause at other hours.
+  const pauses = {};
+  for (const list of byDay.values()) {
+    for (let k = 1; k < list.length; k++) {
+      const gap = list[k].t - list[k - 1].t;
+      if (gap < 55 * 60 || gap > 2 * 3600) continue;
+      const h = new Date((list[k - 1].t + 300) * 1000).getUTCHours(); pauses[h] = (pauses[h] || 0) + 1;
     }
-    return Object.entries(hours).sort((a, b) => b[1] - a[1]).map(([h, n]) => `${h}:00 x${n}`).join(', ') || 'none in file';
-  };
-  say(`  Friday last : ${tally(5, l => l.at(-1))}`);
-  say(`  Sunday first: ${tally(0, l => l[0])}`);
+  }
+  say('\nTIMEZONE CHECK: UTC hour at which the daily one-hour pause starts (expected 21 and 22)');
+  say(`  ${Object.entries(pauses).sort((a, b) => b[1] - a[1]).map(([h, n]) => `${h}:00 x${n}`).join(', ') || 'no pause found'}`);
+
+  say(`\nWEEKEND FILLER ROWS (market closed, not used by the strategy): ${[...filler.values()].reduce((n, l) => n + l.length, 0)}`);
+  say('Trade days where counting them would have changed PDH or PDL:');
+  let changed = 0;
+  for (const t of one) {
+    const prevDay = days[days.indexOf(t.date) - 1], extra = filler.get(prevDay) || [];
+    const high = Math.max(t.pdh, ...extra.map(c => c.high)), low = Math.min(t.pdl, ...extra.map(c => c.low));
+    if (high - t.pdh < 0.006 && t.pdl - low < 0.006) continue;
+    changed++;
+    const odd = extra.filter(c => c.high > t.pdh || c.low < t.pdl);
+    say(`  ${t.date} (previous day ${prevDay}): PDH ${t.pdh.toFixed(2)} -> ${high.toFixed(2)}, PDL ${t.pdl.toFixed(2)} -> ${low.toFixed(2)}; ${odd.length} filler rows outside the range, ${iso(odd[0].t)} to ${iso(odd.at(-1).t)}`);
+  }
+  if (!changed) say('  none');
 
   const bad = [...checked].filter(([, v]) => v.fails.length);
   say(`\nRAW DATA CHECKS ON ALL ${one.length} TRADES: ${bad.length} with a failed check.`);
