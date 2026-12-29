@@ -22,6 +22,7 @@ const { RULES, stopReason, symbolReason } = require('../guards');
 const { resolve, costsFor } = require('../strategyConfig');
 const { CONFIG } = require('../smcConfig');
 const { summarize, describe } = require('../research/stats');
+const { weeklyRegime } = require('../research/weeklyEma');
 
 const SIZES = { m15: 900, h1: 3600, h4: 14400, d1: 86400 };
 const KEEP = { m5: 600, m15: 300, h1: 300, h4: 200, d1: 200 };
@@ -29,7 +30,7 @@ const ORDER_SECONDS = 2 * 3600;
 const NAIROBI = t => Math.floor((t + 3 * 3600) / 86400);
 const WEEK = t => Math.floor((NAIROBI(t) + 3) / 7);
 
-function simulate(markets, { from = 0, to = Infinity, analyzer = analyze, maxHoldBars = 576, costMultiplier = 1, originalFills = false } = {}) {
+function simulate(markets, { from = 0, to = Infinity, analyzer = analyze, maxHoldBars = 576, costMultiplier = 1, originalFills = false, regime = null } = {}) {
   const all = markets.map(m => {
     const base = costsFor(resolve(), m.symbol);
     const cost = { spread: base.spread * costMultiplier, slippage: base.slippage * costMultiplier, commission: base.commission * costMultiplier };
@@ -103,7 +104,7 @@ function simulate(markets, { from = 0, to = Infinity, analyzer = analyze, maxHol
     if (closeT % 900 || m.pos || m.pending || closeT < from || closeT > to || limits(closeT, m.symbol)) continue;
     if (!originalFills && (suggested[NAIROBI(closeT)] || 0) >= RULES.maxSuggestionsPerDay) continue;
     const forming = { t: closeT, open: bar.close, high: bar.close, low: bar.close, close: bar.close };
-    const r = analyzer({ ...m.tf, m5: [...m.candles.slice(Math.max(0, i - KEEP.m5 + 1), i + 1), forming] }, m.symbol, new Date(closeT * 1000), { symbol: m.symbol });
+    const r = analyzer({ ...m.tf, m5: [...m.candles.slice(Math.max(0, i - KEEP.m5 + 1), i + 1), forming] }, m.symbol, new Date(closeT * 1000), { symbol: m.symbol, allow: regime ? regime(closeT) : undefined });
     if (!r.hasSetup || m.seen.has(r.opportunityId)) continue;
     m.seen.add(r.opportunityId);
     suggested[NAIROBI(closeT)] = (suggested[NAIROBI(closeT)] || 0) + 1;
@@ -144,13 +145,14 @@ const ordered = trades => [...trades].sort((a, b) => a.closedT - b.closedT).map(
 
 function main(argv, extra = {}) {
   const opts = {}, pairs = [];
-  let tradesFile = null, sensitivity = false;
+  let tradesFile = null, sensitivity = false, dailyFile = null;
   for (let k = 0; k < argv.length; k++) {
     if (argv[k] === '--from') opts.from = Date.parse(`${argv[++k]}T00:00:00Z`) / 1000;
     else if (argv[k] === '--to') opts.to = Date.parse(`${argv[++k]}T23:59:59Z`) / 1000;
     else if (argv[k] === '--trades') tradesFile = argv[++k];
     else if (argv[k] === '--sensitivity') sensitivity = true;
     else if (argv[k] === '--original-fills') opts.originalFills = true;
+    else if (argv[k] === '--weekly-ema') dailyFile = argv[++k];
     else pairs.push({ file: argv[k], symbol: argv[++k] });
   }
   if (!pairs.length || pairs.some(p => !p.symbol)) { console.error('Usage: node backtest/smc.js data/XAUUSD_M5.csv XAU/USD [data/US100_M5.csv US100] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--trades out.csv] [--sensitivity] [--original-fills]'); process.exit(2); }
@@ -162,6 +164,14 @@ function main(argv, extra = {}) {
     console.log(`${m.symbol}: ${m.candles.length} candles | data ${hash(fs.readFileSync(m.file))}`);
   }
   console.log(`rules ${hash(JSON.stringify(CONFIG))} | order handling: ${opts.originalFills ? 'ORIGINAL (29 Dec 2026)' : 'corrected'}`);
+  if (dailyFile) {
+    if (markets.some(m => m.symbol !== 'XAU/USD')) { console.error('The weekly EMA experiment is for Gold (XAU/USD) only.'); process.exit(2); }
+    if (!fs.existsSync(dailyFile)) { console.error(`${dailyFile} does not exist. Fetch it with: node backtest/fetch.js XAU/USD 2019-01-01 TO ${dailyFile} 1d`); process.exit(2); }
+    opts.regime = weeklyRegime(loadCsv(dailyFile).candles);
+    const first = markets[0].candles[0].t;
+    if (!opts.regime(first).length || !opts.regime(markets[0].candles.at(-1).t).length) { console.error('The daily file does not cover 20 weeks before the test period and the whole period.'); process.exit(2); }
+    console.log(`EXPERIMENT: weekly 20 EMA regime filter | daily data ${hash(fs.readFileSync(dailyFile))}`);
+  }
   console.log('This can take a few minutes.\n');
   Object.assign(opts, extra);
   const trades = simulate(markets, opts);

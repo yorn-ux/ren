@@ -346,7 +346,9 @@ function analyze(input, name = 'Market', now = new Date(), opts = {}) {
     };
   };
 
-  const results = ['BUY', 'SELL'].map(attempt);
+  // opts.allow limits the directions looked at (the weekly regime experiment).
+  const results = ['BUY', 'SELL'].filter(d => !opts.allow || opts.allow.includes(d)).map(attempt);
+  if (!results.length) return none('No direction is allowed by the weekly regime.', 'regime');
   const found = results.filter(r => r.hasSetup).sort((a, b) => b.score - a.score);
   if (found.length) return found[0];
   const best = results.sort((a, b) => b.depth - a.depth || Number(b.local.bias) - Number(a.local.bias))[0];
