@@ -623,14 +623,14 @@
       <div class="top"><div><h1>Settings</h1><div class="sub">Ren stays in suggest-only mode. These controls shape how it works.</div></div></div>
       <div class="g2">
         <div class="stack">
-          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trading</h2><p>Alerts, risk and the limits Ren keeps.</p></div></header><div id="s-trading"></div></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trading</h2><p>Alerts and risk.</p></div></header><div id="s-trading"></div></section>
           <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg></span><div><h2>Notifications</h2><p>What reaches this device.</p></div></header><div id="notif"></div><div id="install"></div></section>
         </div>
         <div class="stack">
           <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><div><h2>Assistant</h2><p>How Ren talks to you.</p></div></header><div id="s-assistant"></div>
             <label class="sfield" hidden>Voice replies <span><button class="ghost" id="mute" type="button">Voice on</button></span></label>
             <label class="sfield">Voice <select id="voice"></select></label></section>
-          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg></span><div><h2>Appearance</h2><p>Dark red theme.</p></div></header><div class="chips"><button class="chip" id="motion" type="button">Motion background on</button></div></section>
+          <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/></svg></span><div><h2>Appearance</h2><p>The moving background.</p></div></header><div class="chips"><button class="chip" id="motion" type="button">Motion background on</button></div></section>
           <section class="card scard"><header class="shead"><span class="sicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><div><h2>Account</h2><p>Your sign-in and password.</p></div></header>
             <div class="srow"><div><b id="who">—</b><small>Signed in</small></div><button class="ghost" id="signout" type="button">Sign out</button></div>
             <details class="pwbox"><summary>Change password</summary>
@@ -1095,12 +1095,7 @@ function renderSettingsCards() {
   $('s-trading').innerHTML = toggleRow('n:news', 'Alert before high-impact news', '30 minutes before the event')
     + toggleRow('n:weekend', 'Weekend close reminder', 'Friday before 1 AM Saturday')
     + '<div class="kv">Risk per trade <select data-s="riskPct" aria-label="Risk per trade">' + [0.25, 0.5].map(v => '<option value="' + v + '"' + (Number(curOf('riskPct')) === v ? ' selected' : '') + '>' + v + '%</option>').join('') + '</select></div>'
-    + '<div class="kv">Minimum reward to risk <b>1 : 2</b></div>'
-    + (sbase.rules ? '<div class="kv">Trades per day, each market <b>' + sbase.rules.rules.maxPerSymbolPerDay + '</b></div>'
-      + '<div class="kv">Trades per day, total <b>' + sbase.rules.rules.maxTotalPerDay + '</b> <span class="meta">(' + sbase.rules.today.executedToday + ' today)</span></div>'
-      + '<div class="kv">Daily loss limit <b>' + sbase.rules.rules.maxDailyLossPct + '%</b> <span class="meta">(today: ' + (sbase.rules.today.todayPct > 0 ? '+' : '') + sbase.rules.today.todayPct + '%)</span></div>'
-      + '<div class="kv">Weekly drawdown limit <b>' + sbase.rules.rules.maxWeeklyLossPct + '%</b> <span class="meta">(this week: ' + (sbase.rules.today.weekPct > 0 ? '+' : '') + sbase.rules.today.weekPct + '%)</span></div>'
-      + '<div class="kv">Stop after losses in a row <b>' + sbase.rules.rules.maxConsecutiveLosses + '</b>' + (sbase.rules.today.paused ? ' <span class="warn">stopped now</span>' : '') + '</div>' : '');
+    + (sbase.rules?.today.paused ? '<div class="meta warn" style="margin-top:10px">New trades are stopped after losses in a row.</div>' : '');
   $('s-assistant').innerHTML = '<div class="srow"><div><b>Voice replies</b><small>Ren speaks answers aloud</small></div><span class="sw"><input type="checkbox" data-voice="1" aria-label="Voice replies"' + (voiceOn ? ' checked' : '') + '><i></i></span></div>'
     + toggleRow('useName', 'Call me ' + name, 'Calm, formal tone')
     + toggleRow('n:summary', 'Daily summary', 'Evening recap of trades and news')
@@ -1155,6 +1150,7 @@ async function loadAccount() {
   try { b = await api('/api/billing'); } catch (e) { return; }
   const me = (await window.renReady)?.user;
   if (me) $('who').textContent = me.name + ' (' + me.username + ')' + (me.role === 'admin' ? ' · admin' : '');
+  $('plan').closest('section').hidden = !!b.admin;
   let h = '<div class="tr"><span>' + esc(b.label) + '</span><span class="meta">' + (b.admin ? 'Admin, no limits' : b.periodEnd ? 'until ' + esc(fmtDay(b.periodEnd)) : 'no expiry') + '</span></div>';
   if (b.dailyLimit !== null) h += '<div class="meta">Chat today: ' + b.usedToday + ' of ' + b.dailyLimit + ' free messages used.</div>';
   if (!b.admin) {
@@ -1250,7 +1246,7 @@ async function dropDevice() {
 }
 function renderInstall() {
   const box = $('install');
-  if (standalone) box.innerHTML = '<div class="meta">Ren is installed on this device.</div>';
+  if (standalone) box.innerHTML = '';
   else if (window.renInstall) box.innerHTML = '<div class="row"><button class="ghost" id="doinstall" type="button">Install Ren as an app</button></div><div class="meta">Adds Ren to your home screen or Start menu with its own icon.</div>';
   else box.innerHTML = '<div class="meta">' + (ios ? 'To install on iPhone: tap Share in Safari, then Add to Home Screen.' : 'To install: open the browser menu and choose Install app (or Add to Home screen).') + '</div>';
   if ($('doinstall')) $('doinstall').onclick = async () => { window.renInstall.prompt(); await window.renInstall.userChoice; window.renInstall = null; renderInstall(); };
