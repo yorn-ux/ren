@@ -230,13 +230,26 @@ function main(files) {
   }
   const old = gaps.filter(g => year(g.from) <= 2023);
   say(`\n  Gaps over 2 hours inside trading days in 2022-2023, as the loader reports them: ${old.length}`);
-  for (const g of old) say(`    ${iso(g.from)} -> ${iso(g.to)}  ${g.durationMinutes} min`);
+  say('  (The loader also reports a weekend as a gap when Friday data ends before 16:00 New York. Those over 2000 min are marked.)');
+  for (const g of old) say(`    ${iso(g.from)} -> ${iso(g.to)}  ${g.durationMinutes} min${g.durationMinutes > 2000 ? '  (spans a weekend)' : ''}`);
   say(`  Same, 2024-2026: ${gaps.length - old.length}`);
-  const during = one.filter(t => gaps.some(g => g.from < t.exitTime && g.to > t.entryTime));
-  const afterGap = time => gaps.some(g => Math.floor(g.to / H) * H === Math.floor(time / H) * H);
-  say(`\n  Trades open across a gap: ${during.length} of ${one.length}. On the first hour after a gap: entries ${one.filter(t => afterGap(t.entryTime)).length}, stops ${one.filter(t => t.exitReason === 'stop' && afterGap(exitInfo(t).candle.t)).length}, channel exits ${one.filter(t => t.exitReason === 'channel_exit' && afterGap(exitInfo(t).candle.t)).length}.`);
-  const clean = stats(one.filter(t => !during.includes(t) && !afterGap(t.entryTime)));
+  // A hole is over 2 hours of MARKET-OPEN time with no 5m candle. Closed hours do not count.
+  const holes = []; let run5 = null;
+  const flush = () => { if (run5 && run5.n > 24) holes.push(run5); run5 = null; };
+  for (let t = five[0].t; t <= five.at(-1).t; t += 300) {
+    if (!marketHour(Math.floor(t / H) * H)) continue;
+    if (present.has(t)) flush(); else if (run5) { run5.n++; run5.to = t + 300; } else run5 = { from: t, to: t + 300, n: 1 };
+  }
+  flush();
+  say(`\n  Holes of more than 2 hours of market-open time: ${holes.length} (${years.map(y => `${y}: ${holes.filter(g => year(g.from) === y).length}`).join(', ')}). Those of 12 hours or more:`);
+  for (const g of holes.filter(g => g.n >= 144)) say(`    ${iso(g.from)} -> ${iso(g.to)}  ${f(g.n / 12, 1)} market hours missing`);
+  const during = one.filter(t => holes.some(g => g.from < t.exitTime && g.to > t.entryTime));
+  const rest = one.filter(t => !during.includes(t));
+  const afterHole = time => holes.some(g => Math.floor(g.to / H) * H === Math.floor(time / H) * H);
+  say(`\n  Trades open across a hole: ${during.length} of ${one.length}, net ${sg(sum(during.map(t => t.netR)))}R. On the first hour after one: entries ${one.filter(t => afterHole(t.entryTime)).length}, stops ${one.filter(t => t.exitReason === 'stop' && afterHole(exitInfo(t).candle.t)).length}, channel exits ${one.filter(t => t.exitReason === 'channel_exit' && afterHole(exitInfo(t).candle.t)).length}.`);
+  const clean = stats(rest);
   say(`  SENSITIVITY ONLY, without those trades: ${clean.n} trades, ${sg(clean.net)}R, expectancy ${sg(clean.exp, 3)}R, PF ${f(clean.pf)}.`);
+  say(`  Read with care: median holding is ${f(median(during.map(t => t.holdingHours)), 0)}h for the removed trades and ${f(median(rest.map(t => t.holdingHours)), 0)}h for the others. Longer trades are both more likely to meet a hole and more likely to be winners.`);
   const cut = Math.floor(candles.length / 2), limit = candles[cut - 1].t;
   const done = list => JSON.stringify(list.filter(t => t.exitReason !== 'open_at_end' && t.exitTime <= limit).map(t => [t.direction, t.entryTime, t.exitTime, t.netR]));
   const future = candles.filter(c => rawHour.get(c.t)?.some(x => x.t < c.t || x.t >= c.t + H)).length;
