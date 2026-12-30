@@ -7,6 +7,7 @@ const { listUsers } = require('./auth');
 const { notifyEach } = require('./push');
 const { announceGradeReviews } = require('./gradeAlerts');
 const { getMarketStatus } = require('./market_hours');
+const { updateReviews } = require('./tradeReview');
 
 const SCAN_GAP_MS = 14 * 60 * 1000;
 let scanInProgress = false;
@@ -36,6 +37,14 @@ async function runScan(force = false) {
 
   try {
     console.log(`\n--- Scan started: ${new Date().toLocaleTimeString()} ---`);
+
+    // 0. Follow every suggestion and say why it won or lost. Runs before any clean-up.
+    try {
+      const reviews = await updateReviews();
+      if (reviews.length) await notifyEach(reviews, 'outcomes', 'Why it won or lost', '/#trades');
+    } catch (err) {
+      console.log('Trade review failed:', err.message);
+    }
 
     // 1. Check approved/open trades for real TP/SL hits
     try {

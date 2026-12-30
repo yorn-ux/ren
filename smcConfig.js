@@ -4,8 +4,9 @@
 const { merge } = require('./strategyConfig');
 
 const DEFAULTS = {
-  // No suggestions or approvals for these (research/PROTOCOL.md). The backtester still runs them.
-  suspended: ['US100'],
+  // No suggestions or approvals for symbols listed here. Both markets are on by Yorn's choice (30 Dec 2026), for demo
+  // suggestions and learning, although both lost in backtests (research/PROTOCOL.md).
+  suspended: [],
   // ---- risk and daily limits (playbook sections 3 and 10) ----
   risk: {
     defaultRiskPct: 0.25,

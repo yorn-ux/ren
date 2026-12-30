@@ -236,6 +236,17 @@ async function init() {
       label TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS trade_reviews (
+      trade_id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      symbol TEXT NOT NULL,
+      snapshot TEXT NOT NULL,
+      taken INTEGER DEFAULT 0,
+      result TEXT,
+      r REAL,
+      detail TEXT,
+      done INTEGER DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS user_settings (
       user_id INTEGER NOT NULL,
       key TEXT NOT NULL,

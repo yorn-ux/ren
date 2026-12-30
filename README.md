@@ -124,3 +124,7 @@ Settings, Memory, News, Journal, Trade suggestions and Chat follow the design mo
 - **News:** the next high-impact USD event with a countdown, today's calendar (or the whole week), Ren's read and headlines. The calendar comes from a free public weekly feed. Set `CALENDAR_URL` to use a different feed. If the feed is down, the page says so.
 - **Memory:** your saved facts in cards, with search, edit, forget, export and "forget a topic". Ren reads at most 80 facts each time.
 - **Settings:** alert before high-impact news (30 minutes before), Friday weekend-close reminder, optional evening summary, your risk per trade (a rule Ren repeats; Ren never sees your balance), connections status and a motion background. "Manual approval" and "Rollover protection" are built-in rules and cannot be switched off. These alerts reach your phone or computer only after you turn on notifications on that device.
+
+## What Ren learns from its suggestions
+
+Ren follows every setup it suggests, whether you approve it, reject it or ignore it. When one hits the stop or the target you get a short note saying what price did and whether the daily, 4-hour and 1-hour charts agreed. Ask Ren "what did you learn?" for the totals. It never changes its own rules, and fewer than 10 results in a group is noise.

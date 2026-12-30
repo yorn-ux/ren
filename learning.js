@@ -3,6 +3,8 @@
 // by itself: the rules are Yorn's, and small samples prove nothing.
 const db = require('./db');
 const { gradeSuggestions } = require('./gradeReview');
+const { resultR } = require('./journal');
+const { reviewSummary } = require('./tradeReview');
 
 const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
@@ -22,11 +24,8 @@ function parse(trade) {
   return { zone: `${zone} zone ${kind}`, session, grade, category, categoryPair: `${category} / ${trade.name}` };
 }
 
-// Win = reward for the ratio, loss = -1R.
-function rOf(trade) {
-  if (trade.status === 'hit_sl') return -1;
-  return trade.ratio === '1:3' ? 3 : 2;
-}
+// Win = the planned reward of that trade, loss = -1R.
+const rOf = resultR;
 
 function summarize(trades) {
   const wins = trades.filter(t => t.status === 'hit_tp').length;
@@ -56,6 +55,7 @@ async function reviewPerformance(uid) {
     enoughToLearnFrom: closed.length >= MIN_SAMPLE,
     note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. Observations only: the rules change only when you decide.`,
   };
+  out.everySuggestion = await reviewSummary(uid);
   if (!closed.length) return { ...out, message: 'No closed trades yet, so there is nothing to learn from.' };
 
   out.overall = summarize(closed);
