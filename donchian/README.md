@@ -9,6 +9,8 @@ node donchian/test.js
 node donchian/backtest.js data/XAUUSD_M5_2022_2023.csv data/XAUUSD_M5_2024.csv data/XAUUSD_M5_2025.csv data/XAUUSD_M5.csv
 ```
 
+`node donchian/audit.js` with the same files measures concentration, uncertainty, long bias, costs, data gaps and fills, without changing anything.
+
 The runner writes `donchian/results/report.txt` and `donchian/results/trades.csv` (1x costs). It refuses files that start before 2022.
 
 ## Rules as implemented (frozen)
@@ -34,7 +36,7 @@ Wilder's ATR, 14 periods. True range is the largest of high - low, |high - previ
 
 ## Price type and costs
 
-**Unverified assumption:** TwelveData's XAU/USD candles are treated as **bid** prices. Spread 0.30 and slippage 0.10 are **assumed, not measured**.
+**Unverified assumption:** TwelveData's XAU/USD candles are treated as **bid** prices. Its help pages describe the forex feed, which includes gold, as a composite **mid** price, but do not say this for historical candles. Because stops and exits are measured from the fill, a constant offset between bid, mid and ask does not change any result. Spread 0.30 and slippage 0.10 are **assumed, not measured**.
 
 | | Long | Short |
 |---|---|---|

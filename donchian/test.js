@@ -30,6 +30,7 @@ test('long exit on a close below the 10-period low, at the next open', x.exitRea
 const fall = [...short(), ...[22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32].map(i => c(i, 98 - (i - 22), 98.5 - (i - 22), 96.5 - (i - 22), 97 - (i - 22)))];
 let y = run([...fall, c(33, 88, 99.5, 88, 99), c(34, 99.2, 100, 99, 99.5)], costs).trades[0];
 test('short exit on a close above the 10-period high, at the next open', y.exitReason === 'channel_exit' && y.exitTime === T0 + 34 * 3600 && near(y.exitPrice, 99.2 + 0.4), y);
+test('the 10-period channel excludes the current candle', channel([...rise, c(33, 112, 112, 80, 101)], 33, RULES.exitPeriod).lower === 102.5);
 test('no second position while one is open', run(rise, costs).trades.length === 1);
 
 // the candle on which the long is closed also breaks the 20-period low: no flip from it
