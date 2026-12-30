@@ -57,3 +57,7 @@ A trade still open when the data ends is marked at the last close, listed, and l
 No parameter sweeps, optimisation or added filters, and no rule changes after seeing results. Bugs are fixed and reported before and after. 2022-2026 has been seen in earlier research, so results on it are **exploratory**. Unseen years are not to be run until Yorn asks.
 
 Marks fixed in advance for a future unseen test: at least 100 trades where feasible, expectancy above 0, profit factor at least 1.2, expectancy above 0 at 1.5x costs, and frequency reported honestly even if below 3 a week.
+
+## Clean-data retest
+
+`node donchian/clean_data.js OLD_FILES...` downloads XAU/USD 5m into `data/xauusd_5m_v2_clean/` (needs `TWELVEDATA_API_KEY` in `.env`; resumable), compares it with the old files over the same period, and reruns the frozen rules only if holes (or candles inside holes) are at least halved. Output: `donchian/results_v2/`. It does not write to old data or to `donchian/results/`. Still the same seen period: exploratory.
