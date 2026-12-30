@@ -501,6 +501,54 @@
     body.v-overview #chat .chatbox{padding:12px}
     #chat #log:empty::before{font-size:23px}
   }
+
+  /* ---------- Calm layout: journal, news, settings, admin ---------- */
+  body.v-journal,body.v-news,body.v-settings,body.v-admin{--panel:#16161a;--raise:#212127;--line:rgba(255,255,255,.08);--calm:Georgia,"Iowan Old Style","Times New Roman",serif;background:#111114}
+  body.v-journal #side,body.v-news #side,body.v-settings #side,body.v-admin #side{background:transparent;border-color:transparent}
+  body.v-journal #menu button.on,body.v-news #menu button.on,body.v-settings #menu button.on,body.v-admin #menu button.on{background:var(--raise)}
+  body.v-journal #menu button.on::before,body.v-news #menu button.on::before,body.v-settings #menu button.on::before,body.v-admin #menu button.on::before{display:none}
+  .view[data-view="journal"],.view[data-view="news"],.view[data-view="settings"],.view[data-view="admin"]{width:100%;max-width:1040px;margin-inline:auto;gap:16px}
+  .view[data-view="settings"]{max-width:720px}
+  .view[data-view="journal"] >*,.view[data-view="news"] >*,.view[data-view="settings"] >*,.view[data-view="admin"] >*{flex:none}
+  .view[data-view="journal"] h1,.view[data-view="news"] h1,.view[data-view="settings"] h1,.view[data-view="admin"] h1{font-family:var(--calm);font-weight:400;font-size:34px;letter-spacing:-.01em}
+  .view[data-view="journal"] .top,.view[data-view="news"] .top,.view[data-view="settings"] .top,.view[data-view="admin"] .top{flex-direction:column;align-items:center;text-align:center;gap:12px;margin:14px 0 10px}
+  .view[data-view="journal"] h2,.view[data-view="news"] h2,.view[data-view="settings"] h2,.view[data-view="admin"] h2{letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:600}
+  .view[data-view="journal"] th,.view[data-view="news"] th,.view[data-view="settings"] th,.view[data-view="admin"] th{letter-spacing:0;text-transform:none;font-size:13px}
+  .view[data-view="journal"] .card,.view[data-view="news"] .card,.view[data-view="settings"] .card,.view[data-view="admin"] .card{border-radius:16px;border-color:var(--line)}
+  .view[data-view="journal"] .btn,.view[data-view="news"] .btn,.view[data-view="settings"] .btn,.view[data-view="admin"] .btn,.view[data-view="journal"] .ghost,.view[data-view="news"] .ghost,.view[data-view="settings"] .ghost,.view[data-view="admin"] .ghost,.view[data-view="journal"] .chip,.view[data-view="news"] .chip,.view[data-view="settings"] .chip,.view[data-view="admin"] .chip,.view[data-view="journal"] .field,.view[data-view="news"] .field,.view[data-view="settings"] .field,.view[data-view="admin"] .field{border-radius:10px}
+  .view[data-view="journal"] .chip.on,.view[data-view="news"] .chip.on,.view[data-view="settings"] .chip.on,.view[data-view="admin"] .chip.on{background:var(--raise);border-color:rgba(255,255,255,.18);color:var(--ink);font-weight:500}
+
+  .view[data-view="journal"] .stats{gap:12px}
+  .view[data-view="journal"] .stats b{font-family:var(--calm);font-weight:400;font-size:34px}
+  .view[data-view="journal"] .jgrid,.view[data-view="journal"] .stack{gap:16px}
+
+  .view[data-view="news"] .nextcard{border-color:var(--line);background:var(--raise)}
+  .view[data-view="news"] .nextcard h2{color:#ff8aa0}
+  .view[data-view="news"] .nextcard h3{font-family:var(--calm);font-weight:400}
+  .view[data-view="news"] .count{font-size:40px;font-weight:600;color:var(--ink)}
+  .view[data-view="news"] .g2n,.view[data-view="news"] .stack{gap:16px}
+  .view[data-view="news"] .sect{margin-top:12px}
+
+  .view[data-view="settings"] .g2{grid-template-columns:minmax(0,1fr);gap:16px}
+  .view[data-view="settings"] .stack{gap:16px}
+  .view[data-view="settings"] .sicon{display:none}
+  .view[data-view="settings"] .shead h2{font-size:17px}
+  .view[data-view="settings"] select,.view[data-view="settings"] .pwbox summary{border-radius:10px}
+  .view[data-view="settings"] .savebar{border-color:rgba(255,255,255,.14);border-radius:16px}
+  .view[data-view="settings"] .savebar .pill{border-radius:10px}
+
+  .view[data-view="admin"] .atiles{gap:12px}
+  .view[data-view="admin"] .atiles b{font-family:var(--calm);font-weight:400}
+  .view[data-view="admin"] .avatar{background:var(--raise)}
+  .view[data-view="admin"] .ucard dl div{border-radius:10px}
+
+  @media(max-width:860px){
+    .view[data-view="journal"] h1,.view[data-view="news"] h1,.view[data-view="settings"] h1,.view[data-view="admin"] h1{font-size:27px}
+    .view[data-view="journal"] .top,.view[data-view="news"] .top,.view[data-view="settings"] .top,.view[data-view="admin"] .top{margin:8px 0 4px}
+    body.v-journal #side,body.v-news #side,body.v-settings #side,body.v-admin #side{padding-inline:4px}
+    .view[data-view="journal"] .stats b{font-size:27px}
+    .view[data-view="news"] .count{font-size:32px}
+  }
 </style>
 </head>
 <body>
