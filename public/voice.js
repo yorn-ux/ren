@@ -16,39 +16,33 @@
   } catch (e) {}
 
   // ---------- Speaking ----------
-  // Two kinds of voice: the browser's own (free and unlimited) and Groq's
-  // lifelike voices (limited each day on the free plan). Browsers do not say
-  // whether a voice is male, so match the usual names, best first.
-  const GROQ = { 'groq:daniel': 'Daniel', 'groq:troy': 'Troy', 'groq:austin': 'Austin' };
+  // Four Groq voices to choose from (limited each day on the free plan). When Groq cannot
+  // answer, the browser's own voice stands in so Ren is not silent. Browsers do not say
+  // whether a voice is male or female, so match the usual names, best first.
+  const GROQ = { 'groq:daniel': 'Daniel', 'groq:troy': 'Troy', 'groq:austin': 'Austin', 'groq:hannah': 'Hannah' };
+  const FEMALE_CHOICES = ['groq:hannah'];
   const MALE = [/\bryan\b/, /\bandrew\b/, /\bbrian\b/, /\bthomas\b/, /\bguy\b/, /\bchristopher\b/,
     /\bgeorge\b/, /uk english male/, /\bdaniel\b/, /\bdavid\b/, /\bmark\b/, /\bmale\b/];
+  const FEMALE = [/\bsonia\b/, /\blibby\b/, /\bjenny\b/, /\baria\b/, /\bemma\b/, /\bava\b/,
+    /uk english female/, /\bsamantha\b/, /\bhazel\b/, /\bsusan\b/, /\bzira\b/, /\bfemale\b/];
   const GROQ_PAUSE_MS = 10 * 60000;
   let groqOffUntil = 0, session = 0, player = null;
 
-  const englishVoices = () => window.speechSynthesis
-    ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en')) : [];
-  const maleRank = v => MALE.findIndex(pattern => pattern.test(v.name.toLowerCase()));
-  const men = list => list.filter(v => maleRank(v) >= 0).sort((a, b) => maleRank(a) - maleRank(b));
-  const browserVoice = name => {
-    const voices = englishVoices();
-    return voices.find(v => v.name === name) || men(voices)[0] || voices[0] || null;
+  const backupVoice = choice => {
+    const voices = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('en')) : [];
+    const names = FEMALE_CHOICES.includes(choice) ? FEMALE : MALE;
+    for (const pattern of names) {
+      const match = voices.find(v => pattern.test(v.name.toLowerCase()));
+      if (match) return match;
+    }
+    return voices[0] || null;
   };
 
-  // The saved choice, else a natural browser voice, else Groq.
-  function currentVoice() {
-    const voices = englishVoices();
-    if (GROQ[chosen] || voices.some(v => v.name === chosen)) return chosen;
-    const natural = men(voices.filter(v => /natural/i.test(v.name)))[0];
-    return natural ? natural.name : 'groq:daniel';
-  }
+  const currentVoice = () => (GROQ[chosen] ? chosen : 'groq:daniel');
 
   function listVoices() {
     const current = currentVoice();
-    const option = (text, value) => new Option(text, value, false, value === current);
-    picker.replaceChildren(
-      ...Object.entries(GROQ).map(([value, name]) => option(name, value)),
-      ...englishVoices().map(v => option(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, '') + ' (' + v.lang + ')', v.name))
-    );
+    picker.replaceChildren(...Object.entries(GROQ).map(([value, name]) => new Option(name, value, false, value === current)));
   }
 
   function stopSpeaking() {
@@ -70,9 +64,9 @@
     return chunks;
   }
 
-  function speakWithBrowser(chunks, name) {
+  function speakWithBrowser(chunks, choice) {
     if (!window.speechSynthesis) return;
-    const voice = browserVoice(name);
+    const voice = backupVoice(choice);
     // Some browsers cut off long speech, so speak a sentence at a time.
     chunks.join(' ').match(/[^.!?]+[.!?]*/g)?.filter(s => s.trim()).forEach(sentence => {
       const u = new SpeechSynthesisUtterance(sentence.trim());
@@ -103,8 +97,7 @@
     const plain = String(text).replace(/https?:\/\/\S*[^\s.,;:!?)]/g, 'link on screen').replace(/[*_#`]/g, '');
     const chunks = split(plain);
     const choice = currentVoice();
-    if (!GROQ[choice]) return speakWithBrowser(chunks, choice);
-    if (Date.now() < groqOffUntil) return speakWithBrowser(chunks);
+    if (Date.now() < groqOffUntil) return speakWithBrowser(chunks, choice);
 
     for (let i = 0; i < chunks.length; i++) {
       let url;
@@ -116,7 +109,7 @@
         console.error(e);
         // Limit reached or not enabled: finish in the browser voice.
         if (e.name !== 'NotAllowedError') groqOffUntil = Date.now() + GROQ_PAUSE_MS;
-        if (mine === session) speakWithBrowser(chunks.slice(i));
+        if (mine === session) speakWithBrowser(chunks.slice(i), choice);
         return;
       } finally {
         if (url) URL.revokeObjectURL(url);
@@ -126,7 +119,6 @@
   };
 
   listVoices();
-  window.speechSynthesis?.addEventListener('voiceschanged', listVoices);
   picker.onchange = () => {
     chosen = picker.value;
     groqOffUntil = 0;

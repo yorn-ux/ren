@@ -215,7 +215,7 @@ const HELP = [
   '  stats                  win rate by ratio',
   '  review                 what Ren has learned from its own trades',
   '  reminders | watches | briefing',
-  '  voice on|off|daniel|troy|austin',
+  '  voice on|off|daniel|troy|austin|hannah',
   '  clear                  clear this screen',
   '  clear history          wipe the saved chat history',
   '  dashboard              back to the dashboard',
@@ -308,11 +308,11 @@ async function handle(raw) {
         if (($('mute').textContent === 'Voice on') === (arg === 'off')) $('mute').click();
         return print('voice ' + arg + '.', 'ok');
       }
-      if (['daniel', 'troy', 'austin'].includes(arg)) {
+      if (['daniel', 'troy', 'austin', 'hannah'].includes(arg)) {
         $('voice').value = 'groq:' + arg; $('voice').dispatchEvent(new Event('change'));
         return print('voice set to ' + arg + '.', 'ok');
       }
-      return print('usage: voice on | off | daniel | troy | austin', 'warn');
+      return print('usage: voice on | off | daniel | troy | austin | hannah', 'warn');
     }
   }
   // Not a command: talk to Ren.

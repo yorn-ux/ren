@@ -266,7 +266,7 @@ app.get('/api/watches', async (req, res) => res.json(await watches.listWatches(r
 app.delete('/api/watches/:id', async (req, res) => res.json(await watches.removeWatch(req.user.id, req.params.id)));
 app.post('/api/speak', async (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 200);
-  const voice = ['daniel', 'troy', 'austin'].includes(req.body?.voice) ? req.body.voice : 'daniel';
+  const voice = ['daniel', 'troy', 'austin', 'hannah'].includes(req.body?.voice) ? req.body.voice : 'daniel';
   if (!text) return res.status(400).json({ error: 'Nothing to say' });
   try {
     res.type('audio/wav').send(await speech(text, voice));
