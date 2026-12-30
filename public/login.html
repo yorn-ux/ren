@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b0b0f">
-<link rel="icon" href="/icons/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#111114">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ren">
@@ -35,11 +35,12 @@
   input{background:#16161a;border-radius:12px}
   input:focus{border-color:rgba(255,255,255,.28)}
   button{border-radius:12px}
+  .logo{display:grid;justify-items:center;gap:12px}.logo img{width:72px;height:72px}
 </style>
 </head>
 <body>
 <form id="f">
-  <div class="logo">RE<b>N</b></div>
+  <div class="logo"><img src="/icons/logo.svg" alt=""><span>RE<b>N</b></span></div>
   <p id="intro">Sign in to continue.</p>
   <label id="nameRow" hidden>Your name<input id="name" autocomplete="name" maxlength="40"></label>
   <label id="keyRow" hidden>Setup key<input id="setupKey" type="password" autocomplete="off"></label>

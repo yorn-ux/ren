@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0f">
+<meta name="theme-color" content="#111114">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b0b0f">
-<link rel="icon" href="/icons/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ren">
@@ -549,12 +548,13 @@
     .view[data-view="journal"] .stats b{font-size:27px}
     .view[data-view="news"] .count{font-size:32px}
   }
+  .logo{display:flex;align-items:center;gap:10px}.logo img{width:36px;height:36px;flex:none}
 </style>
 </head>
 <body>
 <div class="app">
   <aside id="side" class="panel">
-    <div class="logo">RE<b>N</b></div>
+    <div class="logo"><img src="/icons/logo.svg" alt=""><span>RE<b>N</b></span></div>
     <div class="tag" id="tag">Personal assistant · online</div>
     <nav id="menu" aria-label="Sections"></nav>
     <div class="foot"><i class="led" id="led"></i><span id="foot">Pulse running · D1 to 5m</span></div>
