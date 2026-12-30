@@ -128,3 +128,8 @@ Settings, Memory, News, Journal, Trade suggestions and Chat follow the design mo
 ## What Ren learns from its suggestions
 
 Ren follows every setup it suggests, whether you approve it, reject it or ignore it. When one hits the stop or the target you get a short note saying what price did and whether the daily, 4-hour and 1-hour charts agreed. Ask Ren "what did you learn?" for the totals. It never changes its own rules, and fewer than 10 results in a group is noise.
+
+## Donchian Breakout 1H (research only)
+
+A separate, frozen test in `donchian/`: backtest only, not connected to Ren's suggestions, scheduler or any execution. See `donchian/README.md`.
+
