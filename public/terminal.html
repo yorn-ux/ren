@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b0b0f">
+<meta name="theme-color" content="#111114">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -69,6 +69,34 @@
   .cursor{display:inline-block;width:8px;height:1em;background:var(--fg);vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
   @media(max-width:820px){#side{display:none}header{flex-wrap:wrap}.brand i{display:none}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+  /* Calm layout, matching the app. It is still a terminal: monospace text, same commands. */
+  :root{--bg:#111114;--panel:#16161a;--raise:#212127;--fg:#e8e8ee;--dim:#a9a9b5;--mute:#7d7d89;--line:rgba(255,255,255,.08);--cyan:#ff8aa0;--amber:#f5b453;--red:#ff6b7a;--accent:#e11d48;--green:#3ecf7a}
+  #rain,body::after{display:none}
+  button,.navbtn{background:transparent;border-radius:10px;text-transform:none;letter-spacing:0;font-size:13px}
+  button:hover,.navbtn:hover{border-color:rgba(255,255,255,.24);box-shadow:none;background:var(--raise)}
+  header{background:var(--bg);padding:10px 16px;border:0}
+  .brand{text-shadow:none;letter-spacing:.2em}.brand i{color:var(--mute)}
+  #mic{border-color:var(--line);font-weight:500}
+  #mic:hover{background:var(--raise)}
+  #mic.live{background:rgba(225,29,72,.18);border-color:var(--accent);color:#ff8aa0}
+  #term{width:100%;max-width:900px;margin-inline:auto;padding:8px 16px 12px}
+  #screen{scrollbar-color:#2a2a33 transparent;line-height:1.7}
+  .you{color:var(--fg);background:var(--raise);border-radius:14px;padding:8px 14px;margin:14px 0 8px auto;width:fit-content;max-width:85%}
+  .ren{color:var(--fg);text-shadow:none;margin:4px 0 8px}
+  .ok,.buy{color:var(--green)}
+  #cmd{background:var(--raise);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px 16px;margin-top:10px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+  #cmd:focus-within{border-color:rgba(255,255,255,.22)}
+  #input{color:var(--fg);caret-color:var(--accent);font-size:16px}
+  #prompt{color:#ff8aa0}
+  #side{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin:0 16px 12px 0;overflow:hidden;width:min(32%,400px)}
+  #side h2{letter-spacing:.04em;padding:12px 14px 10px}
+  #log{scrollbar-color:#2a2a33 transparent;padding:10px 14px}
+  #log .good{color:var(--green)}
+  footer{background:var(--bg);border:0;padding:6px 16px 10px}
+  .dot.on{background:var(--green);box-shadow:none}.dot.busy{box-shadow:none}
+  .cursor{background:var(--accent)}
+  @media(max-width:820px){#side{display:none}#term{padding:6px 12px 8px}header{gap:8px;padding:10px 12px}.brand{flex:1 0 100%}.spacer{display:none}header .spacer{display:none}}
 </style>
 </head>
 <body>
@@ -96,7 +124,7 @@
     </label>
   </section>
   <aside id="side">
-    <h2>LIVE LOG</h2>
+    <h2>Live log</h2>
     <div id="log"></div>
   </aside>
 </div>
@@ -208,7 +236,7 @@ async function handle(raw) {
   const [cmd, ...rest] = raw.trim().split(/\s+/);
   const arg = rest.join(' ').toLowerCase();
   switch (cmd.toLowerCase()) {
-    case 'help': case '?': return print(HELP, 'sys');
+    case 'help': case '?': return print(matchMedia('(max-width:820px)').matches ? HELP.replace(/ {4,}|(?<=nasdaq) {2,}/g, '\n      ') : HELP, 'sys');
     case 'clear': case 'cls':
       if (arg === 'history') { await api('/api/history', { method: 'DELETE' }); screen.replaceChildren(); return print('chat history wiped. saved facts remain.', 'ok'); }
       return screen.replaceChildren();
