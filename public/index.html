@@ -428,6 +428,79 @@
   .savebar{position:sticky;bottom:10px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid rgba(225,29,72,.45);border-radius:999px;padding:8px 8px 8px 20px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
   .savebar:has(#savebtn:disabled):has(#savemsg:empty){display:none}
   .savebar .pill{border:0;margin-left:auto;min-height:44px;padding:9px 22px}
+
+  /* ---------- Calm layout: overview, trade suggestions, chat ---------- */
+  body.v-overview,body.v-trades,body.v-chat{--panel:#16161a;--raise:#212127;--line:rgba(255,255,255,.08);--calm:Georgia,"Iowan Old Style","Times New Roman",serif;background:#111114}
+  body.v-overview #side,body.v-trades #side,body.v-chat #side{background:transparent;border-color:transparent}
+  body.v-overview #menu button.on,body.v-trades #menu button.on,body.v-chat #menu button.on{background:var(--raise)}
+  body.v-overview #menu button.on::before,body.v-trades #menu button.on::before,body.v-chat #menu button.on::before{display:none}
+
+  /* Overview and trade suggestions: one centred column, quiet headings, soft cards. */
+  .view[data-view="overview"],.view[data-view="trades"]{width:100%;max-width:880px;margin-inline:auto;gap:16px}
+  .view[data-view="trades"]{max-width:1040px}
+  .view[data-view="overview"]>*,.view[data-view="trades"]>*{flex:none}
+  .view[data-view="overview"] h1,.view[data-view="trades"] h1{font-family:var(--calm);font-weight:400;font-size:34px;letter-spacing:-.01em}
+  .view[data-view="overview"] .top,.view[data-view="trades"] .top{flex-direction:column;align-items:center;text-align:center;gap:12px;margin:14px 0 10px}
+  .view[data-view="overview"] h2,.view[data-view="trades"] h2{letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:600}
+  .view[data-view="overview"] .card,.view[data-view="trades"] .card{border-radius:16px;border-color:var(--line)}
+  .view[data-view="overview"] .markets{gap:16px}
+  .view[data-view="overview"] .price b{font-size:34px;font-weight:600}
+  .view[data-view="overview"] .price span{font-size:16px}
+  .view[data-view="overview"] .chart{height:130px}
+  .view[data-view="overview"] .sug h3{font-family:var(--calm);font-weight:400}
+  .view[data-view="overview"] .pill,.view[data-view="trades"] .grade{background:var(--red-soft);color:#ff8aa0;font-weight:600}
+  .view[data-view="overview"] .pill{font-size:13.5px;padding:5px 14px}
+  .view[data-view="overview"] .pill.quiet{background:var(--raise);color:var(--dim)}
+  .view[data-view="trades"] .grade.b{background:rgba(34,197,94,.14);color:var(--green)}
+  .view[data-view="overview"] .btn,.view[data-view="trades"] .btn,.view[data-view="trades"] .ghost,.view[data-view="trades"] .chip{border-radius:10px}
+  .view[data-view="trades"] .chip.on{background:var(--raise);border-color:rgba(255,255,255,.18);color:var(--ink)}
+  .view[data-view="trades"] .tgrid{grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px}
+  .view[data-view="trades"] .tlist{gap:8px}
+  .view[data-view="trades"] .tcard{border-radius:14px;padding:14px 16px;background:transparent}
+  .view[data-view="trades"] .tcard:hover{background:var(--panel)}
+  .view[data-view="trades"] .tcard.sel{background:var(--raise);border-color:transparent;box-shadow:none}
+  .view[data-view="trades"] .tcard .tr{font-size:18px;font-weight:600}
+  .view[data-view="trades"] .tdetail{min-height:420px;padding:20px 22px}
+  .view[data-view="trades"] .dgrid .kv{font-size:15px}
+
+  /* Chat: Ren writes on the page, you write in a soft bubble, one large message box. */
+  body.v-chat #chat{max-width:800px;margin-inline:auto;gap:8px}
+  #chat .chathead{margin:0;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px}
+  #chat .chathead h1{font-size:17px;font-weight:600}
+  #chat .chathead .sub,#chat .renface{display:none}
+  #chat .chip{background:transparent;border-radius:10px;padding:5px 12px}
+  #chat .chip.on{background:var(--raise);border-color:var(--line);color:var(--ink);font-weight:500}
+  #chat .chatbox{background:transparent;border:0;padding:0}
+  body.v-overview #chat .chatbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+  #chat #log{gap:22px;padding:14px 2px 10px}
+  #chat #log .msg{font-size:16px;line-height:1.65}
+  #chat #log .msg.ren{background:transparent;border:0;border-radius:0;padding:0;margin:0;max-width:100%;align-self:stretch}
+  #chat #log .msg.ren::before{display:none}
+  #chat #log .msg.user{background:var(--raise);color:var(--ink);font-weight:400;border-radius:18px;padding:11px 16px;max-width:85%;line-height:1.5}
+  #chat #log .msg.user a{color:#ff8aa0}
+  #chat #log:empty::before{font-family:var(--calm);font-size:28px;line-height:1.35;color:var(--ink);max-width:460px;content:"How can I help with your trading today?"}
+  #chat .working .label{font-size:14.5px}
+  body.v-chat #log:empty{justify-content:center}
+  #chat .quick{margin-top:6px}
+  #chat .compose{flex-wrap:wrap;background:var(--raise);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:8px 10px;gap:4px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+  #chat .compose:focus-within{border-color:rgba(255,255,255,.22);box-shadow:0 8px 28px rgba(0,0,0,.36)}
+  #chat .compose .inputwrap{order:-1;flex:0 0 100%}
+  #chat #input{padding:10px 8px 6px;height:44px;min-height:44px;max-height:140px}
+  body.v-chat .inputwrap #input{padding-right:8px}
+  #chat .wave{display:none}
+  #chat #attach{width:38px;height:38px;border-radius:10px}
+  #chat #mic,#chat #send{width:38px;height:38px;border-radius:12px;margin-left:auto}
+  #chat #mic svg,#chat #send svg{width:20px;height:20px}
+
+  @media(max-width:860px){
+    .view[data-view="overview"] h1,.view[data-view="trades"] h1{font-size:27px}
+    .view[data-view="overview"] .top,.view[data-view="trades"] .top{margin:8px 0 4px}
+    .view[data-view="trades"] .tgrid{grid-template-columns:minmax(0,1fr)}
+    body.v-overview #side,body.v-trades #side,body.v-chat #side{padding-inline:4px}
+    body.v-chat .chathead .chips{margin-left:auto}
+    body.v-overview #chat .chatbox{padding:12px}
+    #chat #log:empty::before{font-size:23px}
+  }
 </style>
 </head>
 <body>
@@ -1258,7 +1331,7 @@ async function command(text) {
   scrollLog();
 }
 $('form').onsubmit = e => { e.preventDefault(); const t = $('input').value; $('input').value = ''; command(t); };
-const fit = () => { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 120) + 'px'; $('form').classList.toggle('typing', !!i.value.trim() || !!photo); };
+const fit = () => { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 140) + 'px'; $('form').classList.toggle('typing', !!i.value.trim() || !!photo); };
 
 // ---------- Photos ----------
 let photo = null;
