@@ -118,7 +118,7 @@ async function transcribe(audio, mimeType) {
 }
 
 // Text to speech. Returns a WAV file; the input limit is 200 characters.
-async function speech(text, voice) {
+async function groqSpeech(text, voice) {
   if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is missing from your .env file');
 
   const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
@@ -132,6 +132,52 @@ async function speech(text, voice) {
     throw new Error(`Groq voice error: ${data.error?.message || response.status}`);
   }
   return Buffer.from(await response.arrayBuffer());
+}
+
+// Second voice, used when Groq's small daily allowance runs out. Each Groq name has a Gemini stand-in.
+const GEMINI_VOICE = { daniel: 'Charon', troy: 'Orus', austin: 'Puck', hannah: 'Kore' };
+
+// Gemini normally answers with a WAV file; bare 16-bit 24kHz sound gets a WAV header so the browser can play it.
+function asWav(audio) {
+  if (audio.subarray(0, 4).toString() === 'RIFF') return audio;
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + audio.length, 4); h.write('WAVEfmt ', 8);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(audio.length, 40);
+  return Buffer.concat([h, audio]);
+}
+
+async function geminiSpeech(text, voice) {
+  const model = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: GEMINI_VOICE[voice] || 'Charon' } } },
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Gemini voice error: ${data.error?.message || response.status}`);
+  const audio = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData.data;
+  if (!audio) throw new Error('Gemini voice error: no audio in the reply');
+  return asWav(Buffer.from(audio, 'base64'));
+}
+
+// Groq first. If it refuses, leave it alone for 10 minutes and use Gemini. If both fail, the browser's voice takes over.
+let groqVoiceOffUntil = 0;
+async function speech(text, voice) {
+  if (!process.env.GEMINI_API_KEY) return groqSpeech(text, voice);
+  if (Date.now() >= groqVoiceOffUntil) {
+    try { return await groqSpeech(text, voice); }
+    catch (err) {
+      groqVoiceOffUntil = Date.now() + 10 * 60000;
+      console.warn(`${err.message.slice(0, 160)} - using the Gemini voice.`);
+    }
+  }
+  return geminiSpeech(text, voice);
 }
 
 module.exports = { callGroq, aiStatus, transcribe, speech };
