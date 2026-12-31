@@ -3,7 +3,10 @@
 const db = require('./db');
 const { getActiveMode } = require('./modes');
 // REN_ENGINE=v4 brings back the earlier 4h/1h/15m rules. The daily limits apply to both.
+// Donchian breakout is the live engine. The others are on hold: REN_ENGINE=smc or REN_ENGINE=v4 brings one back.
+const DONCHIAN = !['smc', 'v4'].includes(process.env.REN_ENGINE);
 const OLD = process.env.REN_ENGINE === 'v4';
+const donchian = require('./donchianLive');
 const { evaluateStrategies } = require(OLD ? './playbook' : './smc');
 const { CONFIG } = require('./smcConfig');
 const { getPrefs } = require('./prefs');
@@ -15,7 +18,7 @@ const { record } = require('./decisions');
 const watchlist = require('./watchlist');
 const { getCandles } = require('./indicators');
 
-const STRATEGY = OLD ? 'playbook-v4' : 'playbook-v5';
+const STRATEGY = DONCHIAN ? donchian.STRATEGY : OLD ? 'playbook-v4' : 'playbook-v5';
 const ACTIVE = ['pending_approval', 'approved', 'open'];
 
 // Setups still waiting from an earlier strategy are no longer valid.
@@ -33,7 +36,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     return { hasSetup: false, marketClosed: true, message, text: message };
   }
 
-  if (CONFIG.suspended.includes(symbol)) {
+  if (!DONCHIAN && CONFIG.suspended.includes(symbol)) {
     const message = `${name} is suspended: its backtest lost and its rules are being researched. I will not suggest trades on it.`;
     return { hasSetup: false, suspended: true, message, text: message };
   }
@@ -46,6 +49,8 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
       return { hasSetup: false, marketClosed: true, message, text: message };
     }
   }
+
+  if (DONCHIAN) return recommendDonchian(uid, symbol, name);
 
   // News filter: no new setups around a high-impact USD release.
   let newsMinutes = null;
@@ -126,21 +131,7 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     overlay: { type: s.zoneType, tf: s.zoneTf, high: s.zoneHigh, low: s.zoneLow, liquidity: s.liquidity.price, liquidityKind: s.liquidity.kind },
     summary });
 
-  // Reserve a slot and insert the pending setup atomically. The per-user lock serializes
-  // concurrent scans on Postgres; SQLite's IMMEDIATE transaction provides the same guarantee.
-  const reservation = await db.transaction(async tx => {
-    if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
-    const today = await state(uid, Date.now(), tx);
-    const limit = stopReason(today) || symbolReason(today, symbol, name);
-    if (limit) return { ok: false, message: limit };
-    const rows = await tx.all("SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
-    if (rows.some(t => t.symbol === symbol)) return { ok: false, message: `A setup on ${name} is already pending or active.` };
-    if (rows.length >= RULES.maxOpenTrades) return { ok: false, message: `The maximum of ${RULES.maxOpenTrades} pending or active trades has been reached.` };
-    await tx.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
-      uid, symbol, name, s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode, context);
-    return { ok: true };
-  });
+  const reservation = await reserve(uid, symbol, name, [s.direction, s.entry, s.stopLoss, takeProfit, s.ratio, mode, context]);
   if (!reservation.ok) return { hasSetup: false, duplicateBlocked: true, message: reservation.message, text: reservation.message };
 
   const risk = Math.abs(s.entry - s.stopLoss);
@@ -167,6 +158,67 @@ async function getTradeRecommendation(uid, symbol, name = symbol) {
     hasSetup: true, text, status: 'pending_approval', grade: s.grade, confidence: s.confidence,
     strategiesUsed: s.strategiesUsed, direction: s.direction, entry: s.entry, stopLoss: s.stopLoss, takeProfit, ratio: s.ratio,
   };
+}
+
+// Reserve a slot and insert the pending setup atomically. The per-user lock serializes
+// concurrent scans on Postgres; SQLite's IMMEDIATE transaction provides the same guarantee.
+function reserve(uid, symbol, name, values) {
+  return db.transaction(async tx => {
+    if (db.isPg) await tx.get('SELECT pg_advisory_xact_lock(72419032, ?)', uid);
+    const today = await state(uid, Date.now(), tx);
+    const limit = stopReason(today) || symbolReason(today, symbol, name);
+    if (limit) return { ok: false, message: limit };
+    const rows = await tx.all("SELECT symbol, direction FROM trades WHERE user_id = ? AND status IN ('pending_approval', 'approved', 'open')", uid);
+    if (rows.some(t => t.symbol === symbol)) return { ok: false, message: `A setup on ${name} is already pending or active.` };
+    if (rows.length >= RULES.maxOpenTrades) return { ok: false, message: `The maximum of ${RULES.maxOpenTrades} pending or active trades has been reached.` };
+    const [direction, entry, stop, target, ratio, mode, context] = values;
+    await tx.run(`INSERT INTO trades (user_id, symbol, name, direction, entry, stop_loss, take_profit, ratio, status, mode, context)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)`,
+      uid, symbol, name, direction, entry, stop, target, ratio, mode, context);
+    return { ok: true };
+  });
+}
+
+// Donchian breakout: deterministic, no grade, no fixed target.
+async function recommendDonchian(uid, symbol, name) {
+  const blocked = await checkRiskGuards(uid, Date.now(), symbol);
+  if (blocked) return { hasSetup: false, riskBlocked: true, message: blocked, text: blocked };
+
+  const s = await donchian.signal(symbol);
+  if (!s.hasSetup) {
+    const message = `${name}: ${s.message}`;
+    await record(symbol, 'NO TRADE', message, {});
+    return { hasSetup: false, message, text: message };
+  }
+  const id = `donchian-${symbol}-${s.signalTime}`;
+  const seen = await db.get('SELECT id FROM trades WHERE user_id = ? AND symbol = ? AND context LIKE ?', uid, symbol, `%"opportunityId":"${id}"%`);
+  if (seen) {
+    const message = `I have already suggested this ${name} setup once.`;
+    return { hasSetup: false, duplicateBlocked: true, message, text: message };
+  }
+
+  const riskPct = Math.min((await getPrefs(uid)).riskPct, CONFIG.risk.maxRiskPct);
+  const mode = ((await getActiveMode()) || { name: 'pulse' }).name.toLowerCase();
+  const long = s.direction === 'BUY';
+  const exitRule = `an hourly close ${long ? 'below the lowest low' : 'above the highest high'} of the previous ${s.rules.exitPeriod} hours, or the stop`;
+  const summary = `Breakout: the last hourly candle closed ${long ? 'above the high' : 'below the low'} of the previous ${s.rules.entryPeriod} hours. No fixed target; exit on ${exitRule}. Failed its test: demo only.`;
+  const context = JSON.stringify({ strategy: donchian.STRATEGY, category: 'donchian', variant: s.variant, rules: s.rules, signalTime: s.signalTime,
+    opportunityId: id, pair: symbol, riskPct, exitRule, summary, model: `Donchian ${s.rules.entryPeriod}/${s.rules.exitPeriod}`,
+    invalidIf: `1H closes ${long ? 'below' : 'above'} the ${s.rules.exitPeriod}-hour channel`, confirmations: ['1h channel breakout'] });
+
+  const reservation = await reserve(uid, symbol, name, [s.direction, s.entry, s.stopLoss, 0, 'trail', mode, context]);
+  if (!reservation.ok) return { hasSetup: false, duplicateBlocked: true, message: reservation.message, text: reservation.message };
+  await record(symbol, s.direction, summary, {});
+
+  const text = [
+    'REN TRADE ANALYSIS (Donchian breakout)',
+    `Instrument: ${symbol === 'US100' ? 'USTEC (US100)' : 'XAUUSD'}   Direction: ${s.direction}`,
+    `Entry about ${price(s.entry)} | Stop ${price(s.stopLoss)}`,
+    `Target: none. I will tell you to close on ${exitRule}.`,
+    `Risk: ${riskPct}% of your account.`,
+    'Approve within an hour. This strategy did not pass its backtest: demo only.',
+  ].join('\n');
+  return { hasSetup: true, text, status: 'pending_approval', direction: s.direction, entry: s.entry, stopLoss: s.stopLoss, ratio: 'trail' };
 }
 
 module.exports = { getTradeRecommendation };

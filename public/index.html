@@ -756,7 +756,7 @@ const decimals = sym => (sym === 'XAU/USD' ? 1 : sym === 'US100' ? 2 : 5);
 const fmt = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: decimals(sym), maximumFractionDigits: decimals(sym) });
 const fmtLevel = (n, sym) => Number(n).toLocaleString('en-US', { minimumFractionDigits: sym === 'XAU/USD' || sym === 'US100' ? 2 : 5, maximumFractionDigits: sym === 'XAU/USD' || sym === 'US100' ? 2 : 5 });
 const ctx = t => { try { return JSON.parse(t.context || '{}'); } catch (e) { return {}; } };
-const rr = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk ? Math.abs(t.take_profit - t.entry) / risk : 0; };
+const rr = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk && t.take_profit > 0 ? Math.abs(t.take_profit - t.entry) / risk : 0; };
 
 function nairobi() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'long', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -800,7 +800,7 @@ function renderOverview() {
   const pending = trades.filter(t => t.status === 'pending_approval');
   const live = trades.filter(t => ['approved', 'open'].includes(t.status));
   const badge = $('badge');
-  if (pending.length) { const g = ctx(pending[0]).grade || 'A+'; badge.textContent = g + ' setup found'; badge.className = 'pill'; }
+  if (pending.length) { const g = ctx(pending[0]).grade || (pending[0].take_profit ? 'A+' : 'Breakout'); badge.textContent = g + ' setup found'; badge.className = 'pill'; }
   else if (live.length) { badge.textContent = 'Trade live'; badge.className = 'pill'; }
   else { badge.textContent = 'No setups · quiet'; badge.className = 'pill quiet'; }
 
@@ -828,8 +828,8 @@ function renderOverview() {
         : '<div class="actions"><button class="link" data-why="' + t.id + '">Ask Ren how it is doing</button></div>')
       + '</div><div class="rows"><div>Entry <span>' + fmtLevel(t.entry, t.symbol) + '</span></div>'
       + '<div>Stop <span class="r">' + fmtLevel(t.stop_loss, t.symbol) + '</span></div>'
-      + '<div>TP <span class="g">' + fmtLevel(t.take_profit, t.symbol) + '</span></div>'
-      + '<div>Risk : Reward <span>1 : ' + (Math.round(rr(t) * 10) / 10) + '</span></div></div></div>';
+      + (t.take_profit ? '<div>TP <span class="g">' + fmtLevel(t.take_profit, t.symbol) + '</span></div>'
+        + '<div>Risk : Reward <span>1 : ' + (Math.round(rr(t) * 10) / 10) + '</span></div>' : '<div>Exit <span>channel, no target</span></div>') + '</div></div>';
   }
 
   const dueList = tasks.slice(0, 5);
@@ -842,7 +842,7 @@ function renderOverview() {
 const TAGCHIP = { ifvg: 'iFVG', liq_sweep_ssl: 'liquidity sweep', liq_sweep_bsl: 'liquidity sweep', sd_zone_fresh: 'S/D zone', sd_zone_tested: 'S/D zone', sd_zone_failed: 'S/D zone', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'liquidity sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ob: 'order block', fvg: 'FVG', h4_zone: '4h zone', continuation: 'continuation', reversal: 'reversal', momentum: 'momentum', no_sweep: 'no sweep' };
 const chipsOf = t => [...new Set((ctx(t).tags || []).map(x => TAGCHIP[x]).filter(Boolean))];
 const round1 = n => Math.round(n * 10) / 10;
-const resultOf = t => (t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
+const resultOf = t => (t.result_r != null ? round1(t.result_r) : t.status === 'hit_sl' ? -1 : t.status === 'hit_tp' ? round1(rr(t)) : null);
 const symOf = t => SHORT[t.symbol] || t.name;
 let sel = null, prefsState = { riskPct: 0.5 };
 const tradeCharts = {};
@@ -860,7 +860,7 @@ function tradeCard(t) {
   const c = ctx(t);
   return '<button type="button" class="tcard' + (t.id === sel ? ' sel' : '') + '" data-sel="' + t.id + '"><div class="tr"><span><span class="' + esc(t.direction) + '">' + esc(t.direction) + '</span> <span class="nm">' + esc(symOf(t)) + '</span></span>'
     + (c.grade ? '<span class="grade' + (c.grade === 'A+' ? '' : ' b') + '">' + esc(c.grade) + '</span>' : '') + '</div>'
-    + '<p>' + 'RR 1:' + round1(rr(t)) + ' · ' + esc(statusText(t)) + '</p>'
+    + '<p>' + (t.take_profit ? 'RR 1:' + round1(rr(t)) : 'trailing exit') + ' · ' + esc(statusText(t)) + '</p>'
     + '<div class="tgs">' + chipsOf(t).map(x => '<span class="tg">' + esc(x) + '</span>').join('') + '</div></button>';
 }
 
@@ -879,7 +879,7 @@ function tradeChartSvg(t, c) {
   const closes = k?.closes || [];
   const sign = t.direction === 'BUY' ? 1 : -1, risk = Math.abs(t.entry - t.stop_loss);
   const tp1 = t.entry + sign * risk, tp2 = t.entry + sign * risk * 2, o = c.overlay;
-  const vals = [...closes, t.entry, t.stop_loss, tp2];
+  const vals = [...closes, t.entry, t.stop_loss, ...(t.take_profit ? [tp2] : [])];
   if (o) vals.push(o.high, o.low, o.liquidity);
   const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
   const y = v => pad + (1 - (v - lo) / span) * (H - 2 * pad);
@@ -897,8 +897,10 @@ function tradeChartSvg(t, c) {
     line(o.liquidity, '#f59e0b', '6 5', o.liquidityKind + ' (swept)', '#f59e0b');
   }
   line(t.stop_loss, 'rgba(225,29,72,.6)', '3 4', 'STOP ' + lv(t.stop_loss), '#ff7a95');
-  line(tp1, 'rgba(34,197,94,.6)', '3 4', 'TP1 ' + lv(tp1), '#22c55e');
-  line(tp2, 'rgba(34,197,94,.6)', '3 4', 'TP2 ' + lv(tp2), '#22c55e');
+  if (t.take_profit) {
+    line(tp1, 'rgba(34,197,94,.6)', '3 4', 'TP1 ' + lv(tp1), '#22c55e');
+    line(tp2, 'rgba(34,197,94,.6)', '3 4', 'TP2 ' + lv(tp2), '#22c55e');
+  }
   line(t.entry, '#e11d48', '', 'ENTRY ' + lv(t.entry) + ((c.tags || []).includes('bos_15m') ? ' · BOS (15m)' : ''), '#ff4d6d');
   // Keep labels from sitting on top of each other.
   labels.sort((a, b) => a.y - b.y);
@@ -921,7 +923,7 @@ function renderDetail() {
   box.innerHTML = '<h2>Selected · ' + esc(t.direction) + ' ' + esc(symOf(t)) + (c.grade ? ' · ' + esc(c.grade) : '') + '</h2>'
     + tradeChartSvg(t, c)
     + '<div class="dgrid"><div><div class="kv">Entry <b>' + lv(t.entry) + '</b></div><div class="kv">Stop <b class="r">' + lv(t.stop_loss) + '</b></div>'
-    + '<div class="kv">TP1 / TP2 <b class="g">' + lv(t.entry + sign * risk) + ' / ' + lv(t.entry + sign * risk * 2) + '</b></div></div>'
+    + (t.take_profit ? '<div class="kv">TP1 / TP2 <b class="g">' + lv(t.entry + sign * risk) + ' / ' + lv(t.entry + sign * risk * 2) + '</b></div>' : '<div class="kv">Exit <b>channel, no target</b></div>') + '</div>'
     + '<div><div class="kv">Bias <b>' + esc(bias) + '</b></div><div class="kv">Invalid if <b class="warn">' + esc(c.invalidIf || 'A close beyond ' + lv(t.stop_loss)) + '</b></div>'
     + '<div class="kv">Risk per trade <b>' + prefsState.riskPct + '% of account</b></div></div></div>'
     + (pend ? '<div class="actions"><button class="btn" data-act="approve" data-id="' + t.id + '">Approve</button><button class="ghost" data-act="reject" data-id="' + t.id + '">Reject</button><button class="ghost" data-why="' + t.id + '">Ask Ren why</button></div>'

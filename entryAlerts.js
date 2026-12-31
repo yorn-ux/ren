@@ -2,13 +2,14 @@ const db = require('./db');
 const { getPrice } = require('./indicators');
 const { notifyUser } = require('./push');
 const { isMarketOpenFor } = require('./marketHours');
+const { FIXED_TARGET } = require('./strategyMarkers');
 
 const WATCHABLE_STATUSES = ['pending_approval', 'approved', 'open'];
 
 async function checkEntryAlerts() {
   const placeholders = WATCHABLE_STATUSES.map(() => '?').join(',');
   const trades = await db.all(
-    `SELECT * FROM trades WHERE status IN (${placeholders}) AND entry_alert_sent = 0`, ...WATCHABLE_STATUSES
+    `SELECT * FROM trades WHERE status IN (${placeholders}) AND entry_alert_sent = 0 AND ${FIXED_TARGET}`, ...WATCHABLE_STATUSES
   );
 
   const triggered = [];

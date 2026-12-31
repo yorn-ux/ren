@@ -3,6 +3,7 @@ const { getCandles, getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
 const { costsFor, resolve } = require('./strategyConfig');
 const { tradingCandles } = require('./marketHours');
+const { TRACKED, FIXED_TARGET } = require('./strategyMarkers');
 
 // --- Thresholds — must match strategies.js -------------------------------
 const MAX_ENTRY_DISTANCE_PCT = 3.0;   // entry >3% from current price = too far
@@ -69,7 +70,7 @@ function candleOutcome(trade, candles, prefix = '', spread = 0) {
 
 // Checks APPROVED/OPEN trades — these count toward real performance stats.
 async function checkOpenTrades() {
-  const openTrades = await db.all("SELECT * FROM trades WHERE status IN ('approved', 'open')");
+  const openTrades = await db.all(`SELECT * FROM trades WHERE status IN ('approved', 'open') AND ${FIXED_TARGET}`);
   const results = [];
   for (const trade of openTrades) {
     if (!isMarketOpenFor(trade.symbol)) continue;
@@ -86,7 +87,7 @@ async function checkOpenTrades() {
 
 // Pending setups are tracked as missed outcomes, never included in acted-upon performance.
 async function checkPendingOutcomes() {
-  const pending = await db.all("SELECT * FROM trades WHERE status = 'pending_approval'");
+  const pending = await db.all(`SELECT * FROM trades WHERE status = 'pending_approval' AND ${FIXED_TARGET}`);
   const results = [];
   for (const trade of pending) {
     if (!isMarketOpenFor(trade.symbol)) continue;
@@ -109,7 +110,7 @@ async function checkPendingOutcomes() {
 // Trades that reached stop or target are left for checkPendingOutcomes, which
 // records them as missed_sl / missed_tp.
 async function expireStalePending() {
-  const pending = await db.all("SELECT * FROM trades WHERE status = 'pending_approval'");
+  const pending = await db.all(`SELECT * FROM trades WHERE status = 'pending_approval' AND ${FIXED_TARGET}`);
   const expired = [];
 
   for (const trade of pending) {

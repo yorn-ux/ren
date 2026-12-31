@@ -3,6 +3,7 @@
 // R multiplied by the risk percentage recorded on each trade.
 const db = require('./db');
 const { CONFIG } = require('./smcConfig');
+const { TRACKED } = require('./strategyMarkers');
 
 const RULES = { ...CONFIG.risk, minRR: CONFIG.minRR };
 const EXECUTED = ['approved', 'open', 'hit_tp', 'hit_sl'];
@@ -11,13 +12,13 @@ const NAIROBI_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi
 const dayOf = ms => NAIROBI_DAY.format(new Date(ms));
 const weekOf = ms => Math.floor((Date.parse(`${dayOf(ms)}T00:00:00Z`) / 86400000 + 3) / 7); // Monday to Sunday
 const ms = ts => new Date(String(ts).replace(' ', 'T') + (String(ts).endsWith('Z') ? '' : 'Z')).getTime();
-const resultR = t => (t.status === 'hit_sl' ? -1 : Math.abs(t.take_profit - t.entry) / (Math.abs(t.entry - t.stop_loss) || 1));
+const resultR = t => (t.result_r != null ? Number(t.result_r) : t.status === 'hit_sl' ? -1 : Math.abs(t.take_profit - t.entry) / (Math.abs(t.entry - t.stop_loss) || 1));
 const riskOf = t => { try { return Number(JSON.parse(t.context || '{}').riskPct) || RULES.defaultRiskPct; } catch (e) { return RULES.defaultRiskPct; } };
 const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
 
 async function state(uid, now = Date.now(), q = db) {
   const today = dayOf(now), week = weekOf(now);
-  const recent = await q.all("SELECT * FROM trades WHERE user_id = ? AND context LIKE '%\"strategy\":\"playbook-v%' ORDER BY id DESC LIMIT 300", uid);
+  const recent = await q.all(`SELECT * FROM trades WHERE user_id = ? AND ${TRACKED} ORDER BY id DESC LIMIT 300`, uid);
   const suggestedToday = recent.filter(t => dayOf(ms(t.created_at)) === today).length;
   const executed = recent.filter(t => EXECUTED.includes(t.status) && dayOf(ms(t.opened_at || t.created_at)) === today);
   const bySymbol = {};

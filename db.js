@@ -247,6 +247,15 @@ async function init() {
       detail TEXT,
       done INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS donchian_trades (
+      variant TEXT NOT NULL,
+      symbol TEXT NOT NULL,
+      signal_time INTEGER NOT NULL,
+      exit_time INTEGER NOT NULL,
+      direction TEXT NOT NULL,
+      r REAL NOT NULL,
+      PRIMARY KEY (variant, symbol, signal_time)
+    );
     CREATE TABLE IF NOT EXISTS user_settings (
       user_id INTEGER NOT NULL,
       key TEXT NOT NULL,
@@ -262,6 +271,7 @@ async function init() {
   await ensureColumn('trades', 'closed_at', 'DATETIME');
   await ensureColumn('trades', 'opened_at', 'DATETIME');
   await ensureColumn('trades', 'notes', 'TEXT');
+  await ensureColumn('trades', 'result_r', 'REAL');              // set when a trade closes without a fixed target
   await ensureColumn('trades', 'user_id', 'INTEGER DEFAULT 1');   // old rows belong to user 1, the first account
   await ensureColumn('messages', 'user_id', 'INTEGER DEFAULT 1');
   await ensureColumn('reminders', 'user_id', 'INTEGER DEFAULT 1');

@@ -201,7 +201,7 @@ async function command(text) { return run(text, true); }
 
 // ---------- Commands ----------
 const money = n => Number(n).toFixed(Number(n) < 10 ? 5 : 2);
-const tradeLine = t => `[${t.id}] ${t.name} ${t.direction}  entry ${money(t.entry)}  SL ${money(t.stop_loss)}  TP ${money(t.take_profit)}  ${t.ratio || ''}  ${t.status}`;
+const tradeLine = t => `[${t.id}] ${t.name} ${t.direction}  entry ${money(t.entry)}  SL ${money(t.stop_loss)}  TP ${t.take_profit ? money(t.take_profit) : "channel exit"}  ${t.ratio || ""}  ${t.status}`;
 
 const HELP = [
   'commands',

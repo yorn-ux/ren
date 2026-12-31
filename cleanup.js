@@ -1,6 +1,7 @@
 const db = require('./db');
 const { getPrice } = require('./indicators');
 const { isMarketOpenFor } = require('./marketHours');
+const { FIXED_TARGET } = require('./strategyMarkers');
 
 const REJECTED_RETENTION_HOURS = 24;
 
@@ -20,7 +21,7 @@ async function cleanupRejectedTrades() {
 // filled, nothing resolved) — NOT trades that already hit missed_tp/missed_sl,
 // since those are handled and recorded by checkPendingOutcomes first.
 async function cleanupStalePendingTrades() {
-  const pending = await db.all(`SELECT * FROM trades WHERE status = 'pending_approval'`);
+  const pending = await db.all(`SELECT * FROM trades WHERE status = 'pending_approval' AND ${FIXED_TARGET}`);
   let deletedCount = 0;
   const deletedNames = [];
 

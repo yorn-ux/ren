@@ -1,4 +1,5 @@
 // Playbook v5 checks, one block for each item in the update instructions.   node test/smc.test.js
+process.env.REN_ENGINE = 'smc'; // these tests cover the SMC engine, which is on hold in the live app
 const fs = require('fs'), os = require('os'), path = require('path');
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ren-smc-')), 't.db');
 delete process.env.DATABASE_URL;

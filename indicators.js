@@ -6,7 +6,7 @@ const { isDerivSupported, getDerivCandles } = require('./derivSource');
 // Ren reads five charts: 5m, 15m, 1h, 4h and daily. Candles are cached so the free
 // Twelve Data allowance (800 calls a day) lasts.
 const TIMEFRAMES = ['5m', '15m', '1h', '4h', '1d'];
-const TTL_MS = { '5m': 4 * 60 * 1000, '1d': 6 * 60 * 60 * 1000, '15m': 4 * 60 * 1000, '1h': 30 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
+const TTL_MS = { '5m': 4 * 60 * 1000, '1d': 6 * 60 * 60 * 1000, '15m': 4 * 60 * 1000, '1h': 4 * 60 * 1000, '4h': 2 * 60 * 60 * 1000 };
 const cache = new Map();
 
 // A dropped connection (ECONNRESET, timeout, wifi blip) is usually gone a moment later,
@@ -48,7 +48,9 @@ async function getCandles(pair = 'XAU/USD', interval = '15m', outputsize = 200) 
   if (!TIMEFRAMES.includes(interval)) throw new Error(`Ren only uses ${TIMEFRAMES.join(', ')} charts, not ${interval}`);
   const key = `${pair}|${interval}`;
   const hit = cache.get(key);
-  if (hit && hit.size >= outputsize && Date.now() - hit.at < TTL_MS[interval]) return hit.candles.slice(-outputsize);
+  // An hourly copy fetched before the hour turned still has the last candle half-built, so fetch again.
+  const sameHour = interval !== '1h' || (hit && Math.floor(hit.at / 3600000) === Math.floor(Date.now() / 3600000));
+  if (hit && sameHour && hit.size >= outputsize && Date.now() - hit.at < TTL_MS[interval]) return hit.candles.slice(-outputsize);
 
   const candles = await withRetry(() => fetchCandles(pair, interval, outputsize));
   if (!candles.length) throw new Error(`No candle data for ${pair}`);

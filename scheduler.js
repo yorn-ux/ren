@@ -8,6 +8,7 @@ const { notifyEach } = require('./push');
 const { announceGradeReviews } = require('./gradeAlerts');
 const { getMarketStatus } = require('./market_hours');
 const { updateReviews } = require('./tradeReview');
+const donchian = require('./donchianLive');
 
 const SCAN_GAP_MS = 14 * 60 * 1000;
 let scanInProgress = false;
@@ -44,6 +45,22 @@ async function runScan(force = false) {
       if (reviews.length) await notifyEach(reviews, 'outcomes', 'Why it won or lost', '/#trades');
     } catch (err) {
       console.log('Trade review failed:', err.message);
+    }
+
+    // Donchian trades: close the ones whose stop or channel exit was reached, then learn from the results.
+    try {
+      const { closed, expired, change } = await donchian.update();
+      if (closed.length) {
+        await notifyEach(closed, 'outcomes', 'Close this trade', '/#trades');
+        try { await announceGradeReviews(closed.map(o => o.userId)); } catch (e) { console.log('Grade review check failed:', e.message); }
+      }
+      if (expired.length) await notifyEach(expired, 'outcomes', 'Setup expired', '/#trades');
+      if (change) {
+        console.log(change);
+        await notifyEach((await listUsers()).map(u => ({ userId: u.id, text: change })), 'outcomes', 'Ren changed her rules', '/#journal');
+      }
+    } catch (err) {
+      console.log('Donchian update failed:', err.message);
     }
 
     // 1. Check approved/open trades for real TP/SL hits
@@ -133,8 +150,8 @@ async function runScan(force = false) {
       try {
         const result = await getTradeRecommendation(user.id, asset.symbol, asset.name);
         if (result.hasSetup) {
-          console.log(`${asset.name} (${user.username}): ${result.ratio} setup, confidence ${result.confidence}`);
-          actionable.push({ userId: user.id, text: `${asset.name} ${result.direction || ''} ${result.ratio} setup, entry ${result.entry}`.replace('  ', ' ') });
+          console.log(`${asset.name} (${user.username}): ${result.ratio === 'trail' ? 'breakout setup' : `${result.ratio} setup, confidence ${result.confidence}`}`);
+          actionable.push({ userId: user.id, text: `${asset.name} ${result.direction || ''} ${result.ratio === 'trail' ? 'breakout' : result.ratio} setup, entry ${result.entry}`.replace('  ', ' ') });
         } else if (result.stale) {
           console.log(`${asset.name}: stale (${result.stale})`);
         } else if (result.duplicateBlocked) {

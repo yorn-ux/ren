@@ -5,8 +5,9 @@ const db = require('./db');
 const { gradeSuggestions } = require('./gradeReview');
 const { resultR } = require('./journal');
 const { reviewSummary } = require('./tradeReview');
+const { TRACKED } = require('./strategyMarkers');
+const donchian = require('./donchianLive');
 
-const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10; // fewer closed trades than this in a group is just noise
 
 function parse(trade) {
@@ -44,18 +45,19 @@ function group(trades, keyOf) {
 }
 
 async function reviewPerformance(uid) {
-  const closed = (await db.all("SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ?", uid, `%${MARKER}%`))
+  const closed = (await db.all(`SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND ${TRACKED}`, uid))
     .map(t => ({ ...t, ...parse(t) }));
-  const decisions = await db.all("SELECT status, name FROM trades WHERE user_id = ? AND status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND context LIKE ?", uid, `%${MARKER}%`);
+  const decisions = await db.all(`SELECT status, name FROM trades WHERE user_id = ? AND status IN ('rejected', 'open', 'hit_tp', 'hit_sl', 'approved') AND ${TRACKED}`, uid);
   const rejected = decisions.filter(d => d.status === 'rejected').length;
 
   const out = {
     closedTrades: closed.length,
     yourDecisions: { approvedAndTaken: decisions.length - rejected, rejected },
     enoughToLearnFrom: closed.length >= MIN_SAMPLE,
-    note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. Observations only: the rules change only when you decide.`,
+    note: `Groups with fewer than ${MIN_SAMPLE} closed trades are noise, not lessons. The only rules Ren changes by herself are the Donchian rule set, as described under donchian.`,
   };
   out.everySuggestion = await reviewSummary(uid);
+  out.donchian = await donchian.summary();
   if (!closed.length) return { ...out, message: 'No closed trades yet, so there is nothing to learn from.' };
 
   out.overall = summarize(closed);

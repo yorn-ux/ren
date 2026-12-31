@@ -3,12 +3,12 @@
 const db = require('./db');
 const { gradeSuggestions } = require('./gradeReview');
 
-const MARKER = '"strategy":"playbook-v'; // any playbook version
 const MIN_SAMPLE = 10;
+const { TRACKED } = require('./strategyMarkers');
 
 const ctxOf = t => { try { return JSON.parse(t.context || '{}'); } catch (e) { return {}; } };
-const plannedR = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk ? Math.abs(t.take_profit - t.entry) / risk : 0; };
-const resultR = t => (t.status === 'hit_sl' ? -1 : Math.round(plannedR(t) * 10) / 10);
+const plannedR = t => { const risk = Math.abs(t.entry - t.stop_loss); return risk && t.take_profit > 0 ? Math.abs(t.take_profit - t.entry) / risk : 0; };
+const resultR = t => (t.result_r != null ? Math.round(t.result_r * 100) / 100 : t.status === 'hit_sl' ? -1 : Math.round(plannedR(t) * 10) / 10);
 const round1 = n => Math.round(n * 10) / 10;
 
 const LABELS = { liq_sweep_ssl: 'sweep', liq_sweep_bsl: 'sweep', sd_zone_fresh: 'S/D', sd_zone_tested: 'S/D', sd_zone_failed: 'S/D', bos_15m: 'BOS', trendline: 'trendline', rejection: 'rejection', h1_sweep: 'sweep', displacement: 'displacement', bos_h1: 'BOS', choch: 'CHOCH', ifvg: 'iFVG', ob: 'OB', fvg: 'FVG', h4_zone: '4h zone' };
@@ -36,8 +36,8 @@ const GROUPS = [
 async function journal(uid, days = 30) {
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   const rows = (await db.all(
-    "SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND context LIKE ? AND COALESCE(closed_at, created_at) >= ? ORDER BY COALESCE(closed_at, created_at) ASC, id ASC",
-    uid, `%${MARKER}%`, since)).map(t => ({ ...t, c: ctxOf(t), r: resultR(t) }));
+    `SELECT * FROM trades WHERE user_id = ? AND status IN ('hit_tp', 'hit_sl') AND ${TRACKED} AND COALESCE(closed_at, created_at) >= ? ORDER BY COALESCE(closed_at, created_at) ASC, id ASC`,
+    uid, since)).map(t => ({ ...t, c: ctxOf(t), r: resultR(t) }));
 
   const total = rows.length, wins = rows.filter(t => t.status === 'hit_tp').length;
   const net = rows.reduce((a, t) => a + t.r, 0);
@@ -95,7 +95,7 @@ async function journal(uid, days = 30) {
   return {
     metrics,
     days, total, wins, winRate: total ? Math.round((wins / total) * 100) : null,
-    avgRR: total ? round1(rows.reduce((x, t) => x + plannedR(t), 0) / total) : null,
+    avgRR: rows.some(plannedR) ? round1(rows.reduce((x, t) => x + plannedR(t), 0) / rows.filter(plannedR).length) : null,
     netR: round1(net), equity, byStrategy, breakdown, suggestions, review,
     recent: rows.slice(-8).reverse().map(t => ({ id: t.id, at: t.closed_at || t.created_at, name: t.name, symbol: t.symbol, direction: t.direction, chips: chips(t.c), r: t.r })),
   };

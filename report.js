@@ -3,16 +3,17 @@ const db = require('./db');
 const calendar = require('./calendar');
 const watchlist = require('./watchlist');
 const { RULES, state } = require('./guards');
+const { TRACKED } = require('./strategyMarkers');
 
 const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' });
 const dayOf = v => DAY.format(typeof v === 'number' ? new Date(v) : new Date(String(v).replace(' ', 'T') + 'Z'));
-const rOf = t => (t.status === 'hit_sl' ? -1 : Math.abs(t.take_profit - t.entry) / (Math.abs(t.entry - t.stop_loss) || 1));
+const rOf = t => (t.result_r != null ? Number(t.result_r) : t.status === 'hit_sl' ? -1 : Math.abs(t.take_profit - t.entry) / (Math.abs(t.entry - t.stop_loss) || 1));
 const ctxOf = v => { try { return JSON.parse(v || '{}'); } catch (e) { return {}; } };
 const signed = n => `${n > 0 ? '+' : ''}${n.toFixed(1)}R`;
 
 async function buildDailyReport(uid, now = Date.now()) {
   const today = dayOf(now);
-  const trades = await db.all("SELECT * FROM trades WHERE user_id = ? AND context LIKE '%\"strategy\":\"playbook-v%' ORDER BY id DESC LIMIT 200", uid);
+  const trades = await db.all(`SELECT * FROM trades WHERE user_id = ? AND ${TRACKED} ORDER BY id DESC LIMIT 200`, uid);
   const decisions = await db.all('SELECT * FROM decisions ORDER BY id DESC LIMIT 300');
   const limits = await state(uid, now);
   const lines = ['REN DAILY MARKET REPORT', `Date: ${today} (Nairobi)`];
