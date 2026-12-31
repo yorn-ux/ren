@@ -61,3 +61,7 @@ Marks fixed in advance for a future unseen test: at least 100 trades where feasi
 ## Clean-data retest
 
 `node donchian/clean_data.js OLD_FILES...` downloads XAU/USD 5m into `data/xauusd_5m_v2_clean/` (needs `TWELVEDATA_API_KEY` in `.env`; resumable), compares it with the old files over the same period, and reruns the frozen rules only if holes (or candles inside holes) are at least halved. Output: `donchian/results_v2/`. It does not write to old data or to `donchian/results/`. Still the same seen period: exploratory.
+
+## Second data source (Dukascopy)
+
+`npm install --prefix data/tools --no-audit --no-fund dukascopy-node@1.52.0` then `node donchian/dukascopy_data.js OLD_FILES...`. Downloads XAU/USD 5m bid candles into `data/xauusd_5m_v3_dukascopy/` (resumable; does not get around bot checks), checks the four ordinary-day gaps first, and reruns the frozen rules only if candles inside ordinary-day holes are at least halved. Output: `donchian/results_duk/`. Exploratory: same seen period.
