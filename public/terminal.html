@@ -98,6 +98,31 @@
   .cursor{background:var(--accent)}
   @media(max-width:820px){#side{display:none}#term{padding:6px 12px 8px}header{gap:8px;padding:10px 12px}.brand{flex:1 0 100%}.spacer{display:none}header .spacer{display:none}}
   .brand img{width:26px;height:26px;vertical-align:middle;margin-right:10px}
+
+  /* Live log: one quiet card per scan, routine lines folded away. */
+  #side .loghead{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 10px 8px 14px}
+  #side .loghead h2{flex:1;border:0;padding:0;margin:0;color:var(--dim);font-size:13px;font-weight:600}
+  #side .loghead button{font-size:12px;padding:3px 10px;color:var(--mute)}
+  #side .loghead button[aria-pressed=true]{background:var(--raise);color:var(--fg)}
+  #log{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;line-height:1.45;padding:10px}
+  #log div{white-space:normal;color:inherit}
+  #log .scan{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+  #log .when i{font-style:normal}
+  #log .when{display:flex;justify-content:space-between;color:var(--mute);font-size:11px;margin-bottom:2px}
+  #log .row{display:flex;gap:9px;align-items:baseline;padding:3px 0;color:var(--dim)}
+  #log .row::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--mute);transform:translateY(-1px)}
+  #log .row span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+  #log .row em{font-style:normal;font-size:11px;color:var(--mute)}
+  #log .row.good{color:var(--fg)}#log .row.good::before{background:var(--green)}
+  #log .row.bad{color:var(--red)}#log .row.bad::before{background:var(--red)}
+  #log .row.warn{color:var(--amber)}#log .row.warn::before{background:var(--amber)}
+  #log:empty::before{content:"Nothing to show yet.";color:var(--mute)}
+  #logbtn{display:none}
+  @media(max-width:820px){
+    #logbtn{display:inline-block}
+    body.showlog #side{display:flex;width:auto;flex:1;margin:0 12px 12px}
+    body.showlog #term{display:none}
+  }
 </style>
 </head>
 <body>
@@ -110,6 +135,7 @@
     <span id="miclabel">Hold to talk</span>
   </button>
   <button type="button" id="mute">Voice on</button>
+  <button type="button" id="logbtn" aria-pressed="false">Log</button>
   <a class="navbtn" href="/">Dashboard</a>
   <!-- used by voice.js -->
   <select id="voice" hidden></select>
@@ -125,7 +151,7 @@
     </label>
   </section>
   <aside id="side">
-    <h2>Live log</h2>
+    <div class="loghead"><h2>Live log</h2><button type="button" id="rawbtn" aria-pressed="false">Show all</button></div>
     <div id="log"></div>
   </aside>
 </div>
@@ -370,33 +396,95 @@ document.addEventListener('keydown', e => {
 $('term').addEventListener('click', () => { if (!getSelection().toString()) input.focus(); });
 
 // ---------- Live log and status ----------
-let lastLog = 0;
+let lastLog = 0, showAll = false, group = null;
+const history = [];
+// Routine lines that say nothing happened, and startup chatter. "Show all" brings them back.
+const NOISE = /^(No approved trades closed|No stale pending|No pending \(unapproved\)|--- Scan finished|Scheduler running|Talk to Ren here|Mode registered|✔ REN dashboard|◇ injected env|Scan already in progress)|SECURITY WARNING|SSL modes|pg-connection-string|To prepare for this change|sslmode|uselibpqcompat|libpq|trace-warnings/;
+function plain(text) {
+  let m;
+  if ((m = text.match(/^(Gold|Nasdaq)(?: \((.+)\))?: no setup detected$/))) return `${m[1]}: no setup`;
+  if ((m = text.match(/^(Gold|Nasdaq): market closed$/))) return `${m[1]}: market closed`;
+  if (/^No actionable setups/.test(text)) return 'Nothing new, so Ren stays quiet';
+  if (/^Markets closed/.test(text)) return 'Markets closed, scan skipped';
+  return text;
+}
 function logClass(l) {
-  if (/---|scan started/i.test(l.text)) return 'head';
   if (l.level === 'error' || /error|failed|✗|✘/i.test(l.text)) return 'bad';
-  if (/✔|✓|setup|approved/i.test(l.text)) return 'good';
+  if (l.level === 'warn' || /^!|suspended|limit reached/i.test(l.text)) return 'warn';
+  if (/no (actionable )?setups?/i.test(l.text)) return '';
+  if (/✔|✓|setup|approved|hit target|changed my/i.test(l.text)) return 'good';
   return '';
+}
+function newGroup(time, title) {
+  const box = document.createElement('div');
+  box.className = 'scan';
+  const head = document.createElement('div');
+  head.className = 'when';
+  const a = document.createElement('b'), t = document.createElement('i');
+  a.textContent = title; t.textContent = new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  head.append(a, t);
+  box.append(head);
+  $('log').append(box);
+  return box;
+}
+function addLine(l) {
+  const raw = l.text.trim();
+  if (!raw) return;
+  if (/^--- Scan started/.test(raw)) { group = newGroup(l.time, 'Scan'); return; }
+  if (/^--- Scan finished/.test(raw) && !showAll) { group = null; return; }
+  if (!showAll && NOISE.test(raw) && l.level !== 'error') return;
+  if (!group) group = newGroup(l.time, 'Ren');
+  const text = showAll ? raw : plain(raw);
+  // The same line repeated (one per account) is shown once with a count.
+  const same = !showAll && [...group.querySelectorAll('.row')].find(r => r.dataset.text === text);
+  if (same) {
+    same.dataset.n = Number(same.dataset.n) + 1;
+    same.querySelector('em').textContent = '×' + same.dataset.n;
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'row ' + logClass(l);
+  row.dataset.text = text;
+  row.dataset.n = 1;
+  const span = document.createElement('span');
+  span.textContent = text;
+  row.append(span, document.createElement('em'));
+  group.append(row);
+}
+function drawLines(lines) {
+  const log = $('log');
+  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  lines.forEach(addLine);
+  while (log.children.length > 60) log.firstChild.remove();
+  // A card with nothing but its heading had only routine lines.
+  for (const box of log.children) box.hidden = box.children.length < 2;
+  if (stick) log.scrollTop = log.scrollHeight;
 }
 async function pollLog() {
   try {
     const d = await api('/api/log?since=' + lastLog);
+    if (d.last < lastLog) { lastLog = 0; return; }        // the server restarted
     lastLog = d.last;
-    const log = $('log');
-    const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-    for (const l of d.lines) {
-      if (!l.text.trim()) continue;
-      const row = document.createElement('div');
-      const t = document.createElement('span');
-      t.className = 't';
-      t.textContent = new Date(l.time).toLocaleTimeString([], { hour12: false }) + ' ';
-      row.append(t, document.createTextNode(l.text));
-      if (logClass(l)) row.className = logClass(l);
-      log.append(row);
-    }
-    while (log.children.length > 400) log.firstChild.remove();
-    if (stick) log.scrollTop = log.scrollHeight;
+    history.push(...d.lines);
+    history.splice(0, history.length - 400);
+    drawLines(d.lines);
   } catch (e) {}
 }
+$('rawbtn').onclick = () => {
+  showAll = !showAll;
+  $('rawbtn').setAttribute('aria-pressed', showAll);
+  $('log').textContent = '';
+  group = null;
+  drawLines(history);
+  $('log').scrollTop = $('log').scrollHeight;
+};
+$('logbtn').onclick = e => {
+  e.stopPropagation();
+  const on = document.body.classList.toggle('showlog');
+  $('logbtn').setAttribute('aria-pressed', on);
+  $('logbtn').textContent = on ? 'Terminal' : 'Log';
+  if (on) $('log').scrollTop = $('log').scrollHeight;
+};
 
 async function refresh() {
   try {
