@@ -98,7 +98,7 @@ const TOOLS = [
   tool('remember', 'Save a lasting fact about the user', { fact: { type: 'string' } }),
   tool('forget', 'Delete a saved fact', { id: { type: 'number' } }),
   tool('analyze_market', 'Run a fresh analysis of one market', { market: { type: 'string', enum: watchlist.map(a => a.name) } }),
-  tool('list_setups', 'List recent trade setups and their status'),
+  tool('list_setups', 'List recent trade setups with their status and whatPriceDid. Status expired only means cancelled: say whether an entry was reached only from whatPriceDid'),
   tool('next_news', 'Show the next high-impact USD economic events (Nairobi time) from the economic calendar, with forecast and previous values'),
   tool('live_trades', 'Show the trades that are live right now (approved and open) and the setups waiting for approval, with the current price, how far each is from its stop and target, and the result so far'),
   tool('scan_markets', 'Scan all markets in the background'),
@@ -150,6 +150,17 @@ async function liveTrades(uid) {
   return { trades: out };
 }
 
+// The status alone does not say whether price reached the entry, so each setup carries what price actually did.
+async function listSetups(uid) {
+  const rows = await db.all(`SELECT t.id, t.name, t.direction, t.entry, t.stop_loss, t.take_profit, t.ratio, t.status, t.created_at, r.detail
+    FROM trades t LEFT JOIN trade_reviews r ON r.trade_id = t.id WHERE t.user_id = ? ORDER BY t.id DESC LIMIT 10`, uid);
+  return rows.map(({ detail, ...t }) => {
+    let lesson = null;
+    try { lesson = JSON.parse(detail || '{}').lesson || null; } catch (e) {}
+    return { ...t, whatPriceDid: lesson || 'Not recorded. Do not say whether the entry was reached.' };
+  });
+}
+
 async function runTool(user, name, args) {
   const uid = user.id;
   if (name === 'remember') return memory.remember(uid, args.fact);
@@ -164,7 +175,7 @@ async function runTool(user, name, args) {
   }
 
   if (name === 'list_setups') {
-    return db.all('SELECT id, name, direction, entry, stop_loss, take_profit, ratio, status, created_at FROM trades WHERE user_id = ? ORDER BY id DESC LIMIT 10', uid);
+    return listSetups(uid);
   }
 
   if (name === 'next_news') {
@@ -309,4 +320,4 @@ async function chatPhoto(user, userText, image) {
   return { reply: text };
 }
 
-module.exports = { chat, chatPhoto };
+module.exports = { listSetups, chat, chatPhoto };
